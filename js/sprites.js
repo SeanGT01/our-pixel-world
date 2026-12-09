@@ -14,31 +14,31 @@ window.PixelWorld = window.PixelWorld || {};
 (function (PW) {
   const { STATES } = PW;
 
-  // All sliced strips share a 132px height scaled cleanly to 158px world height
-  // so individual sprites and couple poses match in size with zero visual jump.
+  // All HD strips share a 264px height scaled cleanly to 158px world height
+  // (2x HiDPI source density so characters stay razor-sharp on Retina phones & laptops!)
   const STRIP_DRAW_H = 158;
-  const SINGLE_DRAW_W = Math.round((64 / 132) * STRIP_DRAW_H); // 77px
-  const COUPLE_DRAW_W = Math.round((104 / 132) * STRIP_DRAW_H); // 125px
+  const SINGLE_DRAW_W = Math.round((128 / 264) * STRIP_DRAW_H); // 77px
+  const COUPLE_DRAW_W = Math.round((208 / 264) * STRIP_DRAW_H); // 125px
 
   /**
-   * Individual character sprite-sheet manifest.
+   * Individual character sprite-sheet manifest (2x HD 128x264 frames).
    * Any entry left as `null` falls back to the base image + procedural motion.
    */
   const SPRITE_SHEETS = {
     boy: {
       idle: {
-        src: "assets/sprites/boy_idle.png",
-        frameWidth: 64,
-        frameHeight: 132,
+        src: "assets/sprites/boy_idle.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
-        frames: 5,
-        fps: 4.5,
+        frames: 4,
+        fps: 3.8,
       },
       walk: {
-        src: "assets/sprites/boy_walk.png?v=3",
-        frameWidth: 64,
-        frameHeight: 132,
+        src: "assets/sprites/boy_walk.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
         frames: 8,
@@ -46,9 +46,9 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       sit: {
-        src: "assets/sprites/boy_sit.png?v=19",
-        frameWidth: 64,
-        frameHeight: 132,
+        src: "assets/sprites/boy_sit.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
         frames: 4,
@@ -59,18 +59,18 @@ window.PixelWorld = window.PixelWorld || {};
     },
     girl: {
       idle: {
-        src: "assets/sprites/girl_idle.png",
-        frameWidth: 64,
-        frameHeight: 132,
+        src: "assets/sprites/girl_idle.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
-        frames: 5,
-        fps: 4.5,
+        frames: 4,
+        fps: 3.8,
       },
       walk: {
-        src: "assets/sprites/girl_walk.png?v=3",
-        frameWidth: 64,
-        frameHeight: 132,
+        src: "assets/sprites/girl_walk.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
         frames: 8,
@@ -78,9 +78,9 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       sit: {
-        src: "assets/sprites/girl_sit.png?v=14",
-        frameWidth: 64,
-        frameHeight: 132,
+        src: "assets/sprites/girl_sit.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
         frames: 4,
@@ -92,40 +92,40 @@ window.PixelWorld = window.PixelWorld || {};
   };
 
   /**
-   * Unified couple animation strips (Hug/Kiss embrace + Piggyback sequences).
+   * Unified couple animation strips (2x HD 208x264 frames).
    */
   const COUPLE_SHEETS = {
     hug: {
-      src: "assets/sprites/couple_hug.png",
-      frameWidth: 104,
-      frameHeight: 132,
+      src: "assets/sprites/couple_hug.png?v=22",
+      frameWidth: 208,
+      frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
       frames: 3,
       fps: 5,
     },
     carryMount: {
-      src: "assets/sprites/couple_carry_mount.png",
-      frameWidth: 104,
-      frameHeight: 132,
+      src: "assets/sprites/couple_carry_mount.png?v=22",
+      frameWidth: 208,
+      frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
       frames: 3,
       fps: 8.5,
     },
     carryIdle: {
-      src: "assets/sprites/couple_carry_idle.png",
-      frameWidth: 104,
-      frameHeight: 132,
+      src: "assets/sprites/couple_carry_idle.png?v=22",
+      frameWidth: 208,
+      frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
       frames: 3,
       fps: 4,
     },
     carryWalk: {
-      src: "assets/sprites/couple_carry_walk.png",
-      frameWidth: 104,
-      frameHeight: 132,
+      src: "assets/sprites/couple_carry_walk.png?v=22",
+      frameWidth: 208,
+      frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
       frames: 10,
