@@ -36,13 +36,14 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 4.5,
       },
       walk: {
-        src: "assets/sprites/boy_walk.png",
+        src: "assets/sprites/boy_walk.png?v=3",
         frameWidth: 64,
         frameHeight: 132,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
         frames: 8,
         fps: 10,
+        defaultFacing: 1,
       },
       jump: null,
     },
@@ -57,13 +58,14 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 4.5,
       },
       walk: {
-        src: "assets/sprites/girl_walk.png",
+        src: "assets/sprites/girl_walk.png?v=3",
         frameWidth: 64,
         frameHeight: 132,
         drawWidth: SINGLE_DRAW_W,
         drawHeight: STRIP_DRAW_H,
-        frames: 4,
-        fps: 8,
+        frames: 8,
+        fps: 10,
+        defaultFacing: 1,
       },
       jump: null,
     },
@@ -250,7 +252,8 @@ window.PixelWorld = window.PixelWorld || {};
         scaleX *= 1 + sq * 0.1;
       }
 
-      const flipH = char.facing !== char.defaultFacing ? -1 : 1;
+      const sheetFacing = (sheet && sheet.defaultFacing) || char.defaultFacing;
+      const flipH = char.facing !== sheetFacing ? -1 : 1;
       const drawW = sheet ? sheet.drawWidth : char.drawWidth;
       const drawH = sheet ? sheet.drawHeight : char.drawHeight;
       const feetY = screenGroundY - (char.groundY - char.y) + offsetY;
