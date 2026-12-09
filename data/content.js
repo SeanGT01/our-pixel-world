@@ -114,54 +114,60 @@ window.SITE_CONTENT = {
       theme: "quotes",
       intro: "Pick one ♥",
       jarHint: "Click any folded paper in the jar to open a random quote!",
+      izaOnly: true,
+      blockedMessage: "This section is for Iza to see ♥ (Switch to Play: Iza)",
       quotes: [
         {
-          text: "In a world full of noise, you are my favorite kind of peace.",
+          text: "If you were one of the stars, you would outshine them all.",
+          tag: "For Iza ♥",
+        },
+        {
+          text: "I am far from perfect but it's one thing I can promise it's that my love is genuine always.",
+          tag: "Always Genuine ♥",
+        },
+        {
+          text: "At the end of every hard day, I still want you, Not someone new, Just you and the love we're building. Through every season of life. I am yours, completely and sincerely.",
+          tag: "Yours Completely ♥",
+        },
+        {
+          text: "I may not be able to hold you in my arms right now but I hold you in my heart every minute of every day.",
+          tag: "In My Heart ♥",
+        },
+        {
+          text: "How could I ever stop loving you when loving you made me love me",
           tag: "For Bebe ♥",
         },
         {
-          text: "Every ordinary day turns into my favorite memory the moment you're in it.",
-          tag: "Always You ♥",
+          text: "Even if we sit in silence and do nothing, I would still enjoy it because it's with you",
+          tag: "Peace With You ♥",
         },
         {
-          text: "If I had to choose all over again, I would still find you and choose you every single time.",
-          tag: "Forever ♥",
-        },
-        {
-          text: "Your smile is honestly the prettiest thing I get to see every day.",
-          tag: "Sweet Reminder ♥",
-        },
-        {
-          text: "No matter how tired or busy the day gets, thinking of you makes everything softer.",
-          tag: "My Safe Space ♥",
-        },
-        {
-          text: "You don't even have to try — just being yourself makes my heart so full.",
-          tag: "For Baby ♥",
-        },
-        {
-          text: "My favorite place in the whole world is simply sitting right next to you.",
-          tag: "Together ♥",
-        },
-        {
-          text: "Thank you for being my best friend, my comfort, and my favorite person.",
-          tag: "Grateful ♥",
-        },
-        {
-          text: "Even the quietest moments with you mean more to me than anything else.",
-          tag: "Little Things ♥",
-        },
-        {
-          text: "You deserve all the tulips, all the warm hugs, and all the happiness in the world.",
-          tag: "For Iza 🌷",
-        },
-        {
-          text: "Whenever you doubt yourself, remember how proud I am of you — always.",
-          tag: "Proud of You ♥",
-        },
-        {
-          text: "I love you more today than yesterday, and somehow even more tomorrow.",
+          text: "I hope you'll still continue your love for me even though I'm hard to love.",
           tag: "From Sean ♥",
+        },
+        {
+          text: "\"I love you\" is such a delicate phrase to me, so everytime I tell you I love you, I mean every word of it.",
+          tag: "Every Word ♥",
+        },
+        {
+          text: "In the most selfish way I want to be the one who gets to watch you become everything you're meant to be. I want to stand beside you for it all, the quiet, the loud, the in between, the always.",
+          tag: "Always Beside You ♥",
+        },
+        {
+          text: "I can't promise to solve all your problems but I can promise that you won't have to face them alone.",
+          tag: "Never Alone ♥",
+        },
+        {
+          text: "Knowing you more could never make me love you less. If anything, it'd deepen my love because I know that love isn't about perfection, it's about seeing every piece of you, even the messy ones, and still choosing you every time.",
+          tag: "Choosing You ♥",
+        },
+        {
+          text: "Why would I crave another person's touch when I could memorize the lines of your fingerprints, skin against mine? I don't want another pair of hands. I want yours. Only yours.",
+          tag: "Only Yours ♥",
+        },
+        {
+          text: "If we argue, I still love you. If we disagree, I still love you. If we had a bad day, I still love you. There's nothing in this world that will ever change my feelings for you. No matter the struggle, at the end of the day I will always love you.",
+          tag: "Always & Forever ♥",
         },
       ],
     },

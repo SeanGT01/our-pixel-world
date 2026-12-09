@@ -228,6 +228,24 @@ window.PixelWorld = window.PixelWorld || {};
 
     _openSection(section) {
       if (!section) return;
+
+      // Restrict Iza-only sections (such as the Quotes Jar) when controlling Sean
+      const active = this.couple.getActiveCharacter();
+      if (section.izaOnly && active && active.id === "boy") {
+        const msg =
+          section.blockedMessage ||
+          `This section is for ${this.content.herName || "Iza"} to see ♥ (Switch to Play: ${this.content.herName || "Iza"})`;
+        this.audio.playWrong?.();
+        this.ui.showBanner(msg, 3200);
+        this.particles.spawnFloatingText(
+          active.x,
+          active.top - 26,
+          `This section is for ${this.content.herName || "Iza"} to see ♥`,
+          "#ffd166"
+        );
+        return;
+      }
+
       this.audio.playOpen();
       const firstVisit = this.sections.markVisited(section.id);
       if (firstVisit) {
