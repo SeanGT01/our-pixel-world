@@ -497,6 +497,10 @@ window.PixelWorld = window.PixelWorld || {};
           offsetY: frameIdx === 2 ? -Math.abs(pulse) * 1.5 : 0,
           showBlush: this.interactionKind === "kiss" && frameIdx === 2,
         });
+        const label = this.interactionBoyOnLeft
+          ? `${this.boy.name} ♥ ${this.girl.name}`
+          : `${this.girl.name} ♥ ${this.boy.name}`;
+        sprites.drawNameTag(ctx, label, centerScreenX, this.boy.groundY - 160);
         return;
       }
 
@@ -527,13 +531,15 @@ window.PixelWorld = window.PixelWorld || {};
           scaleX: 1 + squash * 0.08,
           scaleY: 1 - squash * 0.09,
         });
+        sprites.drawNameTag(ctx, `${this.boy.name} & ${this.girl.name}`, boyScreenX, this.boy.groundY - 160);
         return;
       }
 
-      // 3. Normal free-roam individual rendering
+      // 3. Normal free-roam individual rendering + floating white name tags
       if (this.isCarrying()) {
         sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
         sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
+        sprites.drawNameTag(ctx, `${this.boy.name} & ${this.girl.name}`, boyScreenX, this.boy.y - 160);
       } else {
         const active = this.getActiveCharacter();
         if (active === this.girl) {
@@ -543,6 +549,9 @@ window.PixelWorld = window.PixelWorld || {};
           sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
           sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
         }
+        // Float crisp white name tags right above each character's head
+        sprites.drawNameTag(ctx, this.boy.name, boyScreenX, this.boy.y - 156);
+        sprites.drawNameTag(ctx, this.girl.name, girlScreenX, this.girl.y - 144);
       }
     }
   }

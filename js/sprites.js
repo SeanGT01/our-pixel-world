@@ -351,6 +351,30 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.restore();
       return true;
     }
+
+    /**
+     * Draw a crisp white pixel name tag floating cleanly above a character's head.
+     */
+    drawNameTag(ctx, name, screenX, topY) {
+      if (!name) return;
+      ctx.save();
+      ctx.font = '700 14px "Pixelify Sans", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+
+      const x = Math.round(screenX);
+      const y = Math.round(topY);
+
+      // Subtle dark outline so crisp white text stays readable against bright sky/sunset
+      ctx.lineWidth = 3.5;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(22, 12, 34, 0.88)";
+      ctx.strokeText(name, x, y);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(name, x, y);
+      ctx.restore();
+    }
   }
 
   PW.SpriteManager = SpriteManager;

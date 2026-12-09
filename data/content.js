@@ -10,8 +10,8 @@
 
 window.SITE_CONTENT = {
   // ---- Couple & Intro Screen ----
-  herName: "My Love",                 // Shown on intro: "For [herName] ❤️"
-  hisName: "Me",                      // Used in letter sign-offs & HUD
+  herName: "Iza",                     // Shown on intro: "For [herName] ❤️" and above her character
+  hisName: "Sean",                    // Shown above his character & in UI
   specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
   introTagline: "A tiny pixel world made just for you. Walk around, explore our memories, and come say hi to me!",
   introStartLabel: "Start Our Walk ♥",

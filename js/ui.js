@@ -132,10 +132,12 @@ window.PixelWorld = window.PixelWorld || {};
 
     updateSwitchButton(activeId, isCarrying) {
       if (!this.elBtnSwitch) return;
+      const her = this.content.herName || "Girl";
+      const his = this.content.hisName || "Boy";
       if (isCarrying) {
         this.elBtnSwitch.textContent = "Piggyback ♥";
       } else {
-        this.elBtnSwitch.textContent = activeId === "girl" ? "Play: Girl" : "Play: Boy";
+        this.elBtnSwitch.textContent = activeId === "girl" ? `Play: ${her}` : `Play: ${his}`;
       }
     }
 
