@@ -46,7 +46,7 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       walkBlink: {
-        src: "assets/sprites/boy_walk_blink.png?v=31",
+        src: "assets/sprites/boy_walk_blink.png?v=32",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
