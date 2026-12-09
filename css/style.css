@@ -418,13 +418,13 @@ body.force-touch #controls-hint {
 
 /* ---- Intro 3-Step Quiz Overlay ---- */
 #intro-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: radial-gradient(circle at 50% 35%, rgba(74, 42, 92, 0.92), rgba(22, 14, 34, 0.97));
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
   z-index: 60;
   transition: opacity 0.65s ease;
   overflow-y: auto;
@@ -446,11 +446,14 @@ body.force-touch #controls-hint {
 
 .intro-card {
   width: 100%;
-  max-width: 510px;
+  max-width: 490px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  margin: auto;
   background: var(--panel-bg);
   border: 3px solid var(--panel-border);
   border-radius: 18px;
-  padding: 18px 22px 20px;
+  padding: 16px 20px 18px;
   text-align: center;
   box-shadow: 0 10px 0 rgba(12, 7, 20, 0.75), 0 0 42px rgba(255, 117, 151, 0.28);
   position: relative;
@@ -803,7 +806,7 @@ body.force-touch #controls-hint {
 .modal-card {
   width: 100%;
   max-width: 680px;
-  max-height: 86vh;
+  max-height: calc(100dvh - 28px);
   background: var(--panel-bg);
   border: 3px solid var(--panel-border);
   border-radius: 16px;
@@ -1244,13 +1247,121 @@ body.force-touch #controls-hint {
 
 @media (max-width: 480px) {
   .intro-card {
-    padding: 16px 14px 18px;
+    padding: 14px 12px 16px;
+  }
+  .intro-sparkles {
+    margin-bottom: 4px;
+    font-size: 11px;
+  }
+  .intro-sprites {
+    margin-bottom: 6px;
   }
   .intro-sprites img {
-    height: 68px;
+    height: 58px;
+  }
+  .intro-tagline {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .quiz-progress {
+    padding: 6px 10px;
+    margin-bottom: 10px;
+  }
+  .quiz-stage {
+    padding: 12px 10px 14px;
+  }
+  .quiz-question {
+    font-size: 16px;
+    margin-bottom: 10px;
+  }
+  .quiz-choices-grid {
+    gap: 8px;
+  }
+  .flower-choice-card {
+    padding: 8px 6px 6px;
+    font-size: 13px;
+    gap: 4px;
   }
   .flower-choice-card img {
-    width: 56px;
+    width: 48px;
+    height: 48px;
+  }
+  .quiz-error {
+    min-height: 18px;
+    font-size: 13px;
+    margin: 6px 0 2px;
+  }
+}
+
+/* Compact height screens (small laptops, short browser windows, landscape phones) */
+@media (max-height: 760px) {
+  .intro-card {
+    padding: 12px 16px 14px;
+  }
+  .intro-sparkles {
+    display: none;
+  }
+  .intro-sprites {
+    margin-bottom: 6px;
+  }
+  .intro-sprites img {
     height: 56px;
+  }
+  .intro-date {
+    margin-bottom: 4px;
+    padding: 3px 10px;
+  }
+  .intro-title {
+    font-size: clamp(14px, 3vw, 19px);
+    margin-bottom: 4px;
+  }
+  .intro-tagline {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .quiz-progress {
+    padding: 6px 10px;
+    margin-bottom: 10px;
+  }
+  .quiz-stage {
+    padding: 12px 12px 14px;
+  }
+  .quiz-question {
+    font-size: 16px;
+    margin-bottom: 10px;
+  }
+  .quiz-choices-grid {
+    gap: 8px;
+  }
+  .flower-choice-card {
+    padding: 7px 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .flower-choice-card img {
+    width: 46px;
+    height: 46px;
+  }
+  .quiz-error {
+    min-height: 18px;
+    margin: 5px 0 2px;
+    font-size: 13px;
+  }
+  .quiz-next-btn {
+    padding: 9px 16px;
+  }
+}
+
+@media (max-height: 540px) {
+  .intro-sprites {
+    display: none;
+  }
+  .quiz-choices-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .flower-choice-card img {
+    width: 40px;
+    height: 40px;
   }
 }

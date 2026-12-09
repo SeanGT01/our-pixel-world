@@ -90,12 +90,14 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _hydrateIntro() {
-      const her = this.content.herName || "My Love";
-      if (this.elIntroTitle) this.elIntroTitle.textContent = `For ${her} ♥`;
-      if (this.elHudTitle) this.elHudTitle.textContent = `FOR ${her.toUpperCase()}`;
+      const her = this.content.herName || "Bebe";
+      const heading = this.content.introHeading || `For ${her} ♥`;
+      const hudLabel = this.content.hudLabel || `FOR ${her.toUpperCase()}`;
+      if (this.elIntroTitle) this.elIntroTitle.textContent = heading;
+      if (this.elHudTitle) this.elHudTitle.textContent = hudLabel;
       if (this.elIntroDate) this.elIntroDate.textContent = this.content.specialDate || "";
       if (this.elIntroTagline) this.elIntroTagline.textContent = this.content.introTagline || "";
-      document.title = `For ${her} ♥ — Our Pixel World`;
+      document.title = `${heading} — Our Pixel World`;
       this._renderQuizStep(false);
     }
 

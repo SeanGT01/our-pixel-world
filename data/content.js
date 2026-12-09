@@ -10,9 +10,11 @@
 
 window.SITE_CONTENT = {
   // ---- Couple & Intro Screen ----
-  herName: "Iza",                     // Shown on intro: "For [herName] ❤️" and above her character
-  hisName: "Sean",                    // Shown above his character & in UI
+  herName: "Iza",                     // Shown above her character & on switch toggle
+  hisName: "Sean",                    // Shown above his character & on switch toggle
   catName: "Cloud",                   // Displayed underneath the kitty!
+  introHeading: "For Bebe ♥",         // Shown on intro modal heading
+  hudLabel: "FOR BEBE",               // Shown in top-left HUD pill
   specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
   introTagline: "Answer 3 tiny questions to unlock our world ♥",
   introStartLabel: "Start Our Walk ♥",
@@ -26,12 +28,12 @@ window.SITE_CONTENT = {
     ],
     selectPrompt: "Pick one of the flowers first, sweetheart ♥",
     emptyPrompt: "Type your answer first, sweetheart ♥",
-    unlockedMessage: "You know us so well! Welcome to our world, Iza ♥",
+    unlockedMessage: "You know us so well! Welcome to our world, Bebe ♥",
     steps: [
       {
         id: "color",
         type: "text",
-        question: "What is my favorite color?",
+        question: "What is your favorite color?",
         placeholder: "Type your answer...",
         answer: "green",
         buttonLabel: "Next ♥",
@@ -39,7 +41,7 @@ window.SITE_CONTENT = {
       {
         id: "flowers",
         type: "image-choice",
-        question: "What are my favorite flowers?",
+        question: "What are your favorite flowers?",
         answer: "tulips",
         buttonLabel: "Next ♥",
         choices: [
