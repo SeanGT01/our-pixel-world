@@ -139,14 +139,32 @@ def main():
     boy_strip = slice_row(im, 0, BOY_SIT_H)
     girl_strip = slice_row(im, 1, GIRL_SIT_H)
 
-    # Mirror Sean's tilted head (frame 3, above neck y=65) so he leans RIGHT toward Iza
-    # while keeping his crossbody shirt strap facing the exact same direction!
-    f3 = boy_strip.crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H))
-    head = f3.crop((0, 0, FRAME_W, 66)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    body = f3.crop((0, 66, FRAME_W, FRAME_H))
-    fixed_f3 = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
-    fixed_f3.paste(body, (0, 66), body)
-    fixed_f3.paste(head, (2, 0), head)
+    # Build a clean, natural right-tilted head for Sean's frame 3 from frame 2
+    # (keeps the exact same hair parting & seamless neck pivot — no jarring flip seam!)
+    f2 = boy_strip.crop((2 * FRAME_W, 0, 3 * FRAME_W, FRAME_H))
+    # Separate head (above collar y=66) and seated body (y>=64 with 2px overlap for seamless neck)
+    head_layer = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
+    head_layer.paste(f2.crop((0, 0, FRAME_W, 66)), (0, 0))
+
+    # Rotate head gently clockwise (-8 deg = tilts RIGHT toward Iza) around neck pivot (32, 65)
+    tilted_head = head_layer.rotate(
+        -8,
+        resample=Image.Resampling.NEAREST,
+        center=(32, 65),
+    )
+
+    body_layer = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
+    body_layer.paste(f2.crop((0, 64, FRAME_W, FRAME_H)), (0, 64))
+
+    fixed_f3 = Image.alpha_composite(body_layer, tilted_head)
+
+    # Add soft rosy pixel blush cheeks right below his glasses frames
+    px = fixed_f3.load()
+    for bx, by in ((19, 56), (20, 56), (21, 56), (20, 57), (41, 58), (42, 58), (43, 58), (42, 59)):
+        r, g, b, a = px[bx, by]
+        if a > 128:
+            px[bx, by] = (min(255, int(r * 0.65 + 255 * 0.35)), int(g * 0.65 + 118 * 0.35), int(b * 0.65 + 148 * 0.35), a)
+
     boy_strip.paste(fixed_f3, (3 * FRAME_W, 0))
 
     boy_strip.save(out_dir / "boy_sit.png", "PNG", optimize=True)

@@ -46,7 +46,7 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       sit: {
-        src: "assets/sprites/boy_sit.png?v=15",
+        src: "assets/sprites/boy_sit.png?v=19",
         frameWidth: 64,
         frameHeight: 132,
         drawWidth: SINGLE_DRAW_W,
