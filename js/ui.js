@@ -71,6 +71,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnHug = document.getElementById("btn-hug");
       this.elBtnKiss = document.getElementById("btn-kiss");
       this.elBtnGetDown = document.getElementById("btn-get-down");
+      this.elBtnSit = document.getElementById("btn-sit");
+      this.elBtnCallPartner = document.getElementById("btn-call-partner");
+      this.elBtnBenchChat = document.getElementById("btn-bench-chat");
+      this.elBtnStandUp = document.getElementById("btn-stand-up");
       this.elTouchActionLabel = document.getElementById("touch-action-label");
 
       this.elPause = document.getElementById("pause-overlay");
@@ -290,6 +294,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnHug?.addEventListener("click", () => this.callbacks.onHug?.());
       this.elBtnKiss?.addEventListener("click", () => this.callbacks.onKiss?.());
       this.elBtnGetDown?.addEventListener("click", () => this.callbacks.onGetDown?.());
+      this.elBtnSit?.addEventListener("click", () => this.callbacks.onSitBench?.());
+      this.elBtnCallPartner?.addEventListener("click", () => this.callbacks.onCallPartnerBench?.());
+      this.elBtnBenchChat?.addEventListener("click", () => this.callbacks.onBenchChat?.());
+      this.elBtnStandUp?.addEventListener("click", () => this.callbacks.onStandUp?.());
 
       this.elBtnSwitch?.addEventListener("click", () => this.callbacks.onSwitchChar?.());
       this.elBtnTime?.addEventListener("click", () => this.callbacks.onCycleTime?.());
@@ -402,29 +410,71 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.elLocation) this.elLocation.textContent = zoneName;
     }
 
-    /** Update visibility of the Hug / Kiss / Get Down floating menu */
-    updateCouplePrompt({ showProximity, isCarrying, isInteracting, nearSection }) {
+    /** Update visibility of the Hug / Kiss / Get Down / Bench floating menu */
+    updateCouplePrompt({
+      showProximity,
+      isCarrying,
+      isInteracting,
+      nearSection,
+      nearBench,
+      activeSitting,
+      bothSitting,
+      partnerName,
+      partnerWalkingToBench,
+    }) {
       if (!this.elCoupleMenu) return;
+
+      const setVis = (el, show) => {
+        if (el) el.style.display = show ? "inline-block" : "none";
+      };
 
       if (this.modalOpen || this.introVisible || isInteracting) {
         this.elCoupleMenu.classList.add("hidden");
         return;
       }
 
+      // Reset all buttons hidden first
+      setVis(this.elBtnHug, false);
+      setVis(this.elBtnKiss, false);
+      setVis(this.elBtnGetDown, false);
+      setVis(this.elBtnSit, false);
+      setVis(this.elBtnCallPartner, false);
+      setVis(this.elBtnBenchChat, false);
+      setVis(this.elBtnStandUp, false);
+
       if (isCarrying) {
         this.elCoupleMenu.classList.remove("hidden");
         this.elCoupleLabel.textContent = "Piggyback Ride! Walk around or hop down:";
-        this.elBtnHug.style.display = "none";
-        this.elBtnKiss.style.display = "none";
-        this.elBtnGetDown.style.display = "inline-block";
+        setVis(this.elBtnGetDown, true);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "DOWN";
-      } else if (showProximity) {
+      } else if (bothSitting) {
         this.elCoupleMenu.classList.remove("hidden");
-        this.elCoupleLabel.textContent = "Press E / tap ♥ to interact";
-        this.elBtnHug.style.display = "inline-block";
-        this.elBtnKiss.style.display = "inline-block";
-        this.elBtnGetDown.style.display = "none";
-        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = nearSection ? "OPEN" : "LOVE";
+        this.elCoupleLabel.textContent = "Sitting together on our bench ♥";
+        setVis(this.elBtnBenchChat, true);
+        setVis(this.elBtnStandUp, true);
+        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "CHAT";
+      } else if (activeSitting) {
+        this.elCoupleMenu.classList.remove("hidden");
+        this.elCoupleLabel.textContent = partnerWalkingToBench
+          ? `${partnerName} is walking over ♥`
+          : "Cozy bench! Call your partner over:";
+        if (!partnerWalkingToBench && this.elBtnCallPartner) {
+          this.elBtnCallPartner.textContent = `♥ Call ${partnerName} Over`;
+          setVis(this.elBtnCallPartner, true);
+        }
+        setVis(this.elBtnStandUp, true);
+        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "UP";
+      } else if (showProximity || nearBench) {
+        this.elCoupleMenu.classList.remove("hidden");
+        this.elCoupleLabel.textContent = nearBench && !showProximity
+          ? "Press E / tap ♥ to sit on the bench"
+          : "Press E / tap ♥ to interact";
+        setVis(this.elBtnHug, showProximity);
+        setVis(this.elBtnKiss, showProximity);
+        setVis(this.elBtnSit, nearBench);
+        if (this.elTouchActionLabel) {
+          this.elTouchActionLabel.textContent = nearSection ? "OPEN" : nearBench ? "SIT" : "LOVE";
+        }
       } else {
         this.elCoupleMenu.classList.add("hidden");
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = nearSection ? "OPEN" : "ACT";

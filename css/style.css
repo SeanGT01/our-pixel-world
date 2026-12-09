@@ -287,7 +287,7 @@ body {
 #couple-menu {
   position: absolute;
   left: 50%;
-  bottom: 92px;
+  bottom: 44px;
   transform: translateX(-50%);
   background: var(--panel-bg);
   border: 2px solid var(--panel-border);

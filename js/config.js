@@ -13,6 +13,7 @@ window.PixelWorld.STATES = Object.freeze({
   INTERACTING: "INTERACTING",
   CARRIED: "CARRIED",
   CARRYING: "CARRYING",
+  SITTING: "SITTING",
 });
 
 window.PixelWorld.CONFIG = Object.freeze({
@@ -56,6 +57,12 @@ window.PixelWorld.CONFIG = Object.freeze({
   BOY_FACE_RANGE: 320,          // Distance within which idle partner turns to face player
   SECTION_INTERACT_RANGE: 118,  // Distance to open a world section landmark
   INTERACTION_DURATION: 3.0,    // Seconds for Hug / Kiss animations
+
+  // ---- Park Bench Tuning ----
+  BENCH_X: 560,                 // World X coordinate of the front-facing couple bench
+  BENCH_INTERACT_RANGE: 96,     // Distance to sit on the bench
+  BENCH_SEAT_OFFSET: 24,        // Distance left/right from bench center for Sean & Iza
+  BENCH_CHAT_INTERVAL: 3.3,     // Seconds between couple pop-up bubbles when both are sitting
 
   // ---- Camera & Loop ----
   CAMERA_LERP: 6.5,             // Smooth horizontal camera follow speed

@@ -135,7 +135,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.animTime = 0;
     }
 
-    update(dt, activeChar) {
+    update(dt, activeChar, bothSittingOnBench = false, benchX = CONFIG.BENCH_X) {
       this.animTime += dt;
       if (this.petCooldown > 0) this.petCooldown = Math.max(0, this.petCooldown - dt);
 
@@ -147,6 +147,23 @@ window.PixelWorld = window.PixelWorld || {};
           this.y = this.groundY;
           this.vy = 0;
         }
+      }
+
+      // When Sean & Iza sit together on the bench, Cloud trots over to nap cozily beside them!
+      if (bothSittingOnBench) {
+        const cozySpotX = benchX + 88;
+        const dx = cozySpotX - this.x;
+        if (Math.abs(dx) > 12) {
+          this.state = CAT_STATES.WALK;
+          this.facing = Math.sign(dx);
+          this.x += this.facing * this.walkSpeed * dt;
+        } else if (this.state !== CAT_STATES.NAP && this.state !== CAT_STATES.STRETCH) {
+          this.state = CAT_STATES.NAP;
+          this.facing = -1;
+          this.animTime = 0;
+          this.stateTimer = 6.0;
+        }
+        return;
       }
 
       const distToPlayer = activeChar.x - this.x;

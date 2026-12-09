@@ -152,7 +152,8 @@ window.PixelWorld = window.PixelWorld || {};
         const nearLandmark = (window.SITE_CONTENT?.sections || []).some(
           (s) => Math.abs(s.worldX - x) < 115
         );
-        if (nearLandmark) continue;
+        const nearBench = Math.abs(x - CONFIG.BENCH_X) < 115;
+        if (nearLandmark || nearBench) continue;
         this.trees.push({
           x,
           isSakura: (x / 10) % 2 < 1,

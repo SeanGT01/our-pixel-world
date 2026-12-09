@@ -45,6 +45,16 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 10,
         defaultFacing: 1,
       },
+      sit: {
+        src: "assets/sprites/boy_sit.png?v=14",
+        frameWidth: 64,
+        frameHeight: 132,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2,
+        noFlip: true,
+      },
       jump: null,
     },
     girl: {
@@ -66,6 +76,16 @@ window.PixelWorld = window.PixelWorld || {};
         frames: 8,
         fps: 10,
         defaultFacing: 1,
+      },
+      sit: {
+        src: "assets/sprites/girl_sit.png?v=14",
+        frameWidth: 64,
+        frameHeight: 132,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2,
+        noFlip: true,
       },
       jump: null,
     },
@@ -163,6 +183,9 @@ window.PixelWorld = window.PixelWorld || {};
     /** Pick best available sheet for an individual character */
     _resolveCharSheet(char) {
       const charSheets = this.sheets[char.id] || {};
+      if (char.state === STATES.SITTING && this._isReady(charSheets.sit)) {
+        return { sheet: charSheets.sit, anim: "sit" };
+      }
       if (char.state === STATES.WALKING && this._isReady(charSheets.walk)) {
         return { sheet: charSheets.walk, anim: "walk" };
       }
@@ -185,8 +208,8 @@ window.PixelWorld = window.PixelWorld || {};
       const img = sheet ? sheet.img : this.baseImages[char.id];
       if (!img || !img.complete || img.naturalWidth === 0) return;
 
-      // Ground shadow (skip when being carried high on boy's back)
-      if (char.state !== STATES.CARRIED) {
+      // Ground shadow (skip when carried high or seated on bench)
+      if (char.state !== STATES.CARRIED && char.state !== STATES.SITTING) {
         const jumpLift = Math.max(0, char.groundY - char.y);
         const shadowScale = Math.max(0.45, 1 - jumpLift / 220);
         ctx.save();
@@ -239,6 +262,12 @@ window.PixelWorld = window.PixelWorld || {};
         scaleX = 1.04 + pulse * 0.02;
         scaleY = 0.96 - pulse * 0.02;
         tilt = char.facing * 0.07;
+      } else if (char.state === STATES.SITTING) {
+        // Gentle cozy breathing while seated on the front-facing bench
+        const sitT = char.sitTime || 0;
+        const breath = Math.sin(time * 2.4 + (char.id === "boy" ? 0 : 0.8));
+        scaleY = 1 + breath * 0.012;
+        offsetY = sitT < 0.2 ? -4 * (1 - sitT / 0.2) : -2;
       } else if (char.state === STATES.CARRIED) {
         tilt = char.facing * 0.08;
         scaleX = 0.96;
@@ -253,7 +282,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
 
       const sheetFacing = (sheet && sheet.defaultFacing) || char.defaultFacing;
-      const flipH = char.facing !== sheetFacing ? -1 : 1;
+      const flipH = sheet && sheet.noFlip ? 1 : char.facing !== sheetFacing ? -1 : 1;
       const drawW = sheet ? sheet.drawWidth : char.drawWidth;
       const drawH = sheet ? sheet.drawHeight : char.drawHeight;
       const feetY = screenGroundY - (char.groundY - char.y) + offsetY;
@@ -266,7 +295,20 @@ window.PixelWorld = window.PixelWorld || {};
 
       if (sheet) {
         let frameIdx = 0;
-        if (anim === "jump_stride") {
+        if (anim === "sit") {
+          const st = char.sitTime || 0;
+          if (st < 0.22) {
+            frameIdx = 0; // Bending knees sit-down transition
+          } else if (st < 0.55) {
+            frameIdx = 1; // Settling into seat
+          } else if (char.sittingTogether) {
+            // Cozy cuddling lean when both Sean & Iza sit together!
+            frameIdx = Math.sin(time * 1.1) > -0.45 ? 3 : 2;
+          } else {
+            // Solo sitting: relaxed seated with occasional warm smile
+            frameIdx = Math.sin(time * 1.2) > 0.45 ? 2 : 1;
+          }
+        } else if (anim === "jump_stride") {
           frameIdx = 1; // Mid-stride airborne frame
         } else {
           frameIdx = Math.floor(phase * (sheet.fps || 6)) % (sheet.frames || 1);

@@ -89,6 +89,17 @@ window.SITE_CONTENT = {
     carryEnd: "Safe landing! ♥",
   },
 
+  // ---- Sweet Bench Conversations (shown as pop-ups when BOTH sit on the bench) ----
+  benchDialogue: [
+    { speaker: "boy", text: "Best seat in the whole world ♥" },
+    { speaker: "girl", text: "Comfiest shoulder ever, Bebi ♥" },
+    { speaker: "boy", text: "Look at the sky with me, Bebe ✨" },
+    { speaker: "girl", text: "Never moving from right here ♥" },
+    { speaker: "boy", text: "So lucky to sit beside you, Baby ♥" },
+    { speaker: "girl", text: "I love you so much, By ♥" },
+    { speaker: "boy", text: "Even Cloud loves our spot 🐾" },
+  ],
+
   // ---- World Sections (in order from left to right along the path) ----
   sections: [
     {

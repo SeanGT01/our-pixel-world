@@ -36,6 +36,8 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.animTime = 0;
       this.landingSquash = 0;
+      this.sitTime = 0;
+      this.sittingTogether = false;
     }
 
     get left() {
@@ -174,6 +176,13 @@ window.PixelWorld = window.PixelWorld || {};
       this.interactionElapsed = 0;
       this.interactionBoyOnLeft = true;
       this.stepDustTimer = 0;
+
+      // Bench sitting & couple pop-up conversation state
+      this.partnerWalkToBench = false;
+      this.benchTargetX = CONFIG.BENCH_X;
+      this.benchChatTimer = 0;
+      this.benchHeartTimer = 0;
+      this.benchChatIdx = 0;
     }
 
     setGroundY(newGroundY) {
@@ -192,6 +201,90 @@ window.PixelWorld = window.PixelWorld || {};
 
     isCarrying() {
       return this.boy.state === STATES.CARRYING && this.girl.state === STATES.CARRIED;
+    }
+
+    isBothSitting() {
+      return this.boy.state === STATES.SITTING && this.girl.state === STATES.SITTING;
+    }
+
+    isActiveSitting() {
+      return this.getActiveCharacter().state === STATES.SITTING;
+    }
+
+    /** Sit a specific character cleanly onto their seat on the front-facing bench */
+    sitCharacterOnBench(char, bench) {
+      if (!char || !bench || this.isInteracting() || this.isCarrying()) return false;
+      char.x = bench.getSeatX(char.id);
+      char.y = char.groundY;
+      char.prevY = char.groundY;
+      char.vx = 0;
+      char.vy = 0;
+      char.onGround = true;
+      char.state = STATES.SITTING;
+      char.sitTime = 0;
+      this.audio.playOpen();
+
+      // If both are now sitting together, immediately kick off their cozy couple interaction!
+      if (this.isBothSitting()) {
+        this.boy.sittingTogether = true;
+        this.girl.sittingTogether = true;
+        this.benchChatTimer = 0.45;
+        this.benchHeartTimer = 0.6;
+        this.particles.spawnHearts(bench.worldX, char.groundY - 145, 10, false);
+      }
+      return true;
+    }
+
+    /** Call the non-active partner to walk smoothly over and sit beside the active character */
+    callPartnerToBench(bench) {
+      if (!bench || this.isInteracting() || this.isCarrying()) return false;
+      const partner = this.getPartnerCharacter();
+      if (partner.state === STATES.SITTING) return false;
+      this.partnerWalkToBench = true;
+      this.benchTargetX = bench.getSeatX(partner.id);
+      this.audio.playOpen();
+      return true;
+    }
+
+    /** Stand up a character (or both if standBoth=true) from the bench with a cute little hop */
+    standUpFromBench(char, standBoth = false) {
+      const list = standBoth ? [this.boy, this.girl] : [char];
+      let stood = false;
+      list.forEach((c) => {
+        if (c.state === STATES.SITTING) {
+          c.state = STATES.JUMPING;
+          c.vy = -215;
+          c.onGround = false;
+          c.sitTime = 0;
+          c.sittingTogether = false;
+          stood = true;
+        }
+      });
+      if (stood) {
+        this.partnerWalkToBench = false;
+        this.boy.sittingTogether = false;
+        this.girl.sittingTogether = false;
+        this.audio.playJump();
+      }
+      return stood;
+    }
+
+    /** Trigger the next sweet couple bench conversation pop-up */
+    triggerBenchChat() {
+      if (!this.isBothSitting()) return false;
+      const lines = this.content.benchDialogue || [
+        { speaker: "boy", text: "Best seat in the whole world ♥" },
+        { speaker: "girl", text: "Comfiest shoulder ever, Bebi ♥" },
+      ];
+      const line = lines[this.benchChatIdx % lines.length];
+      this.benchChatIdx += 1;
+
+      const speakerChar = line.speaker === "girl" ? this.girl : this.boy;
+      const bubbleY = speakerChar.groundY - (line.speaker === "girl" ? 162 : 172);
+      this.particles.spawnFloatingText(speakerChar.x, bubbleY, line.text, "#fff5f8");
+      this.particles.spawnHearts((this.boy.x + this.girl.x) / 2, this.boy.groundY - 142, 4, false);
+      this.benchChatTimer = CONFIG.BENCH_CHAT_INTERVAL;
+      return true;
     }
 
     /** Returns whichever character is currently controlled by the player */
@@ -214,6 +307,7 @@ window.PixelWorld = window.PixelWorld || {};
     /** True when the two characters are close enough for Hug/Kiss */
     isInCoupleProximity() {
       if (this.isInteracting() || this.isCarrying()) return false;
+      if (this.boy.state === STATES.SITTING || this.girl.state === STATES.SITTING) return false;
       const dx = Math.abs(this.girl.x - this.boy.x);
       const dy = Math.abs(this.girl.y - this.boy.y);
       return dx <= CONFIG.COUPLE_PROXIMITY_RANGE && dy <= 48;
@@ -326,7 +420,7 @@ window.PixelWorld = window.PixelWorld || {};
     _checkPiggybackLanding() {
       if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying()) return;
       if (this.girl.state !== STATES.JUMPING || this.girl.vy <= 0) return;
-      if (this.boy.state === STATES.JUMPING) return;
+      if (this.boy.state === STATES.JUMPING || this.boy.state === STATES.SITTING) return;
 
       const horizontalOverlap =
         Math.abs(this.girl.x - this.boy.x) <=
@@ -346,7 +440,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    update(dt, input, lockedByUI) {
+    update(dt, input, lockedByUI, bench) {
       this.boy.updateTimers(dt);
       this.girl.updateTimers(dt);
       if (this.carryCooldown > 0) {
@@ -426,42 +520,85 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
 
-      // ---- 3. Normal Free Movement (Girl or Boy controlled) ----
+      // ---- 3. Normal Free Movement + Bench Sitting ----
       const active = this.getActiveCharacter();
       const partner = this.getPartnerCharacter();
 
-      if (!lockedByUI && input.jumpPressed && active.onGround) {
-        if (active.jump()) {
-          this.audio.playJump();
-          this.particles.spawnDust(active.x, active.y, 5);
+      // Active character handling
+      if (active.state === STATES.SITTING) {
+        active.sitTime += dt;
+        active.vx = 0;
+        active.vy = 0;
+        // Pressing Jump or moving Left/Right smoothly hops off the bench
+        if (!lockedByUI && (input.jumpPressed || moveDir !== 0)) {
+          this.standUpFromBench(active, false);
+        }
+      } else {
+        if (!lockedByUI && input.jumpPressed && active.onGround) {
+          if (active.jump()) {
+            this.audio.playJump();
+            this.particles.spawnDust(active.x, active.y, 5);
+          }
+        }
+
+        active.applyMovement(dt, moveDir, 1.0);
+        if (!active.onGround) {
+          active.state = STATES.JUMPING;
+        } else if (Math.abs(active.vx) > 10) {
+          active.state = STATES.WALKING;
+          this.stepDustTimer -= dt;
+          if (this.stepDustTimer <= 0) {
+            this.stepDustTimer = 0.24;
+            this.particles.spawnDust(active.x, active.y, 2);
+          }
+        } else {
+          active.state = STATES.IDLE;
         }
       }
 
-      active.applyMovement(dt, moveDir, 1.0);
-      if (!active.onGround) {
-        active.state = STATES.JUMPING;
-      } else if (Math.abs(active.vx) > 10) {
-        active.state = STATES.WALKING;
-        this.stepDustTimer -= dt;
-        if (this.stepDustTimer <= 0) {
-          this.stepDustTimer = 0.24;
-          this.particles.spawnDust(active.x, active.y, 2);
+      // Partner handling (seated, walking over to sit on bench, or idle)
+      if (partner.state === STATES.SITTING) {
+        partner.sitTime += dt;
+        partner.vx = 0;
+        partner.vy = 0;
+      } else if (this.partnerWalkToBench && bench) {
+        const dx = this.benchTargetX - partner.x;
+        if (Math.abs(dx) <= 10) {
+          this.partnerWalkToBench = false;
+          this.sitCharacterOnBench(partner, bench);
+        } else {
+          const dir = Math.sign(dx);
+          partner.applyMovement(dt, dir, 0.85);
+          partner.state = STATES.WALKING;
         }
       } else {
-        active.state = STATES.IDLE;
+        partner.applyMovement(dt, 0, 1.0);
+        if (!partner.onGround) {
+          partner.state = STATES.JUMPING;
+        } else if (Math.abs(partner.vx) > 10) {
+          partner.state = STATES.WALKING;
+        } else {
+          partner.state = STATES.IDLE;
+          const dist = active.x - partner.x;
+          if (Math.abs(dist) <= CONFIG.BOY_FACE_RANGE && Math.abs(dist) > 12) {
+            partner.facing = dist > 0 ? 1 : -1;
+          }
+        }
       }
 
-      // Partner physics (e.g., finishing a hop) + turns to face active player when near
-      partner.applyMovement(dt, 0, 1.0);
-      if (!partner.onGround) {
-        partner.state = STATES.JUMPING;
-      } else if (Math.abs(partner.vx) > 10) {
-        partner.state = STATES.WALKING;
-      } else {
-        partner.state = STATES.IDLE;
-        const dist = active.x - partner.x;
-        if (Math.abs(dist) <= CONFIG.BOY_FACE_RANGE && Math.abs(dist) > 12) {
-          partner.facing = dist > 0 ? 1 : -1;
+      // Sync cuddling state & automatic couple conversation pop-ups when BOTH sit together
+      const bothSitting = this.isBothSitting();
+      this.boy.sittingTogether = bothSitting;
+      this.girl.sittingTogether = bothSitting;
+      if (bothSitting) {
+        this.benchChatTimer -= dt;
+        if (this.benchChatTimer <= 0) {
+          this.triggerBenchChat();
+        }
+        this.benchHeartTimer -= dt;
+        if (this.benchHeartTimer <= 0) {
+          this.benchHeartTimer = 1.6;
+          this.particles.spawnHearts((this.boy.x + this.girl.x) / 2, this.boy.groundY - 135, 2, false);
         }
       }
 
@@ -550,8 +687,10 @@ window.PixelWorld = window.PixelWorld || {};
           sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
         }
         // Float crisp white name tags right above each character's head
-        sprites.drawNameTag(ctx, this.boy.name, boyScreenX, this.boy.y - 156);
-        sprites.drawNameTag(ctx, this.girl.name, girlScreenX, this.girl.y - 144);
+        const boyTagOffset = this.boy.state === STATES.SITTING ? 146 : 156;
+        const girlTagOffset = this.girl.state === STATES.SITTING ? 136 : 144;
+        sprites.drawNameTag(ctx, this.boy.name, boyScreenX, this.boy.y - boyTagOffset);
+        sprites.drawNameTag(ctx, this.girl.name, girlScreenX, this.girl.y - girlTagOffset);
       }
     }
   }

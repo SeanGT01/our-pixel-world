@@ -15,6 +15,7 @@ window.PixelWorld = window.PixelWorld || {};
     ParticleSystem,
     CoupleController,
     CompanionCat,
+    ParkBench,
     WorldRenderer,
     SectionManager,
     UIManager,
@@ -49,6 +50,7 @@ window.PixelWorld = window.PixelWorld || {};
       } catch (_) {}
       this.world = new WorldRenderer(savedTime);
       this.sections = new SectionManager(this.content);
+      this.bench = new ParkBench(CONFIG.BENCH_X);
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
       this.cat = new CompanionCat(this.groundY, this.audio, this.particles, this.content);
 
@@ -69,6 +71,25 @@ window.PixelWorld = window.PixelWorld || {};
           if (this.couple.dismountCarry()) {
             this.ui.showBanner(this.content.coupleMessages?.carryEnd || "Safe landing! ♥", 2000);
           }
+        },
+        onSitBench: () => {
+          if (!this.ui.modalOpen && !this.ui.introVisible) {
+            this.audio.unlock();
+            this.couple.sitCharacterOnBench(this.couple.getActiveCharacter(), this.bench);
+          }
+        },
+        onCallPartnerBench: () => {
+          this.audio.unlock();
+          this.couple.callPartnerToBench(this.bench);
+        },
+        onBenchChat: () => {
+          this.audio.unlock();
+          this.audio.playOpen();
+          this.couple.triggerBenchChat();
+        },
+        onStandUp: () => {
+          this.audio.unlock();
+          this.couple.standUpFromBench(this.couple.getActiveCharacter(), true);
         },
         onSwitchChar: () => this._handleSwitchChar(),
         onCycleTime: () => this._handleCycleTime(),
@@ -246,14 +267,29 @@ window.PixelWorld = window.PixelWorld || {};
       const nearSection = !lockedByUI && !this.couple.isInteracting()
         ? this.sections.getNearestSection(activeBefore.x)
         : null;
+      const nearBench = !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying()
+        && activeBefore.state !== PW.STATES.SITTING && this.bench.isNear(activeBefore.x);
 
       // Handle Action key (E / Enter / Mobile ♥ button)
       if (!lockedByUI && this.input.actionPressed) {
         this.audio.unlock();
         if (this.couple.isCarrying()) {
           // Let couple.update handle dismount via actionPressed
+        } else if (this.couple.isBothSitting()) {
+          this.audio.playOpen();
+          this.couple.triggerBenchChat();
+          this.input.endFrame();
+          return;
+        } else if (this.couple.isActiveSitting()) {
+          this.couple.standUpFromBench(activeBefore, true);
+          this.input.endFrame();
+          return;
         } else if (nearSection) {
           this._openSection(nearSection);
+          this.input.endFrame();
+          return;
+        } else if (nearBench) {
+          this.couple.sitCharacterOnBench(activeBefore, this.bench);
           this.input.endFrame();
           return;
         } else if (this.couple.isInCoupleProximity()) {
@@ -264,8 +300,13 @@ window.PixelWorld = window.PixelWorld || {};
       }
 
       // Update characters & physics
-      this.couple.update(dt, this.input, lockedByUI);
-      this.cat.update(dt, this.couple.getActiveCharacter());
+      this.couple.update(dt, this.input, lockedByUI, this.bench);
+      this.cat.update(
+        dt,
+        this.couple.getActiveCharacter(),
+        this.couple.isBothSitting(),
+        this.bench.worldX
+      );
 
       // Update ambient & burst particles
       this.particles.update(dt, this.viewH, this.groundHeight);
@@ -285,6 +326,12 @@ window.PixelWorld = window.PixelWorld || {};
         isCarrying: this.couple.isCarrying(),
         isInteracting: this.couple.isInteracting(),
         nearSection,
+        nearBench: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying()
+          && active.state !== PW.STATES.SITTING && this.bench.isNear(active.x),
+        activeSitting: this.couple.isActiveSitting(),
+        bothSitting: this.couple.isBothSitting(),
+        partnerName: this.couple.getPartnerCharacter().name,
+        partnerWalkingToBench: this.couple.partnerWalkToBench,
       });
 
       this.input.endFrame();
@@ -303,13 +350,22 @@ window.PixelWorld = window.PixelWorld || {};
       // 3. Ground tile strip & flowers
       this.world.drawGround(ctx, this.cameraX, this.viewW, this.viewH, this.groundHeight);
 
-      // 4. World section landmarks & signposts
+      // 4. World section landmarks, signposts, and cozy front-facing park bench
       const active = this.couple.getActiveCharacter();
       const nearSection =
         !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting()
           ? this.sections.getNearestSection(active.x)
           : null;
       this.sections.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, nearSection);
+
+      const showBenchPrompt =
+        !this.ui.introVisible &&
+        !this.ui.modalOpen &&
+        !this.couple.isInteracting() &&
+        !this.couple.isCarrying() &&
+        active.state !== PW.STATES.SITTING &&
+        this.bench.isNear(active.x);
+      this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, showBenchPrompt);
 
       // 5. Pixel characters & companion kitty
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
