@@ -290,6 +290,12 @@ window.PixelWorld = window.PixelWorld || {};
         scaleX *= 1 + sq * 0.1;
       }
 
+      // Cute happy bounce when reacting to petting Cloud
+      if (char.catReactTimer > 0 && char.state !== STATES.JUMPING) {
+        const reactBounce = Math.abs(Math.sin(char.catReactTimer * 9)) * 4.5 * Math.min(1, char.catReactTimer);
+        offsetY -= reactBounce;
+      }
+
       const sheetFacing = (sheet && sheet.defaultFacing) || char.defaultFacing;
       const flipH = sheet && sheet.noFlip ? 1 : char.facing !== sheetFacing ? -1 : 1;
       const drawW = sheet ? sheet.drawWidth : char.drawWidth;
@@ -310,6 +316,8 @@ window.PixelWorld = window.PixelWorld || {};
             frameIdx = 0; // Bending knees sit-down transition
           } else if (st < 0.55) {
             frameIdx = 1; // Settling into seat
+          } else if (char.catReactTimer > 0) {
+            frameIdx = 2; // Happy beaming closed-eye smile reacting to Cloud!
           } else if (char.sittingTogether) {
             // Cozy cuddling lean when both Sean & Iza sit together!
             frameIdx = Math.sin(time * 1.1) > -0.45 ? 3 : 2;
@@ -335,6 +343,14 @@ window.PixelWorld = window.PixelWorld || {};
         );
       } else {
         ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      }
+
+      // Rosy happy blush cheeks while reacting to Cloud
+      if (char.catReactTimer > 0) {
+        ctx.fillStyle = "rgba(255, 92, 138, 0.45)";
+        const cheekY = -drawH * (char.id === "girl" ? 0.62 : 0.65);
+        ctx.fillRect(-13, cheekY, 7, 4);
+        ctx.fillRect(6, cheekY, 7, 4);
       }
 
       ctx.restore();

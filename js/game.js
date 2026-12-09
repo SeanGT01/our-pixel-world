@@ -180,7 +180,9 @@ window.PixelWorld = window.PixelWorld || {};
         const sy = e.clientY - rect.top;
         if (this.cat.hitTest(sx, sy, this.cameraX)) {
           this.audio.unlock();
-          this.cat.pet();
+          if (this.cat.pet()) {
+            this.couple.reactToCat(this.cat);
+          }
         }
       });
     }
