@@ -192,7 +192,9 @@ window.PixelWorld = window.PixelWorld || {};
       const step = steps[this.quizStepIdx];
       if (!step) return;
 
-      const expected = String(step.answer || "").trim().toLowerCase();
+      const accepted = (Array.isArray(step.answer) ? step.answer : [step.answer]).map((a) =>
+        String(a || "").trim().toLowerCase()
+      );
       let given = "";
 
       if (step.type === "image-choice") {
@@ -211,7 +213,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
 
       // Validate strictly without revealing the correct answer
-      if (given !== expected) {
+      if (!accepted.includes(given)) {
         const pool = this.quizConfig.errorMessages || ["Oops! Try again, Baby ♥"];
         const msg = pool[this.quizWrongCount % pool.length];
         this.quizWrongCount += 1;

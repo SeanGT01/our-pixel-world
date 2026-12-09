@@ -56,7 +56,7 @@ window.SITE_CONTENT = {
         type: "text",
         question: "What do you call Sean?",
         placeholder: "Type the special nickname...",
-        answer: "bebi",
+        answer: ["bebi", "baby", "by"],
         buttonLabel: "Unlock Our World ♥",
       },
     ],
