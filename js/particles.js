@@ -122,8 +122,8 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
-    update(dt, canvasHeight) {
-      const groundY = canvasHeight - CONFIG.GROUND_HEIGHT;
+    update(dt, canvasHeight, groundH = CONFIG.GROUND_HEIGHT) {
+      const groundY = canvasHeight - groundH;
 
       // Update ambient fireflies & petals
       for (let i = 0; i < this.ambient.length; i++) {

@@ -23,12 +23,14 @@ window.PixelWorld = window.PixelWorld || {};
   class PixelWorldGame {
     constructor() {
       this.content = window.SITE_CONTENT || {};
+      this.wrapper = document.getElementById("game-wrapper");
       this.canvas = document.getElementById("game-canvas");
       this.ctx = this.canvas.getContext("2d");
 
-      this.viewW = window.innerWidth;
-      this.viewH = window.innerHeight;
-      this.groundY = this.viewH - CONFIG.GROUND_HEIGHT;
+      this.viewW = (this.wrapper && this.wrapper.clientWidth) || window.innerWidth;
+      this.viewH = (this.wrapper && this.wrapper.clientHeight) || window.innerHeight;
+      this.groundHeight = this.viewH < 480 ? 74 : CONFIG.GROUND_HEIGHT;
+      this.groundY = this.viewH - this.groundHeight;
 
       this.cameraX = 0;
       this.time = 0;
@@ -102,21 +104,39 @@ window.PixelWorld = window.PixelWorld || {};
 
     _resizeCanvas() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.viewW = window.innerWidth;
-      this.viewH = window.innerHeight;
+      const vv = window.visualViewport;
+      const rawW = (this.wrapper && this.wrapper.clientWidth) || (vv && vv.width) || window.innerWidth;
+      const rawH = (this.wrapper && this.wrapper.clientHeight) || (vv && vv.height) || window.innerHeight;
+      this.viewW = Math.max(240, Math.round(rawW));
+      this.viewH = Math.max(240, Math.round(rawH));
       this.canvas.width = Math.floor(this.viewW * dpr);
       this.canvas.height = Math.floor(this.viewH * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.ctx.imageSmoothingEnabled = false;
 
-      this.groundY = this.viewH - CONFIG.GROUND_HEIGHT;
+      this.groundHeight = this.viewH < 480 ? 74 : CONFIG.GROUND_HEIGHT;
+      this.groundY = this.viewH - this.groundHeight;
       this.couple.setGroundY(this.groundY);
       this.cat.setGroundY(this.groundY);
       this._clampCamera();
     }
 
+    _scheduleOrientationResize() {
+      this._resizeCanvas();
+      // Mobile browsers often settle visualViewport dimensions 100-350ms after rotation
+      window.setTimeout(() => this._resizeCanvas(), 120);
+      window.setTimeout(() => this._resizeCanvas(), 350);
+    }
+
     _bindLifecycleEvents() {
       window.addEventListener("resize", () => this._resizeCanvas());
+      window.addEventListener("orientationchange", () => this._scheduleOrientationResize());
+      if (window.screen && window.screen.orientation && window.screen.orientation.addEventListener) {
+        window.screen.orientation.addEventListener("change", () => this._scheduleOrientationResize());
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", () => this._resizeCanvas());
+      }
 
       // Pause cleanly when the tab loses focus or visibility changes
       document.addEventListener("visibilitychange", () => {
@@ -248,7 +268,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.cat.update(dt, this.couple.getActiveCharacter());
 
       // Update ambient & burst particles
-      this.particles.update(dt, this.viewH);
+      this.particles.update(dt, this.viewH, this.groundHeight);
 
       // Smoothly follow active character with camera
       const active = this.couple.getActiveCharacter();
@@ -274,14 +294,14 @@ window.PixelWorld = window.PixelWorld || {};
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
 
-      // 1. Parallax sunset sky, stars, clouds, hills, trees, lamps
-      this.world.drawBackground(ctx, this.cameraX, this.viewW, this.viewH, this.time);
+      // 1. Parallax sunset/morning/evening sky, stars, clouds, hills, trees, lamps
+      this.world.drawBackground(ctx, this.cameraX, this.viewW, this.viewH, this.time, this.groundHeight);
 
       // 2. Ambient fireflies & drifting sakura petals
       this.particles.drawAmbient(ctx, this.cameraX, this.viewW, this.time, this.world.timeOfDay);
 
       // 3. Ground tile strip & flowers
-      this.world.drawGround(ctx, this.cameraX, this.viewW, this.viewH);
+      this.world.drawGround(ctx, this.cameraX, this.viewW, this.viewH, this.groundHeight);
 
       // 4. World section landmarks & signposts
       const active = this.couple.getActiveCharacter();

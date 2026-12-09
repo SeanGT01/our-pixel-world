@@ -176,8 +176,8 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    drawBackground(ctx, cameraX, viewW, viewH, time) {
-      const groundY = viewH - CONFIG.GROUND_HEIGHT;
+    drawBackground(ctx, cameraX, viewW, viewH, time, groundH = CONFIG.GROUND_HEIGHT) {
+      const groundY = viewH - groundH;
       const theme = this.getTheme();
 
       // 1. Sky Gradient
@@ -380,13 +380,13 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    drawGround(ctx, cameraX, viewW, viewH) {
-      const groundY = viewH - CONFIG.GROUND_HEIGHT;
+    drawGround(ctx, cameraX, viewW, viewH, groundH = CONFIG.GROUND_HEIGHT) {
+      const groundY = viewH - groundH;
       const tileSize = 32;
       const theme = this.getTheme();
 
       ctx.fillStyle = theme.groundSoil;
-      ctx.fillRect(0, groundY, viewW, CONFIG.GROUND_HEIGHT);
+      ctx.fillRect(0, groundY, viewW, groundH);
 
       const startTile = Math.floor(cameraX / tileSize) - 1;
       const endTile = startTile + Math.ceil(viewW / tileSize) + 3;
