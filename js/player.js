@@ -1,0 +1,552 @@
+/**
+ * ============================================================================
+ *  PLAYER.JS — Character Entities, Clean State Machine, Hug/Kiss & Piggyback
+ * ============================================================================
+ *  States: IDLE, WALKING, JUMPING, INTERACTING, CARRIED, CARRYING
+ * ============================================================================
+ */
+
+window.PixelWorld = window.PixelWorld || {};
+
+(function (PW) {
+  const { CONFIG, STATES } = PW;
+
+  class Character {
+    constructor({ id, name, x, groundY, defaultFacing, hitboxW, hitboxH }) {
+      this.id = id;
+      this.name = name;
+      this.x = x;
+      this.y = groundY; // Feet Y coordinate in screen/world space
+      this.prevY = groundY;
+      this.groundY = groundY;
+      this.vx = 0;
+      this.vy = 0;
+
+      this.facing = defaultFacing; // 1 = right, -1 = left
+      this.defaultFacing = defaultFacing;
+
+      this.drawWidth = CONFIG.CHAR_DRAW_WIDTH;
+      this.drawHeight = CONFIG.CHAR_DRAW_HEIGHT;
+      this.hitboxW = hitboxW;
+      this.hitboxH = hitboxH;
+
+      this.onGround = true;
+      this.state = STATES.IDLE;
+      this.interactionType = null; // "hug" | "kiss" | null
+
+      this.animTime = 0;
+      this.landingSquash = 0;
+    }
+
+    get left() {
+      return this.x - this.hitboxW / 2;
+    }
+    get right() {
+      return this.x + this.hitboxW / 2;
+    }
+    get top() {
+      return this.y - this.hitboxH;
+    }
+    get bottom() {
+      return this.y;
+    }
+
+    setGroundY(newGroundY) {
+      const lift = this.groundY - this.y;
+      this.groundY = newGroundY;
+      this.y = newGroundY - Math.max(0, lift);
+      this.prevY = this.y;
+    }
+
+    updateTimers(dt) {
+      this.animTime += dt;
+      if (this.landingSquash > 0) {
+        this.landingSquash = Math.max(0, this.landingSquash - dt);
+      }
+    }
+
+    /** Standard side-scrolling physics for a controllable character */
+    applyMovement(dt, moveDir, speedMultiplier = 1.0) {
+      const maxSpeed = CONFIG.MOVE_SPEED * speedMultiplier;
+      const accel = CONFIG.ACCELERATION * (this.onGround ? 1 : CONFIG.AIR_CONTROL);
+
+      if (moveDir !== 0) {
+        this.vx += moveDir * accel * dt;
+        if (Math.abs(this.vx) > maxSpeed) {
+          this.vx = Math.sign(this.vx) * maxSpeed;
+        }
+        this.facing = moveDir;
+      } else {
+        const decel = CONFIG.FRICTION * (this.onGround ? 1 : 0.45) * dt;
+        if (Math.abs(this.vx) <= decel) {
+          this.vx = 0;
+        } else {
+          this.vx -= Math.sign(this.vx) * decel;
+        }
+      }
+
+      this.applyPhysics(dt);
+    }
+
+    applyPhysics(dt) {
+      this.prevY = this.y;
+      this.vy += CONFIG.GRAVITY * dt;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      // Clamp to world edges (cannot walk off screen bounds)
+      const minX = CONFIG.WORLD_PADDING_LEFT;
+      const maxX = CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT;
+      if (this.x < minX) {
+        this.x = minX;
+        this.vx = 0;
+      } else if (this.x > maxX) {
+        this.x = maxX;
+        this.vx = 0;
+      }
+
+      // Ground collision
+      if (this.y >= this.groundY) {
+        const wasAirborne = !this.onGround;
+        this.y = this.groundY;
+        this.vy = 0;
+        this.onGround = true;
+        if (wasAirborne) {
+          this.landingSquash = 0.14;
+        }
+      } else {
+        this.onGround = false;
+      }
+    }
+
+    jump(force = CONFIG.JUMP_FORCE) {
+      if (!this.onGround) return false;
+      this.vy = -force;
+      this.onGround = false;
+      this.state = STATES.JUMPING;
+      return true;
+    }
+  }
+
+  /**
+   * Coordinates both Boy and Girl, their proximity interactions (Hug / Kiss),
+   * piggyback carry mechanic, and optional character control switching.
+   */
+  class CoupleController {
+    constructor(groundY, audio, particles, content) {
+      this.audio = audio;
+      this.particles = particles;
+      this.content = content;
+
+      this.boy = new Character({
+        id: "boy",
+        name: content.hisName || "Boy",
+        x: CONFIG.BOY_START_X,
+        groundY,
+        defaultFacing: 1,
+        hitboxW: CONFIG.BOY_HITBOX_WIDTH,
+        hitboxH: CONFIG.BOY_HITBOX_HEIGHT,
+      });
+
+      this.girl = new Character({
+        id: "girl",
+        name: content.herName || "Girl",
+        x: CONFIG.GIRL_START_X,
+        groundY,
+        defaultFacing: -1,
+        hitboxW: CONFIG.GIRL_HITBOX_WIDTH,
+        hitboxH: CONFIG.GIRL_HITBOX_HEIGHT,
+      });
+
+      // By default, she controls the girl (can optionally toggle via HUD / C key)
+      this.preferredControl = "girl";
+
+      // Active couple interaction state (Hug / Kiss)
+      this.interactionTimer = 0;
+      this.interactionHeartTimer = 0;
+      this.interactionKind = null;
+      this.interactionCenterX = 0;
+
+      // Cooldown preventing instant re-attach right after hopping off piggyback
+      this.carryCooldown = 0;
+      this.carryMountTimer = 0;
+      this.carryWalkTime = 0;
+      this.interactionElapsed = 0;
+      this.interactionBoyOnLeft = true;
+      this.stepDustTimer = 0;
+    }
+
+    setGroundY(newGroundY) {
+      this.boy.setGroundY(newGroundY);
+      if (this.girl.state === STATES.CARRIED) {
+        this.girl.groundY = newGroundY;
+        this._syncCarriedGirl();
+      } else {
+        this.girl.setGroundY(newGroundY);
+      }
+    }
+
+    isInteracting() {
+      return this.boy.state === STATES.INTERACTING || this.girl.state === STATES.INTERACTING;
+    }
+
+    isCarrying() {
+      return this.boy.state === STATES.CARRYING && this.girl.state === STATES.CARRIED;
+    }
+
+    /** Returns whichever character is currently controlled by the player */
+    getActiveCharacter() {
+      if (this.isCarrying()) return this.boy;
+      return this.preferredControl === "boy" ? this.boy : this.girl;
+    }
+
+    getPartnerCharacter() {
+      return this.getActiveCharacter() === this.girl ? this.boy : this.girl;
+    }
+
+    /** Optional toggle: switch between controlling Girl and Boy */
+    toggleControlledCharacter() {
+      if (this.isInteracting() || this.isCarrying()) return null;
+      this.preferredControl = this.preferredControl === "girl" ? "boy" : "girl";
+      return this.preferredControl;
+    }
+
+    /** True when the two characters are close enough for Hug/Kiss */
+    isInCoupleProximity() {
+      if (this.isInteracting() || this.isCarrying()) return false;
+      const dx = Math.abs(this.girl.x - this.boy.x);
+      const dy = Math.abs(this.girl.y - this.boy.y);
+      return dx <= CONFIG.COUPLE_PROXIMITY_RANGE && dy <= 48;
+    }
+
+    /** Trigger Hug or Kiss (locks controls for ~3 seconds) */
+    startCoupleInteraction(kind) {
+      if (this.isInteracting() || this.isCarrying()) return false;
+      if (!this.isInCoupleProximity()) return false;
+
+      this.interactionKind = kind;
+      this.interactionTimer = CONFIG.INTERACTION_DURATION;
+      this.interactionElapsed = 0;
+      this.interactionHeartTimer = 0;
+      this.interactionCenterX = (this.boy.x + this.girl.x) / 2;
+
+      // Face each other and lock state
+      const girlOnLeft = this.girl.x <= this.boy.x;
+      this.interactionBoyOnLeft = !girlOnLeft;
+      this.girl.facing = girlOnLeft ? 1 : -1;
+      this.boy.facing = girlOnLeft ? -1 : 1;
+
+      [this.boy, this.girl].forEach((c) => {
+        c.vx = 0;
+        c.vy = 0;
+        c.y = c.groundY;
+        c.onGround = true;
+        c.state = STATES.INTERACTING;
+        c.interactionType = kind;
+        c.animTime = 0;
+      });
+
+      const msgs =
+        (this.content.coupleMessages && this.content.coupleMessages[kind]) || [
+          kind === "kiss" ? "Mwah! ♥" : "Warm hug ♥",
+        ];
+      const msg = msgs[Math.floor(Math.random() * msgs.length)];
+      this.particles.spawnFloatingText(this.interactionCenterX, this.boy.top - 22, msg);
+
+      if (kind === "kiss") {
+        this.audio.playKiss();
+        this.particles.spawnHearts(this.interactionCenterX, this.boy.top + 12, 16, true);
+        this.particles.spawnSparkles(this.interactionCenterX, this.boy.top + 20, 12, "#ffd166");
+      } else {
+        this.audio.playHug();
+        this.particles.spawnHearts(this.interactionCenterX, this.boy.top + 18, 10, false);
+      }
+      return true;
+    }
+
+    /** Attach girl to boy's back (piggyback ride!) */
+    startCarry() {
+      if (this.isInteracting() || this.isCarrying()) return false;
+      this.boy.state = STATES.CARRYING;
+      this.girl.state = STATES.CARRIED;
+      this.girl.vx = 0;
+      this.girl.vy = 0;
+      this.girl.onGround = false;
+      this.boy.landingSquash = 0.14;
+      this.carryMountTimer = 0.36; // Play 3-frame hop-on mount animation
+      this.carryWalkTime = 0;
+      this._syncCarriedGirl();
+
+      this.audio.playCarry();
+      this.particles.spawnHearts(this.boy.x, this.boy.top - 10, 8, false);
+      this.particles.spawnSparkles(this.boy.x, this.boy.top + 4, 8, "#ffd166");
+      const msg =
+        (this.content.coupleMessages && this.content.coupleMessages.carryStart) ||
+        "Piggyback ride! ♥";
+      this.particles.spawnFloatingText(this.boy.x, this.boy.top - 36, msg, "#ffd166");
+      return true;
+    }
+
+    /** Girl hops off boy's back and lands safely next to him */
+    dismountCarry() {
+      if (!this.isCarrying()) return false;
+
+      this.boy.state = Math.abs(this.boy.vx) > 8 ? STATES.WALKING : STATES.IDLE;
+      this.girl.state = STATES.JUMPING;
+      this.girl.onGround = false;
+      this.girl.facing = this.boy.facing;
+
+      // Hop cleanly to the side behind/beside him
+      const hopDir = this.boy.x < CONFIG.WORLD_WIDTH - 140 ? -this.boy.facing : -1;
+      this.girl.vx = hopDir * CONFIG.DISMOUNT_HOP_VX;
+      this.girl.vy = -CONFIG.DISMOUNT_HOP_VY;
+      this.carryCooldown = CONFIG.CARRY_COOLDOWN;
+
+      // Return control back to the girl cleanly
+      this.preferredControl = "girl";
+      this.audio.playJump();
+      this.particles.spawnSparkles(this.girl.x, this.girl.y - 40, 6, "#ffb3c6");
+      return true;
+    }
+
+    /** Keep carried girl locked to boy's shoulders with synced bounce */
+    _syncCarriedGirl() {
+      const moving = Math.abs(this.boy.vx) > 8;
+      const bounce = moving ? -Math.abs(Math.sin(this.boy.animTime * 10)) * 7 : Math.sin(this.boy.animTime * 3) * 1.5;
+      this.girl.x = this.boy.x + this.boy.facing * CONFIG.CARRY_OFFSET_X;
+      this.girl.y = this.boy.y + CONFIG.CARRY_OFFSET_Y + bounce;
+      this.girl.prevY = this.girl.y;
+      this.girl.facing = this.boy.facing;
+    }
+
+    /**
+     * Stomp-style landing collision check:
+     * Triggers when Girl is falling from a jump onto Boy's head / upper torso.
+     */
+    _checkPiggybackLanding() {
+      if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying()) return;
+      if (this.girl.state !== STATES.JUMPING || this.girl.vy <= 0) return;
+      if (this.boy.state === STATES.JUMPING) return;
+
+      const horizontalOverlap =
+        Math.abs(this.girl.x - this.boy.x) <=
+        this.boy.hitboxW / 2 + CONFIG.CARRY_STOMP_MARGIN_X;
+
+      if (!horizontalOverlap) return;
+
+      // Landing band: Boy's head down to upper-mid torso
+      const landingTop = this.boy.top - 12;
+      const landingBottom = this.boy.top + this.boy.hitboxH * 0.52;
+
+      const crossedFromAbove = this.girl.prevY <= landingBottom;
+      const nowInLandingBand = this.girl.bottom >= landingTop && this.girl.bottom <= landingBottom + 24;
+
+      if (crossedFromAbove && nowInLandingBand) {
+        this.startCarry();
+      }
+    }
+
+    update(dt, input, lockedByUI) {
+      this.boy.updateTimers(dt);
+      this.girl.updateTimers(dt);
+      if (this.carryCooldown > 0) {
+        this.carryCooldown = Math.max(0, this.carryCooldown - dt);
+      }
+
+      // ---- 1. Active Couple Interaction (Hug / Kiss) ----
+      if (this.isInteracting()) {
+        this.interactionTimer -= dt;
+        this.interactionElapsed += dt;
+        this.interactionHeartTimer -= dt;
+
+        // Smoothly pull characters close together so both faces & blushes stay visible
+        const targetGap = this.interactionKind === "hug" ? 34 : 42;
+        const girlOnLeft = this.girl.facing === 1;
+        const targetGirlX = this.interactionCenterX + (girlOnLeft ? -targetGap / 2 : targetGap / 2);
+        const targetBoyX = this.interactionCenterX + (girlOnLeft ? targetGap / 2 : -targetGap / 2);
+
+        this.girl.x += (targetGirlX - this.girl.x) * Math.min(1, dt * 8);
+        this.boy.x += (targetBoyX - this.boy.x) * Math.min(1, dt * 8);
+
+        if (this.interactionHeartTimer <= 0) {
+          this.interactionHeartTimer = this.interactionKind === "kiss" ? 0.32 : 0.45;
+          this.particles.spawnHearts(
+            this.interactionCenterX,
+            this.boy.top + 8,
+            this.interactionKind === "kiss" ? 3 : 2,
+            this.interactionKind === "kiss"
+          );
+        }
+
+        if (this.interactionTimer <= 0) {
+          // End interaction cleanly and step slightly apart so they don't overlap awkwardly
+          const sep = 46;
+          this.girl.x = Math.max(
+            CONFIG.WORLD_PADDING_LEFT,
+            Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT, this.interactionCenterX + (girlOnLeft ? -sep / 2 : sep / 2))
+          );
+          this.boy.x = Math.max(
+            CONFIG.WORLD_PADDING_LEFT,
+            Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT, this.interactionCenterX + (girlOnLeft ? sep / 2 : -sep / 2))
+          );
+          [this.boy, this.girl].forEach((c) => {
+            c.state = STATES.IDLE;
+            c.interactionType = null;
+          });
+        }
+        return;
+      }
+
+      const moveDir = lockedByUI ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+      // ---- 2. Piggyback Carry State ----
+      if (this.isCarrying()) {
+        if (!lockedByUI && (input.jumpPressed || input.actionPressed)) {
+          this.dismountCarry();
+          return;
+        }
+        if (this.carryMountTimer > 0) {
+          this.carryMountTimer = Math.max(0, this.carryMountTimer - dt);
+        }
+        this.boy.applyMovement(dt, moveDir, CONFIG.CARRY_SPEED_MULTIPLIER);
+        this.boy.state = STATES.CARRYING;
+        if (Math.abs(this.boy.vx) > 10) {
+          this.carryWalkTime += dt * (Math.abs(this.boy.vx) / (CONFIG.MOVE_SPEED * CONFIG.CARRY_SPEED_MULTIPLIER));
+        }
+        this._syncCarriedGirl();
+
+        // Footstep sparkles/dust while walking with her on his back
+        if (Math.abs(this.boy.vx) > 45 && this.boy.onGround) {
+          this.stepDustTimer -= dt;
+          if (this.stepDustTimer <= 0) {
+            this.stepDustTimer = 0.28;
+            this.particles.spawnDust(this.boy.x, this.boy.y, 2);
+          }
+        }
+        return;
+      }
+
+      // ---- 3. Normal Free Movement (Girl or Boy controlled) ----
+      const active = this.getActiveCharacter();
+      const partner = this.getPartnerCharacter();
+
+      if (!lockedByUI && input.jumpPressed && active.onGround) {
+        if (active.jump()) {
+          this.audio.playJump();
+          this.particles.spawnDust(active.x, active.y, 5);
+        }
+      }
+
+      active.applyMovement(dt, moveDir, 1.0);
+      if (!active.onGround) {
+        active.state = STATES.JUMPING;
+      } else if (Math.abs(active.vx) > 10) {
+        active.state = STATES.WALKING;
+        this.stepDustTimer -= dt;
+        if (this.stepDustTimer <= 0) {
+          this.stepDustTimer = 0.24;
+          this.particles.spawnDust(active.x, active.y, 2);
+        }
+      } else {
+        active.state = STATES.IDLE;
+      }
+
+      // Partner physics (e.g., finishing a hop) + turns to face active player when near
+      partner.applyMovement(dt, 0, 1.0);
+      if (!partner.onGround) {
+        partner.state = STATES.JUMPING;
+      } else if (Math.abs(partner.vx) > 10) {
+        partner.state = STATES.WALKING;
+      } else {
+        partner.state = STATES.IDLE;
+        const dist = active.x - partner.x;
+        if (Math.abs(dist) <= CONFIG.BOY_FACE_RANGE && Math.abs(dist) > 12) {
+          partner.facing = dist > 0 ? 1 : -1;
+        }
+      }
+
+      // Check stomp-style piggyback trigger (only when girl jumps onto boy)
+      this._checkPiggybackLanding();
+    }
+
+    /** Draw both characters in proper layering order (using unified couple sheets when available) */
+    draw(ctx, sprites, cameraX, time) {
+      const boyScreenX = this.boy.x - cameraX;
+      const girlScreenX = this.girl.x - cameraX;
+
+      // 1. Unified Hug / Kiss sprite-sheet sequence
+      if (this.isInteracting() && sprites.hasCoupleSheet("hug")) {
+        const dur = CONFIG.INTERACTION_DURATION;
+        const t = this.interactionElapsed;
+        let frameIdx = 2; // Warm full embrace
+        if (t < 0.28) frameIdx = 0;
+        else if (t < 0.56) frameIdx = 1;
+        else if (t > dur - 0.38) frameIdx = 0;
+        else if (t > dur - 0.62) frameIdx = 1;
+
+        const pulse = frameIdx === 2 ? Math.sin(t * 5.2) : 0;
+        const centerScreenX = this.interactionCenterX - cameraX;
+        sprites.drawCoupleSheet(ctx, {
+          sheetKey: "hug",
+          screenX: centerScreenX,
+          groundY: this.boy.groundY,
+          facing: this.interactionBoyOnLeft ? 1 : -1,
+          frameIdx,
+          scaleX: 1 + pulse * 0.018,
+          scaleY: 1 - pulse * 0.015,
+          offsetY: frameIdx === 2 ? -Math.abs(pulse) * 1.5 : 0,
+          showBlush: this.interactionKind === "kiss" && frameIdx === 2,
+        });
+        return;
+      }
+
+      // 2. Unified Piggyback sprite-sheet sequence (mount -> idle -> 10-frame walk cycle)
+      if (this.isCarrying() && sprites.hasCoupleSheet("carryWalk")) {
+        let sheetKey = "carryIdle";
+        let frameIdx = 0;
+
+        if (this.carryMountTimer > 0 && sprites.hasCoupleSheet("carryMount")) {
+          sheetKey = "carryMount";
+          const progress = 1 - this.carryMountTimer / 0.36;
+          frameIdx = Math.min(2, Math.floor(progress * 3));
+        } else if (Math.abs(this.boy.vx) > 10) {
+          sheetKey = "carryWalk";
+          frameIdx = Math.floor(this.carryWalkTime * 11) % 10;
+        } else if (sprites.hasCoupleSheet("carryIdle")) {
+          sheetKey = "carryIdle";
+          frameIdx = Math.floor(time * 4) % 3;
+        }
+
+        const squash = this.boy.landingSquash > 0 ? this.boy.landingSquash / 0.14 : 0;
+        sprites.drawCoupleSheet(ctx, {
+          sheetKey,
+          screenX: boyScreenX,
+          groundY: this.boy.groundY,
+          facing: this.boy.facing,
+          frameIdx,
+          scaleX: 1 + squash * 0.08,
+          scaleY: 1 - squash * 0.09,
+        });
+        return;
+      }
+
+      // 3. Normal free-roam individual rendering
+      if (this.isCarrying()) {
+        sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
+        sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
+      } else {
+        const active = this.getActiveCharacter();
+        if (active === this.girl) {
+          sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
+          sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
+        } else {
+          sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
+          sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
+        }
+      }
+    }
+  }
+
+  PW.Character = Character;
+  PW.CoupleController = CoupleController;
+})(window.PixelWorld);

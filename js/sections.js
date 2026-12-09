@@ -1,0 +1,333 @@
+/**
+ * ============================================================================
+ *  SECTIONS.JS — 5 Interactive Pixel-Art Landmarks Along the World Path
+ * ============================================================================
+ *  Reads all section data from window.SITE_CONTENT.sections so text, dates,
+ *  photos, letters, playlist, and surprise can be edited without touching code.
+ * ============================================================================
+ */
+
+window.PixelWorld = window.PixelWorld || {};
+
+(function (PW) {
+  const { CONFIG } = PW;
+
+  class SectionManager {
+    constructor(content) {
+      this.sections = (content.sections || []).map((s) => ({
+        ...s,
+        visited: false,
+      }));
+    }
+
+    getNearestSection(playerX) {
+      let best = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < this.sections.length; i++) {
+        const s = this.sections[i];
+        const d = Math.abs(playerX - s.worldX);
+        if (d <= CONFIG.SECTION_INTERACT_RANGE && d < bestDist) {
+          best = s;
+          bestDist = d;
+        }
+      }
+      return best;
+    }
+
+    getCurrentZoneName(playerX) {
+      for (let i = 0; i < this.sections.length; i++) {
+        const s = this.sections[i];
+        if (Math.abs(playerX - s.worldX) < 260) {
+          return `${s.icon} ${s.title}`;
+        }
+      }
+      if (playerX < 580) return "🌸 Starting Meadow";
+      return "✨ Sunset Trail";
+    }
+
+    markVisited(sectionId) {
+      const sec = this.sections.find((s) => s.id === sectionId);
+      if (sec && !sec.visited) {
+        sec.visited = true;
+        return true;
+      }
+      return false;
+    }
+
+    getVisitedCount() {
+      return this.sections.filter((s) => s.visited).length;
+    }
+
+    draw(ctx, cameraX, viewW, groundY, time, nearestSection) {
+      for (let i = 0; i < this.sections.length; i++) {
+        const sec = this.sections[i];
+        const sx = Math.round(sec.worldX - cameraX);
+        if (sx < -220 || sx > viewW + 220) continue;
+
+        const isNear = nearestSection && nearestSection.id === sec.id;
+        this._drawLandmark(ctx, sec, sx, groundY, time, isNear);
+        this._drawSignpost(ctx, sec, sx, groundY, isNear);
+
+        if (isNear) {
+          this._drawPromptBubble(ctx, sec, sx, groundY - 196, time);
+        }
+      }
+    }
+
+    _drawSignpost(ctx, sec, sx, groundY, isNear) {
+      const postX = sx - 74;
+      // Wooden post
+      ctx.fillStyle = "#59372a";
+      ctx.fillRect(postX - 4, groundY - 82, 8, 82);
+      ctx.fillStyle = "#7a4e3c";
+      ctx.fillRect(postX - 2, groundY - 82, 3, 82);
+
+      // Auto-fit signboard width so long titles never overflow
+      ctx.font = '700 12px "Pixelify Sans", sans-serif';
+      const titleW = ctx.measureText(sec.title || "").width;
+      ctx.font = '10px "Pixelify Sans", sans-serif';
+      const subW = ctx.measureText(sec.signSubtitle || "").width;
+
+      const boardW = Math.max(118, Math.ceil(Math.max(titleW, subW)) + 26);
+      const boardH = 38;
+      const bx = Math.round(postX - boardW / 2);
+      const by = groundY - 114;
+
+      ctx.fillStyle = "#2b1c36";
+      ctx.fillRect(bx - 2, by - 2, boardW + 4, boardH + 4);
+      ctx.fillStyle = isNear ? "#4e3166" : "#3a254d";
+      ctx.fillRect(bx, by, boardW, boardH);
+      ctx.strokeStyle = sec.visited ? "#ffd166" : sec.accentColor || "#ffb3c6";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, boardW, boardH);
+
+      // Visited star badge
+      if (sec.visited) {
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(bx + boardW - 14, by + 4, 8, 8);
+      }
+
+      ctx.fillStyle = "#fff5f8";
+      ctx.font = '700 12px "Pixelify Sans", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText(sec.title, postX, by + 16);
+
+      ctx.fillStyle = "#e6cde0";
+      ctx.font = '10px "Pixelify Sans", sans-serif';
+      ctx.fillText(sec.signSubtitle || "", postX, by + 30);
+    }
+
+    _drawLandmark(ctx, sec, sx, groundY, time, isNear) {
+      const pulse = Math.sin(time * 3.5);
+      const glowAlpha = isNear ? 0.28 + 0.08 * pulse : 0.12;
+
+      // Soft warm glow behind landmark
+      ctx.save();
+      ctx.fillStyle = sec.accentColor || "#ff8fab";
+      ctx.globalAlpha = glowAlpha;
+      ctx.beginPath();
+      ctx.arc(sx + 14, groundY - 76, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      switch (sec.theme) {
+        case "story":
+          this._drawStoryArch(ctx, sx + 16, groundY, time);
+          break;
+        case "gallery":
+          this._drawPhotoWall(ctx, sx + 16, groundY, time);
+          break;
+        case "letters":
+          this._drawMailbox(ctx, sx + 16, groundY, time);
+          break;
+        case "playlist":
+          this._drawJukebox(ctx, sx + 16, groundY, time);
+          break;
+        case "surprise":
+          this._drawSurpriseChest(ctx, sx + 16, groundY, time);
+          break;
+        default:
+          this._drawStoryArch(ctx, sx + 16, groundY, time);
+      }
+    }
+
+    _drawStoryArch(ctx, x, groundY, time) {
+      // Floral pixel archway
+      ctx.fillStyle = "#6c4636";
+      ctx.fillRect(x - 46, groundY - 126, 12, 126);
+      ctx.fillRect(x + 34, groundY - 126, 12, 126);
+      ctx.fillRect(x - 52, groundY - 138, 104, 16);
+
+      // Vine & pink blossoms on arch
+      ctx.fillStyle = "#52b788";
+      ctx.fillRect(x - 48, groundY - 142, 96, 8);
+      ctx.fillStyle = "#ff8fab";
+      for (let ox = -38; ox <= 34; ox += 18) {
+        ctx.fillRect(x + ox, groundY - 144 + ((ox % 4) === 0 ? 0 : 4), 8, 8);
+      }
+
+      // Open storybook pedestal in center
+      ctx.fillStyle = "#4d355e";
+      ctx.fillRect(x - 14, groundY - 38, 28, 38);
+      ctx.fillStyle = "#fff5f8";
+      ctx.fillRect(x - 18, groundY - 48, 36, 12);
+      ctx.fillStyle = "#ff7597";
+      ctx.fillRect(x - 1, groundY - 48, 2, 12);
+
+      // Floating pixel heart above book
+      if (PW.drawPixelHeart) {
+        PW.drawPixelHeart(ctx, x, groundY - 72 + Math.sin(time * 3) * 4, 2, "#ff7597", 0.95);
+      }
+    }
+
+    _drawPhotoWall(ctx, x, groundY, time) {
+      // Wooden photo wall trellis
+      ctx.fillStyle = "#5c3b2e";
+      ctx.fillRect(x - 52, groundY - 118, 8, 118);
+      ctx.fillRect(x + 44, groundY - 118, 8, 118);
+      ctx.fillRect(x - 52, groundY - 114, 104, 6);
+      ctx.fillRect(x - 52, groundY - 54, 104, 6);
+
+      // 3 pixel Polaroid photo frames hanging
+      const frames = [
+        { ox: -34, oy: -102, bg: "#ffcad4" },
+        { ox: -10, oy: -98, bg: "#ffd6a5" },
+        { ox: 14, oy: -102, bg: "#cdb4db" },
+      ];
+      frames.forEach((f, idx) => {
+        const sway = Math.round(Math.sin(time * 2 + idx) * 1.5);
+        ctx.fillStyle = "#fff8fa";
+        ctx.fillRect(x + f.ox + sway, groundY + f.oy, 22, 28);
+        ctx.fillStyle = f.bg;
+        ctx.fillRect(x + f.ox + 3 + sway, groundY + f.oy + 3, 16, 16);
+        ctx.fillStyle = "#ff4d7d";
+        ctx.fillRect(x + f.ox + 9 + sway, groundY + f.oy + 9, 4, 4);
+      });
+
+      // String lights across top
+      for (let lx = -40; lx <= 40; lx += 16) {
+        const bright = Math.sin(time * 4 + lx) > 0;
+        ctx.fillStyle = bright ? "#ffd166" : "#ff9f1c";
+        ctx.fillRect(x + lx, groundY - 118, 5, 5);
+      }
+    }
+
+    _drawMailbox(ctx, x, groundY, time) {
+      // Cute romantic pixel postbox
+      ctx.fillStyle = "#6c4636";
+      ctx.fillRect(x - 5, groundY - 64, 10, 64);
+
+      ctx.fillStyle = "#e84878";
+      ctx.fillRect(x - 24, groundY - 98, 48, 36);
+      ctx.fillStyle = "#ff7597";
+      ctx.fillRect(x - 20, groundY - 104, 40, 10);
+      ctx.fillStyle = "#2b1c36";
+      ctx.fillRect(x - 16, groundY - 86, 22, 6);
+
+      // Raised golden flag
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(x + 24, groundY - 96, 4, 18);
+      ctx.fillRect(x + 24, groundY - 100, 12, 8);
+
+      // Floating love envelope above mailbox
+      const ey = Math.round(groundY - 130 + Math.sin(time * 3.2) * 5);
+      ctx.fillStyle = "#fff5f8";
+      ctx.fillRect(x - 14, ey, 28, 18);
+      ctx.strokeStyle = "#f28482";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 14, ey, 28, 18);
+      ctx.fillStyle = "#ff4d7d";
+      ctx.fillRect(x - 3, ey + 6, 6, 6);
+    }
+
+    _drawJukebox(ctx, x, groundY, time) {
+      // Cozy retro pixel jukebox
+      ctx.fillStyle = "#48285c";
+      ctx.fillRect(x - 28, groundY - 96, 56, 96);
+      ctx.fillStyle = "#ff7597";
+      ctx.fillRect(x - 24, groundY - 108, 48, 16);
+
+      // Glowing neon arch & speaker grille
+      ctx.fillStyle = "#9bf6ff";
+      ctx.fillRect(x - 18, groundY - 96, 36, 26);
+      ctx.fillStyle = "#ffd166";
+      for (let gy = groundY - 60; gy <= groundY - 20; gy += 10) {
+        ctx.fillRect(x - 18, gy, 36, 4);
+      }
+
+      // Animated pixel music notes floating up
+      const noteOffset1 = (time * 24) % 36;
+      const noteOffset2 = ((time * 24) + 18) % 36;
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(x - 18, groundY - 118 - noteOffset1, 5, 5);
+      ctx.fillRect(x - 14, groundY - 128 - noteOffset1, 2, 12);
+
+      ctx.fillStyle = "#9bf6ff";
+      ctx.fillRect(x + 14, groundY - 116 - noteOffset2, 5, 5);
+      ctx.fillRect(x + 18, groundY - 126 - noteOffset2, 2, 12);
+    }
+
+    _drawSurpriseChest(ctx, x, groundY, time) {
+      // Romantic flower gazebo backdrop
+      ctx.fillStyle = "#5c3b6e";
+      ctx.fillRect(x - 50, groundY - 130, 8, 130);
+      ctx.fillRect(x + 42, groundY - 130, 8, 130);
+      ctx.fillStyle = "#c77dff";
+      ctx.fillRect(x - 58, groundY - 142, 116, 14);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(x - 42, groundY - 152, 84, 10);
+
+      // Gift box / treasure chest with ribbon
+      const bob = Math.round(Math.abs(Math.sin(time * 3)) * 3);
+      ctx.fillStyle = "#ff4d7d";
+      ctx.fillRect(x - 24, groundY - 46 - bob, 48, 46);
+      ctx.fillStyle = "#ff7597";
+      ctx.fillRect(x - 28, groundY - 56 - bob, 56, 14);
+      // Golden ribbon & bow
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(x - 5, groundY - 56 - bob, 10, 56);
+      ctx.fillRect(x - 16, groundY - 66 - bob, 12, 10);
+      ctx.fillRect(x + 4, groundY - 66 - bob, 12, 10);
+
+      // Twinkling sparkles around chest
+      const sp = Math.sin(time * 6) > 0;
+      ctx.fillStyle = sp ? "#fff8d6" : "#ffd166";
+      ctx.fillRect(x - 36, groundY - 72, 6, 2);
+      ctx.fillRect(x - 34, groundY - 74, 2, 6);
+      ctx.fillRect(x + 30, groundY - 80, 6, 2);
+      ctx.fillRect(x + 32, groundY - 82, 2, 6);
+    }
+
+    _drawPromptBubble(ctx, sec, sx, y, time) {
+      const bob = Math.sin(time * 4.5) * 4;
+      const py = Math.round(y + bob);
+      const label = `Press E / ♥  ${sec.promptText || sec.title}`;
+
+      ctx.save();
+      ctx.font = '700 13px "Pixelify Sans", sans-serif';
+      ctx.textAlign = "center";
+      const textW = ctx.measureText(label).width;
+      const boxW = textW + 24;
+      const boxH = 30;
+      const bx = Math.round(sx - boxW / 2);
+      const by = Math.round(py - boxH / 2);
+
+      ctx.fillStyle = "rgba(31, 20, 48, 0.94)";
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      // Little downward pointer triangle
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(sx - 4, by + boxH, 8, 4);
+      ctx.fillRect(sx - 2, by + boxH + 4, 4, 3);
+
+      ctx.fillStyle = "#fff5f8";
+      ctx.fillText(label, sx, by + 20);
+      ctx.restore();
+    }
+  }
+
+  PW.SectionManager = SectionManager;
+})(window.PixelWorld);

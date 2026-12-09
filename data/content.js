@@ -1,0 +1,257 @@
+/**
+ * ============================================================================
+ *  OUR PIXEL WORLD — CUSTOMIZABLE CONTENT FILE
+ * ============================================================================
+ *  Edit ONLY this file to personalize names, dates, memories, photos,
+ *  love letters, playlist tracks, and the final surprise!
+ *  No game code edits required.
+ * ============================================================================
+ */
+
+window.SITE_CONTENT = {
+  // ---- Couple & Intro Screen ----
+  herName: "My Love",                 // Shown on intro: "For [herName] ❤️"
+  hisName: "Me",                      // Used in letter sign-offs & HUD
+  specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
+  introTagline: "A tiny pixel world made just for you. Walk around, explore our memories, and come say hi to me!",
+  introStartLabel: "Start Our Walk ♥",
+
+  // ---- Optional Custom Audio Files (relative paths) ----
+  // Leave as null to use the built-in cozy Web Audio music-box/chiptune sounds.
+  // To use your own files, drop them in assets/audio/ and set e.g. "assets/audio/bgm.mp3".
+  audio: {
+    bgm: null,          // e.g. "assets/audio/bgm.mp3"
+    sfxJump: null,      // e.g. "assets/audio/jump.wav"
+    sfxHug: null,       // e.g. "assets/audio/hug.wav"
+    sfxKiss: null,      // e.g. "assets/audio/kiss.wav"
+    sfxCarry: null,     // e.g. "assets/audio/carry.wav"
+    sfxOpen: null,      // e.g. "assets/audio/open.wav"
+  },
+
+  // ---- Sweet Floating Messages During Couple Interactions ----
+  coupleMessages: {
+    hug: [
+      "Warmest hug in the world ♥",
+      "Never letting go!",
+      "My favorite place to be ♥",
+    ],
+    kiss: [
+      "Mwah! ♥♥♥",
+      "You make my heart do flips!",
+      "Best kiss ever ♥",
+    ],
+    carryStart: "Piggyback ride! Hold on tight ♥",
+    carryEnd: "Safe landing! ♥",
+  },
+
+  // ---- World Sections (in order from left to right along the path) ----
+  sections: [
+    {
+      id: "story",
+      title: "Our Story",
+      shortTitle: "Story",
+      icon: "📖",
+      signSubtitle: "Memories Timeline",
+      accentColor: "#ff8fab",
+      promptText: "Read Our Story",
+      worldX: 880,
+      theme: "story",
+      intro: "Every little moment that led us here — and this is still only chapter one.",
+      timeline: [
+        {
+          date: "Day 1",
+          icon: "✨",
+          title: "The Day We First Met",
+          description: "I still remember how easy it felt talking to you, like time slowed down a little.",
+        },
+        {
+          date: "Our First Date",
+          icon: "☕",
+          title: "Coffee, Laughs & Long Walks",
+          description: "Everything turned into a favorite memory the moment you smiled.",
+        },
+        {
+          date: "Favorite Memory",
+          icon: "🌅",
+          title: "Golden Hour Together",
+          description: "Just being next to you makes even the most ordinary afternoon feel magical.",
+        },
+        {
+          date: "Today & Always",
+          icon: "💖",
+          title: "Building Our Little World",
+          description: "Thank you for being my favorite person, my safe space, and my best friend.",
+        },
+      ],
+    },
+    {
+      id: "gallery",
+      title: "Photo Gallery",
+      shortTitle: "Photos",
+      icon: "🖼️",
+      signSubtitle: "Favorite Frames",
+      accentColor: "#ffb703",
+      promptText: "View Photo Wall",
+      worldX: 1620,
+      theme: "gallery",
+      intro: "Replace these placeholder frames anytime by putting your photos in assets/photos/ and updating data/content.js!",
+      photos: [
+        {
+          title: "Our Favorite Smile",
+          date: "Memory #1",
+          caption: "Replace src below with 'assets/photos/photo1.jpg' to show a real photo.",
+          src: null, // e.g. "assets/photos/photo1.jpg"
+          placeholderGradient: ["#ffcad4", "#f4acb7"],
+          placeholderEmoji: "🌸",
+        },
+        {
+          title: "Coffee Date",
+          date: "Memory #2",
+          caption: "The best afternoons always start with two drinks and endless talking.",
+          src: null, // e.g. "assets/photos/photo2.jpg"
+          placeholderGradient: ["#fde2e4", "#fad2e1"],
+          placeholderEmoji: "🧋",
+        },
+        {
+          title: "Sunset Walk",
+          date: "Memory #3",
+          caption: "Pink skies, warm breeze, holding hands.",
+          src: null, // e.g. "assets/photos/photo3.jpg"
+          placeholderGradient: ["#ffd6a5", "#ffadad"],
+          placeholderEmoji: "🌇",
+        },
+        {
+          title: "Silly Selfie",
+          date: "Memory #4",
+          caption: "Proof that we laugh way too hard at our own jokes.",
+          src: null, // e.g. "assets/photos/photo4.jpg"
+          placeholderGradient: ["#cdb4db", "#ffc8dd"],
+          placeholderEmoji: "📸",
+        },
+      ],
+    },
+    {
+      id: "letters",
+      title: "Love Letters",
+      shortTitle: "Letters",
+      icon: "💌",
+      signSubtitle: "Open an Envelope",
+      accentColor: "#f28482",
+      promptText: "Open Love Letters",
+      worldX: 2380,
+      theme: "letters",
+      intro: "Little notes folded up and waiting for you whenever you want a smile.",
+      letters: [
+        {
+          id: "letter-1",
+          title: "Why I Adore You",
+          date: "Note #1",
+          preview: "For all the tiny things you do without realizing...",
+          body: [
+            "My dearest,",
+            "I made this tiny pixel world because words alone never feel quite enough to show how much you mean to me.",
+            "I love the way your eyes light up when you talk about things you care about, the comfort of sitting quietly next to you, and the way even a hard day softens the second I hear your voice.",
+            "No matter where we go next, I just want to keep walking beside you.",
+          ],
+          signOff: "Always yours ♥",
+        },
+        {
+          id: "letter-2",
+          title: "Open When You Miss Me",
+          date: "Note #2",
+          preview: "A pocket-sized hug for busy days...",
+          body: [
+            "Hey love,",
+            "If we are apart today, walk your little pixel self back to the start of the path and jump onto my back for a piggyback ride (or spam the Hug and Kiss buttons as many times as you want!).",
+            "I am thinking about you right now and counting down until I get to see you again.",
+          ],
+          signOff: "Sending a million hugs ♥",
+        },
+        {
+          id: "letter-3",
+          title: "Thank You For Being You",
+          date: "Note #3",
+          preview: "A reminder on how lucky I am...",
+          body: [
+            "Sweetheart,",
+            "Thank you for your kindness, your patience, your laugh, and the warmth you bring into my life every single day.",
+            "You are genuinely my favorite person on this planet.",
+          ],
+          signOff: "Forever grateful for you ♥",
+        },
+      ],
+    },
+    {
+      id: "playlist",
+      title: "Our Playlist",
+      shortTitle: "Playlist",
+      icon: "🎵",
+      signSubtitle: "Songs That Feel Like Us",
+      accentColor: "#a2d2ff",
+      promptText: "Listen to Our Playlist",
+      worldX: 3140,
+      theme: "playlist",
+      intro: "Press Play for a cozy music-box preview, or add your real Spotify / YouTube links & MP3s in data/content.js!",
+      // Optional Spotify or YouTube embed URL (set to a real embed URL if desired):
+      // Example Spotify embed: "https://open.spotify.com/embed/playlist/YOUR_PLAYLIST_ID"
+      embedUrl: null,
+      tracks: [
+        {
+          title: "Sunset Walk Together",
+          artist: "Our Theme (Music Box)",
+          duration: "0:48",
+          note: "Gentle sunset melody for strolling hand-in-hand.",
+          audioSrc: null, // Optional: "assets/audio/track1.mp3"
+          externalUrl: "https://open.spotify.com/",
+          platformLabel: "Open in Spotify",
+          melodyId: 0,
+        },
+        {
+          title: "Starlight & Fireflies",
+          artist: "Late Night Talks",
+          duration: "0:52",
+          note: "For those midnight conversations we never want to end.",
+          audioSrc: null,
+          externalUrl: "https://music.youtube.com/",
+          platformLabel: "Open in YouTube Music",
+          melodyId: 1,
+        },
+        {
+          title: "Sunday Morning Coffee",
+          artist: "Cozy Days",
+          duration: "0:44",
+          note: "Warm, slow, and peaceful — just like weekends with you.",
+          audioSrc: null,
+          externalUrl: "https://open.spotify.com/",
+          platformLabel: "Open in Spotify",
+          melodyId: 2,
+        },
+      ],
+    },
+    {
+      id: "surprise",
+      title: "Future Plans & Surprise",
+      shortTitle: "Surprise",
+      icon: "🎁",
+      signSubtitle: "Something Special Awaits",
+      accentColor: "#c77dff",
+      promptText: "Open the Surprise",
+      worldX: 3900,
+      theme: "surprise",
+      intro: "You made it all the way to the end of the trail! Here is our bucket list — plus one secret gift box waiting below.",
+      futurePlans: [
+        { icon: "✈️", text: "A spontaneous weekend getaway somewhere cozy" },
+        { icon: "🍜", text: "Late-night food trip trying every stall we see" },
+        { icon: "🌌", text: "Stargazing on a quiet blanket with hot chocolate" },
+        { icon: "🏡", text: "A lifetime of ordinary, happy days side by side" },
+      ],
+      surpriseBox: {
+        buttonLabel: "Tap to Open Your Surprise 🎁",
+        revealedTitle: "A Real-Life Date Voucher! 🎟️💖",
+        revealedMessage:
+          "Redeemable anytime for: dinner at your favorite spot, your favorite dessert, endless piggyback rides (if you dare), and a whole day planned 100% around you. I love you so much!",
+        couponCode: "FOREVER-YOU-&-ME",
+      },
+    },
+  ],
+};

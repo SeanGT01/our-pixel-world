@@ -1,0 +1,301 @@
+/**
+ * ============================================================================
+ *  AUDIO.JS — Cozy Web Audio Music-Box Synth + Optional Custom Audio Loader
+ * ============================================================================
+ *  - Respects browser autoplay policy (stays silent until Start / first tap).
+ *  - Uses custom audio files from SITE_CONTENT.audio if configured, and falls
+ *    back cleanly to gentle synthesized music-box sounds with zero asset errors.
+ * ============================================================================
+ */
+
+window.PixelWorld = window.PixelWorld || {};
+
+(function (PW) {
+  // Soft cozy pentatonic / major-7th music-box melodies (Hz frequencies)
+  const BGM_NOTES = [
+    523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 739.99,
+    493.88, 659.25, 783.99, 987.77, 880.0, 659.25, 523.25, 659.25,
+    440.0, 523.25, 659.25, 783.99, 659.25, 523.25, 392.0, 493.88,
+    349.23, 440.0, 523.25, 659.25, 587.33, 493.88, 392.0, 493.88,
+  ];
+
+  const PLAYLIST_MELODIES = [
+    // Track 0: Sunset Walk Together
+    [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0, 493.88, 587.33, 659.25, 523.25],
+    // Track 1: Starlight & Fireflies
+    [659.25, 783.99, 987.77, 880.0, 783.99, 659.25, 587.33, 659.25, 783.99, 1046.5, 987.77, 783.99],
+    // Track 2: Sunday Morning Coffee
+    [392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 523.25, 659.25, 587.33, 493.88, 392.0],
+  ];
+
+  class AudioManager {
+    constructor() {
+      this.ctx = null;
+      this.masterGain = null;
+      this.unlocked = false;
+      this.muted = false;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.bgmPausedForTrack = false;
+
+      // Custom audio file elements (optional)
+      this.customBgm = null;
+      this.customSfx = {};
+
+      // Playlist preview player state
+      this.activeTrackIndex = -1;
+      this.trackTimer = null;
+      this.trackStep = 0;
+      this.trackAudioEl = null;
+    }
+
+    initFromContent(audioCfg) {
+      if (!audioCfg) return;
+      if (audioCfg.bgm) {
+        this.customBgm = new Audio(audioCfg.bgm);
+        this.customBgm.loop = true;
+        this.customBgm.volume = 0.35;
+      }
+      const sfxMap = {
+        jump: audioCfg.sfxJump,
+        hug: audioCfg.sfxHug,
+        kiss: audioCfg.sfxKiss,
+        carry: audioCfg.sfxCarry,
+        open: audioCfg.sfxOpen,
+      };
+      for (const [key, src] of Object.entries(sfxMap)) {
+        if (src) {
+          const el = new Audio(src);
+          el.volume = 0.55;
+          this.customSfx[key] = el;
+        }
+      }
+    }
+
+    /** Call on the first user click/tap/keypress to satisfy browser autoplay rules */
+    unlock() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : 0.45;
+          this.masterGain.connect(this.ctx.destination);
+        }
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      if (!this.unlocked) {
+        this.unlocked = true;
+        this.startBgm();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.03);
+      }
+      if (this.customBgm) {
+        this.customBgm.muted = this.muted;
+      }
+      if (this.trackAudioEl) {
+        this.trackAudioEl.muted = this.muted;
+      }
+      return this.muted;
+    }
+
+    setPaused(paused) {
+      if (!this.unlocked) return;
+      if (paused) {
+        if (this.customBgm) this.customBgm.pause();
+        if (this.ctx && this.ctx.state === "running") {
+          this.ctx.suspend().catch(() => {});
+        }
+      } else {
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+        if (this.customBgm && !this.bgmPausedForTrack) {
+          this.customBgm.play().catch(() => {});
+        }
+      }
+    }
+
+    startBgm() {
+      if (this.customBgm) {
+        this.customBgm.muted = this.muted;
+        this.customBgm.play().catch(() => {});
+        return;
+      }
+      if (this.bgmTimer) return;
+      this.bgmTimer = window.setInterval(() => {
+        if (this.muted || this.bgmPausedForTrack || !this.ctx || this.ctx.state !== "running") {
+          return;
+        }
+        const freq = BGM_NOTES[this.bgmStep % BGM_NOTES.length];
+        this.bgmStep += 1;
+        this._playTone(freq, 0.36, "triangle", 0.075, 0.02);
+        // Gentle bass note every 4 steps
+        if (this.bgmStep % 4 === 1) {
+          this._playTone(freq * 0.5, 0.7, "sine", 0.055, 0.04);
+        }
+      }, 420);
+    }
+
+    _playTone(freq, duration, type = "sine", volume = 0.16, attack = 0.01, delay = 0) {
+      if (!this.ctx || !this.masterGain || this.muted) return;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    }
+
+    _playCustomOrSynth(key, synthFn) {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+
+      if (this.customSfx[key]) {
+        try {
+          const clone = this.customSfx[key].cloneNode();
+          clone.volume = 0.55;
+          clone.play().catch(() => {});
+          return;
+        } catch (_) {
+          // Fall back to synth
+        }
+      }
+      synthFn();
+    }
+
+    playJump() {
+      this._playCustomOrSynth("jump", () => {
+        if (!this.ctx || !this.masterGain) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(620, now + 0.13);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      });
+    }
+
+    playHug() {
+      this._playCustomOrSynth("hug", () => {
+        // Warm ascending major chord arpeggio
+        [392.0, 493.88, 587.33, 783.99].forEach((f, idx) => {
+          this._playTone(f, 0.55, "sine", 0.14, 0.02, idx * 0.09);
+        });
+      });
+    }
+
+    playKiss() {
+      this._playCustomOrSynth("kiss", () => {
+        // Cute sparkly chime burst
+        [659.25, 880.0, 1046.5, 1318.5].forEach((f, idx) => {
+          this._playTone(f, 0.4, "triangle", 0.13, 0.01, idx * 0.07);
+        });
+      });
+    }
+
+    playCarry() {
+      this._playCustomOrSynth("carry", () => {
+        // Bouncy two-note hop chime
+        this._playTone(440, 0.16, "triangle", 0.16, 0.01, 0);
+        this._playTone(659.25, 0.24, "triangle", 0.16, 0.01, 0.09);
+      });
+    }
+
+    playOpen() {
+      this._playCustomOrSynth("open", () => {
+        this._playTone(523.25, 0.18, "sine", 0.13, 0.01, 0);
+        this._playTone(783.99, 0.25, "sine", 0.13, 0.01, 0.07);
+      });
+    }
+
+    playSurprise() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5].forEach((f, idx) => {
+        this._playTone(f, 0.45, "triangle", 0.15, 0.01, idx * 0.09);
+      });
+    }
+
+    /** Play or stop a track inside the "Our Playlist" modal */
+    togglePlaylistTrack(index, trackObj, onStateChange) {
+      if (!this.unlocked) this.unlock();
+
+      // Clicking the already-playing track stops it
+      if (this.activeTrackIndex === index) {
+        this.stopPlaylistTrack(onStateChange);
+        return false;
+      }
+
+      this.stopPlaylistTrack();
+      this.activeTrackIndex = index;
+      this.bgmPausedForTrack = true;
+      if (this.customBgm) this.customBgm.pause();
+
+      if (trackObj && trackObj.audioSrc) {
+        this.trackAudioEl = new Audio(trackObj.audioSrc);
+        this.trackAudioEl.muted = this.muted;
+        this.trackAudioEl.volume = 0.6;
+        this.trackAudioEl.onended = () => this.stopPlaylistTrack(onStateChange);
+        this.trackAudioEl.play().catch(() => {});
+      } else {
+        const melody = PLAYLIST_MELODIES[(trackObj && trackObj.melodyId) || 0] || PLAYLIST_MELODIES[0];
+        this.trackStep = 0;
+        const playStep = () => {
+          if (this.activeTrackIndex !== index) return;
+          const note = melody[this.trackStep % melody.length];
+          this.trackStep += 1;
+          this._playTone(note, 0.42, "triangle", 0.16, 0.015);
+          if (this.trackStep % 3 === 1) {
+            this._playTone(note * 0.5, 0.65, "sine", 0.1, 0.02);
+          }
+        };
+        playStep();
+        this.trackTimer = window.setInterval(playStep, 340);
+      }
+
+      if (onStateChange) onStateChange(this.activeTrackIndex);
+      return true;
+    }
+
+    stopPlaylistTrack(onStateChange) {
+      this.activeTrackIndex = -1;
+      this.bgmPausedForTrack = false;
+      if (this.trackTimer) {
+        window.clearInterval(this.trackTimer);
+        this.trackTimer = null;
+      }
+      if (this.trackAudioEl) {
+        this.trackAudioEl.pause();
+        this.trackAudioEl = null;
+      }
+      if (this.customBgm && this.unlocked && !this.muted) {
+        this.customBgm.play().catch(() => {});
+      }
+      if (onStateChange) onStateChange(-1);
+    }
+  }
+
+  PW.AudioManager = AudioManager;
+})(window.PixelWorld);

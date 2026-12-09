@@ -1,0 +1,348 @@
+/**
+ * ============================================================================
+ *  SPRITES.JS — Pixel-Art Sprite & Sprite-Sheet Animation Manager
+ * ============================================================================
+ *  Supports both individual character sprite strips (idle, walk, jump) and
+ *  unified couple animation strips (hug/kiss embrace, piggyback mount,
+ *  piggyback idle, and 10-frame piggyback walk cycle), with automatic
+ *  fallback to single-image procedural animation if any sheet is null.
+ * ============================================================================
+ */
+
+window.PixelWorld = window.PixelWorld || {};
+
+(function (PW) {
+  const { STATES } = PW;
+
+  // All sliced strips share a 132px height scaled cleanly to 158px world height
+  // so individual sprites and couple poses match in size with zero visual jump.
+  const STRIP_DRAW_H = 158;
+  const SINGLE_DRAW_W = Math.round((64 / 132) * STRIP_DRAW_H); // 77px
+  const COUPLE_DRAW_W = Math.round((104 / 132) * STRIP_DRAW_H); // 125px
+
+  /**
+   * Individual character sprite-sheet manifest.
+   * Any entry left as `null` falls back to the base image + procedural motion.
+   */
+  const SPRITE_SHEETS = {
+    boy: {
+      idle: {
+        src: "assets/sprites/boy_idle.png",
+        frameWidth: 64,
+        frameHeight: 132,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 5,
+        fps: 4.5,
+      },
+      walk: null,
+      jump: null,
+    },
+    girl: {
+      idle: {
+        src: "assets/sprites/girl_idle.png",
+        frameWidth: 64,
+        frameHeight: 132,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 5,
+        fps: 4.5,
+      },
+      walk: {
+        src: "assets/sprites/girl_walk.png",
+        frameWidth: 64,
+        frameHeight: 132,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 8,
+      },
+      jump: null,
+    },
+  };
+
+  /**
+   * Unified couple animation strips (Hug/Kiss embrace + Piggyback sequences).
+   */
+  const COUPLE_SHEETS = {
+    hug: {
+      src: "assets/sprites/couple_hug.png",
+      frameWidth: 104,
+      frameHeight: 132,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 3,
+      fps: 5,
+    },
+    carryMount: {
+      src: "assets/sprites/couple_carry_mount.png",
+      frameWidth: 104,
+      frameHeight: 132,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 3,
+      fps: 8.5,
+    },
+    carryIdle: {
+      src: "assets/sprites/couple_carry_idle.png",
+      frameWidth: 104,
+      frameHeight: 132,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 3,
+      fps: 4,
+    },
+    carryWalk: {
+      src: "assets/sprites/couple_carry_walk.png",
+      frameWidth: 104,
+      frameHeight: 132,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 10,
+      fps: 11,
+    },
+  };
+
+  class SpriteManager {
+    constructor() {
+      this.baseImages = {
+        boy: this._loadImage("assets/boy.png"),
+        girl: this._loadImage("assets/girl.png"),
+      };
+
+      // Preload individual character sheets
+      this.sheets = { boy: {}, girl: {} };
+      for (const charKey of ["boy", "girl"]) {
+        const defs = SPRITE_SHEETS[charKey];
+        for (const [animName, spec] of Object.entries(defs)) {
+          if (spec && spec.src) {
+            this.sheets[charKey][animName] = {
+              ...spec,
+              img: this._loadImage(spec.src),
+            };
+          }
+        }
+      }
+
+      // Preload unified couple animation sheets
+      this.coupleSheets = {};
+      for (const [key, spec] of Object.entries(COUPLE_SHEETS)) {
+        if (spec && spec.src) {
+          this.coupleSheets[key] = {
+            ...spec,
+            img: this._loadImage(spec.src),
+          };
+        }
+      }
+    }
+
+    _loadImage(src) {
+      const img = new Image();
+      img.src = src;
+      return img;
+    }
+
+    _isReady(sheet) {
+      return Boolean(sheet && sheet.img && sheet.img.complete && sheet.img.naturalWidth > 0);
+    }
+
+    hasCoupleSheet(key) {
+      return this._isReady(this.coupleSheets[key]);
+    }
+
+    /** Pick best available sheet for an individual character */
+    _resolveCharSheet(char) {
+      const charSheets = this.sheets[char.id] || {};
+      if (char.state === STATES.WALKING && this._isReady(charSheets.walk)) {
+        return { sheet: charSheets.walk, anim: "walk" };
+      }
+      if (char.state === STATES.JUMPING) {
+        if (this._isReady(charSheets.jump)) return { sheet: charSheets.jump, anim: "jump" };
+        // Use stride frame for girl jump so her pose looks dynamic in mid-air
+        if (this._isReady(charSheets.walk)) return { sheet: charSheets.walk, anim: "jump_stride" };
+      }
+      if (this._isReady(charSheets.idle)) {
+        return { sheet: charSheets.idle, anim: "idle" };
+      }
+      return { sheet: null, anim: "base" };
+    }
+
+    /**
+     * Draw an individual character with crisp pixel rendering.
+     */
+    drawCharacter(ctx, char, screenX, screenGroundY, time) {
+      const { sheet, anim } = this._resolveCharSheet(char);
+      const img = sheet ? sheet.img : this.baseImages[char.id];
+      if (!img || !img.complete || img.naturalWidth === 0) return;
+
+      // Ground shadow (skip when being carried high on boy's back)
+      if (char.state !== STATES.CARRIED) {
+        const jumpLift = Math.max(0, char.groundY - char.y);
+        const shadowScale = Math.max(0.45, 1 - jumpLift / 220);
+        ctx.save();
+        ctx.fillStyle = "rgba(18, 10, 32, 0.34)";
+        ctx.beginPath();
+        ctx.ellipse(
+          Math.round(screenX),
+          Math.round(screenGroundY + 2),
+          22 * shadowScale,
+          6 * shadowScale,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.restore();
+      }
+
+      let scaleX = 1;
+      let scaleY = 1;
+      let offsetY = 0;
+      let offsetX = 0;
+      let tilt = 0;
+      const phase = char.animTime;
+
+      if (char.state === STATES.IDLE) {
+        if (!sheet) {
+          const breath = Math.sin(time * 2.6 + (char.id === "boy" ? 0 : 1.3));
+          scaleY = 1 + breath * 0.018;
+          scaleX = 1 - breath * 0.01;
+        }
+      } else if (char.state === STATES.WALKING) {
+        const stride = Math.sin(phase * 11);
+        // Lighter bounce when real walk frames are present, full procedural bounce otherwise
+        const bobAmp = anim === "walk" ? 3.5 : 6.5;
+        const tiltAmp = anim === "walk" ? 0.025 : 0.045;
+        offsetY = -Math.abs(stride) * bobAmp;
+        tilt = stride * tiltAmp;
+        if (anim !== "walk") {
+          scaleY = 1 + Math.abs(stride) * 0.025 - 0.012;
+          scaleX = 1 - Math.abs(stride) * 0.018 + 0.01;
+        }
+      } else if (char.state === STATES.JUMPING) {
+        const vyRatio = Math.max(-1, Math.min(1, char.vy / 680));
+        scaleY = 1 - vyRatio * 0.085;
+        scaleX = 1 + vyRatio * 0.065;
+        tilt = char.facing * 0.04;
+      } else if (char.state === STATES.INTERACTING) {
+        const pulse = Math.sin(phase * 5.5);
+        scaleX = 1.04 + pulse * 0.02;
+        scaleY = 0.96 - pulse * 0.02;
+        tilt = char.facing * 0.07;
+      } else if (char.state === STATES.CARRIED) {
+        tilt = char.facing * 0.08;
+        scaleX = 0.96;
+        scaleY = 0.96;
+      }
+
+      // Landing squash punch
+      if (char.landingSquash > 0) {
+        const sq = char.landingSquash / 0.14;
+        scaleY *= 1 - sq * 0.12;
+        scaleX *= 1 + sq * 0.1;
+      }
+
+      const flipH = char.facing !== char.defaultFacing ? -1 : 1;
+      const drawW = sheet ? sheet.drawWidth : char.drawWidth;
+      const drawH = sheet ? sheet.drawHeight : char.drawHeight;
+      const feetY = screenGroundY - (char.groundY - char.y) + offsetY;
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(screenX + offsetX), Math.round(feetY));
+      ctx.rotate(tilt);
+      ctx.scale(flipH * scaleX, scaleY);
+
+      if (sheet) {
+        let frameIdx = 0;
+        if (anim === "jump_stride") {
+          frameIdx = 1; // Mid-stride airborne frame
+        } else {
+          frameIdx = Math.floor(phase * (sheet.fps || 6)) % (sheet.frames || 1);
+        }
+        ctx.drawImage(
+          img,
+          frameIdx * sheet.frameWidth,
+          0,
+          sheet.frameWidth,
+          sheet.frameHeight,
+          -drawW / 2,
+          -drawH,
+          drawW,
+          drawH
+        );
+      } else {
+        ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Draw a unified couple sprite-sheet frame (Hug/Kiss embrace, Piggyback mount,
+     * Piggyback idle, or 10-frame Piggyback walk cycle).
+     *
+     * @param {CanvasRenderingContext2D} ctx
+     * @param {Object} opts - { sheetKey, screenX, groundY, facing, frameIdx, scaleX, scaleY, offsetY, showBlush }
+     */
+    drawCoupleSheet(ctx, opts) {
+      const sheet = this.coupleSheets[opts.sheetKey];
+      if (!this._isReady(sheet)) return false;
+
+      const frameIdx = Math.max(0, Math.min(sheet.frames - 1, opts.frameIdx || 0));
+      const drawW = sheet.drawWidth;
+      const drawH = sheet.drawHeight;
+      const flipH = opts.facing === -1 ? -1 : 1;
+      const scaleX = opts.scaleX || 1;
+      const scaleY = opts.scaleY || 1;
+      const offsetY = opts.offsetY || 0;
+
+      // Ground shadow beneath couple
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 10, 32, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(
+        Math.round(opts.screenX),
+        Math.round(opts.groundY + 2),
+        opts.sheetKey === "hug" ? 32 : 25,
+        6.5,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(opts.screenX), Math.round(opts.groundY + offsetY));
+      ctx.scale(flipH * scaleX, scaleY);
+
+      ctx.drawImage(
+        sheet.img,
+        frameIdx * sheet.frameWidth,
+        0,
+        sheet.frameWidth,
+        sheet.frameHeight,
+        -drawW / 2,
+        -drawH,
+        drawW,
+        drawH
+      );
+
+      // Extra rosy glow cheeks during Kiss
+      if (opts.showBlush) {
+        ctx.fillStyle = "rgba(255, 86, 138, 0.45)";
+        ctx.fillRect(-10, -drawH * 0.65, 8, 4);
+        ctx.fillRect(6, -drawH * 0.63, 8, 4);
+      }
+
+      ctx.restore();
+      return true;
+    }
+  }
+
+  PW.SpriteManager = SpriteManager;
+  PW.SPRITE_SHEETS = SPRITE_SHEETS;
+  PW.COUPLE_SHEETS = COUPLE_SHEETS;
+})(window.PixelWorld);

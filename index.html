@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#231942" />
+  <title>Our Pixel World ♥</title>
+
+  <!-- Cozy pixel fonts (optional CDN — degrades gracefully if offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Main HTML5 Pixel-Art Canvas -->
+    <canvas id="game-canvas" aria-label="Interactive pixel-art world"></canvas>
+
+    <!-- Top HUD: Brand + Mini-map Progress + Quick Controls -->
+    <header id="hud-top">
+      <div class="hud-pill hud-brand" id="hud-brand">
+        <span class="heart-pulse">♥</span>
+        <span id="hud-title-text">OUR WORLD</span>
+      </div>
+
+      <div class="hud-pill" id="minimap-container" aria-label="World progress map">
+        <div class="minimap-header">
+          <span class="minimap-title" id="minimap-location">Starting Meadow</span>
+          <span id="visited-counter">0 / 5 Visited</span>
+        </div>
+        <div class="minimap-track" id="minimap-track">
+          <div id="minimap-fill"></div>
+          <div id="minimap-nodes"></div>
+          <div id="minimap-player" title="Your location"></div>
+        </div>
+      </div>
+
+      <div class="hud-pill hud-actions">
+        <button
+          id="btn-switch-char"
+          class="pixel-btn small"
+          type="button"
+          title="Switch controlled character (C)"
+        >
+          Play: Girl
+        </button>
+        <button
+          id="btn-mute"
+          class="pixel-btn small"
+          type="button"
+          aria-pressed="false"
+          title="Mute or unmute music & sound effects (M)"
+        >
+          ♪ ON
+        </button>
+      </div>
+    </header>
+
+    <!-- Temporary Status Banner (Piggyback / Switch / Toast) -->
+    <div id="status-banner" role="status" aria-live="polite"></div>
+
+    <!-- Proximity Couple Interaction Menu (appears when close to partner) -->
+    <div id="couple-menu" class="hidden" role="region" aria-label="Couple interactions">
+      <div class="couple-menu-label" id="couple-menu-label">Press E / tap ♥ to interact</div>
+      <div class="couple-menu-buttons">
+        <button id="btn-hug" class="pixel-btn primary small" type="button">🤗 Hug</button>
+        <button id="btn-kiss" class="pixel-btn primary small" type="button">😘 Kiss</button>
+        <button id="btn-get-down" class="pixel-btn gold small" type="button" style="display: none;">
+          ⬇️ Get Down
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Controls Hint -->
+    <div id="controls-hint">
+      Move <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> ·
+      Jump <kbd>Space</kbd> / <kbd>W</kbd> ·
+      Interact <kbd>E</kbd> ·
+      Jump on him for a piggyback ride!
+    </div>
+
+    <!-- Mobile Portrait Rotate Hint -->
+    <div id="rotate-hint" role="note">
+      <span>📱 Tip: Rotate your phone horizontally for a wider view!</span>
+      <button id="btn-dismiss-rotate" type="button" aria-label="Dismiss rotate hint">✕</button>
+    </div>
+
+    <!-- Mobile On-Screen Touch Controls -->
+    <div id="touch-controls" aria-label="Touch controls">
+      <div class="touch-group">
+        <button class="touch-btn" id="touch-left" type="button" aria-label="Move Left">
+          ◀
+          <span class="touch-sub">LEFT</span>
+        </button>
+        <button class="touch-btn" id="touch-right" type="button" aria-label="Move Right">
+          ▶
+          <span class="touch-sub">RIGHT</span>
+        </button>
+      </div>
+      <div class="touch-group">
+        <button class="touch-btn action-btn" id="touch-action" type="button" aria-label="Interact">
+          ♥
+          <span class="touch-sub" id="touch-action-label">ACT</span>
+        </button>
+        <button class="touch-btn" id="touch-jump" type="button" aria-label="Jump">
+          ▲
+          <span class="touch-sub">JUMP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Intro Screen Overlay (also unlocks Web Audio on click) -->
+    <section id="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+      <div class="intro-card">
+        <div class="intro-sprites">
+          <img src="assets/boy.png" alt="Boy pixel character" />
+          <img src="assets/girl.png" alt="Girl pixel character" />
+        </div>
+        <div class="intro-date" id="intro-date">Every Day With You</div>
+        <h1 class="intro-title" id="intro-title">For My Love ♥</h1>
+        <p class="intro-tagline" id="intro-tagline">
+          A tiny pixel world made just for you.
+        </p>
+        <button id="btn-start" class="pixel-btn primary" type="button">
+          Start Our Walk ♥
+        </button>
+        <div class="intro-tips">
+          <span>⬅➡ Walk &amp; Explore 5 Landmarks</span>
+          <span>🤗 Walk close for Hug &amp; Kiss</span>
+          <span>⬆ Jump onto him for Piggyback!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay (shown when browser tab loses focus) -->
+    <div id="pause-overlay" class="hidden" role="dialog" aria-label="Game paused">
+      <div class="pause-box">
+        <h2>Paused ♥</h2>
+        <p>Take your time — we'll wait right here!</p>
+        <button id="btn-resume" class="pixel-btn primary" type="button">Resume Walk</button>
+      </div>
+    </div>
+
+    <!-- Section Content Modal (Story, Gallery, Letters, Playlist, Surprise) -->
+    <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <span class="modal-icon" id="modal-icon">📖</span>
+            <h2 id="modal-title">Section Title</h2>
+          </div>
+          <button id="btn-close-modal" class="pixel-btn small" type="button" aria-label="Close modal">
+            ✕ Close
+          </button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Editable Content Data -->
+  <script defer src="data/content.js"></script>
+
+  <!-- Modular Vanilla JS Game Scripts (classic defer so file:// and GitHub Pages both work cleanly) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/particles.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/world.js"></script>
+  <script defer src="js/sections.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>

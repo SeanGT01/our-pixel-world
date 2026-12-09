@@ -1,0 +1,18 @@
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Python helper script cache (slice_assets.py is optional & local-only)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Temporary / scratch files
+*.log
+*.tmp

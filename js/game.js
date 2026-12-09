@@ -1,0 +1,292 @@
+/**
+ * ============================================================================
+ *  GAME.JS — Main Delta-Time requestAnimationFrame Loop, Camera & Lifecycle
+ * ============================================================================
+ */
+
+window.PixelWorld = window.PixelWorld || {};
+
+(function (PW) {
+  const {
+    CONFIG,
+    AudioManager,
+    InputManager,
+    SpriteManager,
+    ParticleSystem,
+    CoupleController,
+    WorldRenderer,
+    SectionManager,
+    UIManager,
+  } = PW;
+
+  class PixelWorldGame {
+    constructor() {
+      this.content = window.SITE_CONTENT || {};
+      this.canvas = document.getElementById("game-canvas");
+      this.ctx = this.canvas.getContext("2d");
+
+      this.viewW = window.innerWidth;
+      this.viewH = window.innerHeight;
+      this.groundY = this.viewH - CONFIG.GROUND_HEIGHT;
+
+      this.cameraX = 0;
+      this.time = 0;
+      this.lastFrameTs = 0;
+      this.paused = false;
+
+      // Subsystems
+      this.audio = new AudioManager();
+      this.audio.initFromContent(this.content.audio);
+      this.input = new InputManager();
+      this.sprites = new SpriteManager();
+      this.particles = new ParticleSystem();
+      this.world = new WorldRenderer();
+      this.sections = new SectionManager(this.content);
+      this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
+
+      this.ui = new UIManager(this.content, this.audio, {
+        onStart: () => {
+          this.audio.unlock();
+          this.particles.spawnHearts(
+            (this.couple.boy.x + this.couple.girl.x) / 2,
+            this.groundY - 120,
+            10,
+            false
+          );
+          this.ui.showBanner("Walk right to explore, or jump onto his back for a piggyback ride! ♥", 4200);
+        },
+        onHug: () => this._triggerCoupleAction("hug"),
+        onKiss: () => this._triggerCoupleAction("kiss"),
+        onGetDown: () => {
+          if (this.couple.dismountCarry()) {
+            this.ui.showBanner(this.content.coupleMessages?.carryEnd || "Safe landing! ♥", 2000);
+          }
+        },
+        onSwitchChar: () => this._handleSwitchChar(),
+        onModalToggle: (isOpen) => {
+          if (isOpen) this.input.resetAll();
+        },
+        onResume: () => this._setPaused(false),
+        onSurpriseReveal: () => {
+          const active = this.couple.getActiveCharacter();
+          this.particles.spawnHearts(active.x, active.top - 10, 22, true);
+          this.particles.spawnSparkles(active.x, active.top, 18, "#ffd166");
+        },
+      });
+
+      this.ui.buildMinimap(this.sections.sections, (sec) => {
+        const active = this.couple.getActiveCharacter();
+        const diff = sec.worldX - active.x;
+        if (Math.abs(diff) <= CONFIG.SECTION_INTERACT_RANGE) {
+          this._openSection(sec);
+        } else {
+          const dir = diff > 0 ? "right ➡" : "⬅ left";
+          this.ui.showBanner(`${sec.icon} ${sec.title} is to the ${dir}!`, 2400);
+        }
+      });
+
+      this._resizeCanvas();
+      this._bindLifecycleEvents();
+
+      // Start the animation loop
+      requestAnimationFrame((ts) => this._loop(ts));
+    }
+
+    _resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.viewW = window.innerWidth;
+      this.viewH = window.innerHeight;
+      this.canvas.width = Math.floor(this.viewW * dpr);
+      this.canvas.height = Math.floor(this.viewH * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.ctx.imageSmoothingEnabled = false;
+
+      this.groundY = this.viewH - CONFIG.GROUND_HEIGHT;
+      this.couple.setGroundY(this.groundY);
+      this._clampCamera();
+    }
+
+    _bindLifecycleEvents() {
+      window.addEventListener("resize", () => this._resizeCanvas());
+
+      // Pause cleanly when the tab loses focus or visibility changes
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          this._setPaused(true);
+        }
+      });
+      window.addEventListener("blur", () => {
+        this.input.resetAll();
+        if (!this.ui.introVisible) {
+          this._setPaused(true);
+        }
+      });
+    }
+
+    _setPaused(paused) {
+      this.paused = paused;
+      if (paused) {
+        this.input.resetAll();
+      } else {
+        this.lastFrameTs = performance.now();
+      }
+      this.ui.setPaused(paused);
+      this.audio.setPaused(paused);
+    }
+
+    _triggerCoupleAction(kind) {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      this.audio.unlock();
+      if (this.couple.startCoupleInteraction(kind)) {
+        this.input.resetAll();
+      }
+    }
+
+    _handleSwitchChar() {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      const switched = this.couple.toggleControlledCharacter();
+      if (switched) {
+        const label = switched === "girl" ? (this.content.herName || "Girl") : (this.content.hisName || "Boy");
+        this.ui.showBanner(`Now controlling ${label}! ♥`, 1800);
+        this.audio.playOpen();
+      } else {
+        this.ui.showBanner("Finish the current moment first! ♥", 1600);
+      }
+    }
+
+    _openSection(section) {
+      if (!section) return;
+      this.audio.playOpen();
+      const firstVisit = this.sections.markVisited(section.id);
+      if (firstVisit) {
+        this.ui.refreshMinimapVisited(this.sections.sections);
+        this.particles.spawnSparkles(section.worldX, this.groundY - 90, 14, "#ffd166");
+      }
+      this.ui.openSectionModal(section);
+    }
+
+    _clampCamera() {
+      const maxCam = Math.max(0, CONFIG.WORLD_WIDTH - this.viewW);
+      this.cameraX = Math.max(0, Math.min(maxCam, this.cameraX));
+    }
+
+    _update(dt) {
+      // Handle global shortcuts even if modal is open
+      if (this.input.escapePressed) {
+        if (this.ui.modalOpen) {
+          this.ui.closeModal();
+        } else if (this.paused) {
+          this._setPaused(false);
+        }
+      }
+      if (this.input.mutePressed) {
+        const muted = this.audio.toggleMute();
+        this.ui.updateMuteButton(muted);
+      }
+      if (this.input.switchPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleSwitchChar();
+      }
+
+      const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
+      const activeBefore = this.couple.getActiveCharacter();
+      const nearSection = !lockedByUI && !this.couple.isInteracting()
+        ? this.sections.getNearestSection(activeBefore.x)
+        : null;
+
+      // Handle Action key (E / Enter / Mobile ♥ button)
+      if (!lockedByUI && this.input.actionPressed) {
+        this.audio.unlock();
+        if (this.couple.isCarrying()) {
+          // Let couple.update handle dismount via actionPressed
+        } else if (nearSection) {
+          this._openSection(nearSection);
+          this.input.endFrame();
+          return;
+        } else if (this.couple.isInCoupleProximity()) {
+          this._triggerCoupleAction("hug");
+          this.input.endFrame();
+          return;
+        }
+      }
+
+      // Update characters & physics
+      this.couple.update(dt, this.input, lockedByUI);
+
+      // Update ambient & burst particles
+      this.particles.update(dt, this.viewH);
+
+      // Smoothly follow active character with camera
+      const active = this.couple.getActiveCharacter();
+      const targetCam = active.x - this.viewW * 0.48 + active.facing * CONFIG.CAMERA_LOOKAHEAD;
+      const lerpFactor = 1 - Math.exp(-CONFIG.CAMERA_LERP * dt);
+      this.cameraX += (targetCam - this.cameraX) * lerpFactor;
+      this._clampCamera();
+
+      // Update HUD elements
+      this.ui.updateMinimapPlayer(active.x, this.sections.getCurrentZoneName(active.x));
+      this.ui.updateSwitchButton(active.id, this.couple.isCarrying());
+      this.ui.updateCouplePrompt({
+        showProximity: this.couple.isInCoupleProximity(),
+        isCarrying: this.couple.isCarrying(),
+        isInteracting: this.couple.isInteracting(),
+        nearSection,
+      });
+
+      this.input.endFrame();
+    }
+
+    _render() {
+      const ctx = this.ctx;
+      ctx.imageSmoothingEnabled = false;
+
+      // 1. Parallax sunset sky, stars, clouds, hills, trees, lamps
+      this.world.drawBackground(ctx, this.cameraX, this.viewW, this.viewH, this.time);
+
+      // 2. Ambient fireflies & drifting sakura petals
+      this.particles.drawAmbient(ctx, this.cameraX, this.viewW, this.time);
+
+      // 3. Ground tile strip & flowers
+      this.world.drawGround(ctx, this.cameraX, this.viewW, this.viewH);
+
+      // 4. World section landmarks & signposts
+      const active = this.couple.getActiveCharacter();
+      const nearSection =
+        !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting()
+          ? this.sections.getNearestSection(active.x)
+          : null;
+      this.sections.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, nearSection);
+
+      // 5. Pixel characters (proper piggyback/active layering)
+      this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
+
+      // 6. Heart bursts, sparkles, dust, and floating love messages
+      this.particles.drawEffects(ctx, this.cameraX, this.viewW);
+    }
+
+    _loop(ts) {
+      if (!this.lastFrameTs) this.lastFrameTs = ts;
+      const rawDt = (ts - this.lastFrameTs) / 1000;
+      this.lastFrameTs = ts;
+      const dt = Math.min(CONFIG.MAX_DT, Math.max(0, rawDt));
+
+      if (!this.paused) {
+        this.time += dt;
+        this._update(dt);
+      } else {
+        // Allow Escape to resume cleanly even while paused
+        if (this.input.escapePressed) {
+          this._setPaused(false);
+        }
+        this.input.endFrame();
+      }
+      this._render();
+
+      requestAnimationFrame((nextTs) => this._loop(nextTs));
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    // Expose game instance on window for easy debugging & inspection
+    window.pixelWorldGame = new PixelWorldGame();
+  });
+})(window.PixelWorld);
