@@ -66,7 +66,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       happy: {
-        src: "assets/sprites/boy_happy.png?v=27",
+        src: "assets/sprites/boy_happy.png?v=34",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -127,7 +127,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       happy: {
-        src: "assets/sprites/girl_happy.png?v=27",
+        src: "assets/sprites/girl_happy.png?v=34",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
