@@ -40,7 +40,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.input = new InputManager();
       this.sprites = new SpriteManager();
       this.particles = new ParticleSystem();
-      this.world = new WorldRenderer();
+      let savedTime = "sunset";
+      try {
+        savedTime = window.localStorage.getItem("pixelWorldTimeOfDay") || "sunset";
+      } catch (_) {}
+      this.world = new WorldRenderer(savedTime);
       this.sections = new SectionManager(this.content);
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
 
@@ -63,6 +67,7 @@ window.PixelWorld = window.PixelWorld || {};
           }
         },
         onSwitchChar: () => this._handleSwitchChar(),
+        onCycleTime: () => this._handleCycleTime(),
         onModalToggle: (isOpen) => {
           if (isOpen) this.input.resetAll();
         },
@@ -85,6 +90,7 @@ window.PixelWorld = window.PixelWorld || {};
         }
       });
 
+      this.ui.updateTimeButton(this.world.getTheme().label);
       this._resizeCanvas();
       this._bindLifecycleEvents();
 
@@ -154,6 +160,16 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
+    _handleCycleTime() {
+      const theme = this.world.cycleTimeOfDay();
+      this.ui.updateTimeButton(theme.label);
+      try {
+        window.localStorage.setItem("pixelWorldTimeOfDay", theme.id);
+      } catch (_) {}
+      this.audio.playOpen();
+      this.ui.showBanner(`Sky changed to ${theme.label}`, 1600);
+    }
+
     _openSection(section) {
       if (!section) return;
       this.audio.playOpen();
@@ -185,6 +201,9 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (this.input.switchPressed && !this.ui.modalOpen && !this.ui.introVisible) {
         this._handleSwitchChar();
+      }
+      if (this.input.timePressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleCycleTime();
       }
 
       const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
@@ -243,7 +262,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.world.drawBackground(ctx, this.cameraX, this.viewW, this.viewH, this.time);
 
       // 2. Ambient fireflies & drifting sakura petals
-      this.particles.drawAmbient(ctx, this.cameraX, this.viewW, this.time);
+      this.particles.drawAmbient(ctx, this.cameraX, this.viewW, this.time, this.world.timeOfDay);
 
       // 3. Ground tile strip & flowers
       this.world.drawGround(ctx, this.cameraX, this.viewW, this.viewH);

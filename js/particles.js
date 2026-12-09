@@ -168,16 +168,27 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    drawAmbient(ctx, cameraX, viewWidth, time) {
+    drawAmbient(ctx, cameraX, viewWidth, time, timeOfDay = "sunset") {
       for (let i = 0; i < this.ambient.length; i++) {
         const a = this.ambient[i];
         const sx = a.x - cameraX;
         if (sx < -20 || sx > viewWidth + 20) continue;
 
         if (a.kind === "firefly") {
-          const glow = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 3 + a.phase));
+          // In bright morning, show soft sunlit dust motes; in evening, brighter glowing fireflies
+          if (timeOfDay === "morning") {
+            const shimmer = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(time * 2.5 + a.phase));
+            ctx.save();
+            ctx.globalAlpha = shimmer;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(Math.round(sx), Math.round(a.y), 2, 2);
+            ctx.restore();
+            continue;
+          }
+          const boost = timeOfDay === "evening" ? 1.25 : 1.0;
+          const glow = Math.min(1, (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 3 + a.phase))) * boost);
           ctx.save();
-          ctx.globalAlpha = glow * 0.32;
+          ctx.globalAlpha = glow * (timeOfDay === "evening" ? 0.42 : 0.32);
           ctx.fillStyle = "#ffe58f";
           ctx.fillRect(Math.round(sx - 3), Math.round(a.y - 3), a.size + 6, a.size + 6);
           ctx.globalAlpha = glow;
@@ -186,8 +197,8 @@ window.PixelWorld = window.PixelWorld || {};
           ctx.restore();
         } else {
           ctx.save();
-          ctx.globalAlpha = 0.78;
-          ctx.fillStyle = "#ffc2d4";
+          ctx.globalAlpha = timeOfDay === "evening" ? 0.55 : 0.82;
+          ctx.fillStyle = timeOfDay === "morning" ? "#ffb3c6" : "#ffc2d4";
           const wobble = Math.sin(time * 2.5 + a.phase) * 3;
           ctx.fillRect(Math.round(sx + wobble), Math.round(a.y), a.size + 1, a.size);
           ctx.restore();

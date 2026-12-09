@@ -43,6 +43,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elMinimapPlayer = document.getElementById("minimap-player");
 
       this.elBtnSwitch = document.getElementById("btn-switch-char");
+      this.elBtnTime = document.getElementById("btn-time");
       this.elBtnMute = document.getElementById("btn-mute");
       this.elBanner = document.getElementById("status-banner");
 
@@ -92,6 +93,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnGetDown?.addEventListener("click", () => this.callbacks.onGetDown?.());
 
       this.elBtnSwitch?.addEventListener("click", () => this.callbacks.onSwitchChar?.());
+      this.elBtnTime?.addEventListener("click", () => this.callbacks.onCycleTime?.());
 
       this.elBtnMute?.addEventListener("click", () => {
         const muted = this.audio.toggleMute();
@@ -128,6 +130,11 @@ window.PixelWorld = window.PixelWorld || {};
       if (!this.elBtnMute) return;
       this.elBtnMute.textContent = muted ? "♪ OFF" : "♪ ON";
       this.elBtnMute.setAttribute("aria-pressed", muted ? "true" : "false");
+    }
+
+    updateTimeButton(label) {
+      if (!this.elBtnTime) return;
+      this.elBtnTime.textContent = label;
     }
 
     updateSwitchButton(activeId, isCarrying) {
