@@ -18,7 +18,7 @@ window.PixelWorld = window.PixelWorld || {};
   // (2x HiDPI source density so characters stay razor-sharp on Retina phones & laptops!)
   const STRIP_DRAW_H = 158;
   const SINGLE_DRAW_W = Math.round((128 / 264) * STRIP_DRAW_H); // 77px
-  const COUPLE_DRAW_W = Math.round((208 / 264) * STRIP_DRAW_H); // 125px
+  const COUPLE_DRAW_W = Math.round((256 / 264) * STRIP_DRAW_H); // 153px
 
   /**
    * Individual character sprite-sheet manifest (2x HD 128x264 frames).
@@ -92,44 +92,53 @@ window.PixelWorld = window.PixelWorld || {};
   };
 
   /**
-   * Unified couple animation strips (2x HD 208x264 frames).
+   * Unified couple animation strips (2x HD 256x264 frames).
    */
   const COUPLE_SHEETS = {
     hug: {
-      src: "assets/sprites/couple_hug.png?v=22",
-      frameWidth: 208,
+      src: "assets/sprites/couple_hug.png?v=23",
+      frameWidth: 256,
       frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
-      frames: 3,
+      frames: 4,
+      fps: 5,
+    },
+    kiss: {
+      src: "assets/sprites/couple_kiss.png?v=23",
+      frameWidth: 256,
+      frameHeight: 264,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 4,
       fps: 5,
     },
     carryMount: {
-      src: "assets/sprites/couple_carry_mount.png?v=22",
-      frameWidth: 208,
+      src: "assets/sprites/couple_carry_mount.png?v=23",
+      frameWidth: 256,
       frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
-      frames: 3,
-      fps: 8.5,
+      frames: 2,
+      fps: 6.5,
     },
     carryIdle: {
-      src: "assets/sprites/couple_carry_idle.png?v=22",
-      frameWidth: 208,
+      src: "assets/sprites/couple_carry_idle.png?v=23",
+      frameWidth: 256,
       frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
-      frames: 3,
-      fps: 4,
+      frames: 2,
+      fps: 2.2,
     },
     carryWalk: {
-      src: "assets/sprites/couple_carry_walk.png?v=22",
-      frameWidth: 208,
+      src: "assets/sprites/couple_carry_walk.png?v=23",
+      frameWidth: 256,
       frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
       drawHeight: STRIP_DRAW_H,
-      frames: 10,
-      fps: 11,
+      frames: 4,
+      fps: 7.5,
     },
   };
 

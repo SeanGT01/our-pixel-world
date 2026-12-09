@@ -611,28 +611,42 @@ window.PixelWorld = window.PixelWorld || {};
       const boyScreenX = this.boy.x - cameraX;
       const girlScreenX = this.girl.x - cameraX;
 
-      // 1. Unified Hug / Kiss sprite-sheet sequence
-      if (this.isInteracting() && sprites.hasCoupleSheet("hug")) {
+      // 1. Unified HD Hug / Kiss sprite-sheet sequences
+      const interactionSheet =
+        this.interactionKind === "kiss" && sprites.hasCoupleSheet("kiss") ? "kiss" : "hug";
+      if (this.isInteracting() && sprites.hasCoupleSheet(interactionSheet)) {
         const dur = CONFIG.INTERACTION_DURATION;
         const t = this.interactionElapsed;
-        let frameIdx = 2; // Warm full embrace
-        if (t < 0.28) frameIdx = 0;
-        else if (t < 0.56) frameIdx = 1;
-        else if (t > dur - 0.38) frameIdx = 0;
-        else if (t > dur - 0.62) frameIdx = 1;
+        let frameIdx = 2;
 
-        const pulse = frameIdx === 2 ? Math.sin(t * 5.2) : 0;
+        if (interactionSheet === "kiss") {
+          // Dedicated 4-frame Kiss sequence: shy blush -> lean in -> sweet kiss -> beaming smiles!
+          if (t < 0.35) frameIdx = 0;
+          else if (t < 0.72) frameIdx = 1;
+          else if (t < 1.98) frameIdx = 2;
+          else frameIdx = 3;
+        } else {
+          // Dedicated 4-frame Hug/Cuddle sequence: step close -> hold hands -> embrace -> cuddle squeeze -> release
+          if (t < 0.28) frameIdx = 0;
+          else if (t < 0.56) frameIdx = 1;
+          else if (t < 1.38) frameIdx = 2;
+          else if (t < dur - 0.52) frameIdx = 3;
+          else if (t < dur - 0.26) frameIdx = 2;
+          else frameIdx = 1;
+        }
+
+        const pulse = frameIdx >= 2 ? Math.sin(t * 4.8) : 0;
         const centerScreenX = this.interactionCenterX - cameraX;
         sprites.drawCoupleSheet(ctx, {
-          sheetKey: "hug",
+          sheetKey: interactionSheet,
           screenX: centerScreenX,
           groundY: this.boy.groundY,
           facing: this.interactionBoyOnLeft ? 1 : -1,
           frameIdx,
-          scaleX: 1 + pulse * 0.018,
-          scaleY: 1 - pulse * 0.015,
-          offsetY: frameIdx === 2 ? -Math.abs(pulse) * 1.5 : 0,
-          showBlush: this.interactionKind === "kiss" && frameIdx === 2,
+          scaleX: 1 + pulse * 0.015,
+          scaleY: 1 - pulse * 0.012,
+          offsetY: frameIdx >= 2 ? -Math.abs(pulse) * 1.2 : 0,
+          showBlush: false, // HD sprites already have crisp painted pixel blush!
         });
         const label = this.interactionBoyOnLeft
           ? `${this.boy.name} ♥ ${this.girl.name}`
@@ -641,7 +655,7 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
 
-      // 2. Unified Piggyback sprite-sheet sequence (mount -> idle -> 10-frame walk cycle)
+      // 2. Unified HD Piggyback sprite-sheet sequence (2-frame mount -> 2-frame idle -> 4-frame walk cycle)
       if (this.isCarrying() && sprites.hasCoupleSheet("carryWalk")) {
         let sheetKey = "carryIdle";
         let frameIdx = 0;
@@ -649,13 +663,13 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.carryMountTimer > 0 && sprites.hasCoupleSheet("carryMount")) {
           sheetKey = "carryMount";
           const progress = 1 - this.carryMountTimer / 0.36;
-          frameIdx = Math.min(2, Math.floor(progress * 3));
+          frameIdx = Math.min(1, Math.floor(progress * 2));
         } else if (Math.abs(this.boy.vx) > 10) {
           sheetKey = "carryWalk";
-          frameIdx = Math.floor(this.carryWalkTime * 11) % 10;
+          frameIdx = Math.floor(this.carryWalkTime * 7.5) % 4;
         } else if (sprites.hasCoupleSheet("carryIdle")) {
           sheetKey = "carryIdle";
-          frameIdx = Math.floor(time * 4) % 3;
+          frameIdx = Math.floor(time * 2.0) % 2;
         }
 
         const squash = this.boy.landingSquash > 0 ? this.boy.landingSquash / 0.14 : 0;
