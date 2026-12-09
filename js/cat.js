@@ -264,9 +264,12 @@ window.PixelWorld = window.PixelWorld || {};
       );
       ctx.restore();
 
-      // Optional white name tag if catName is set in data/content.js
+      // Smaller white name tag placed cleanly underneath the kitty
       if (this.name && sprites && sprites.drawNameTag) {
-        sprites.drawNameTag(ctx, this.name, screenX, this.y - this.drawH - 2);
+        sprites.drawNameTag(ctx, this.name, screenX, this.groundY + 7, {
+          fontSize: 10,
+          baseline: "top",
+        });
       }
     }
   }
