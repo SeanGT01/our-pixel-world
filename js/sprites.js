@@ -45,6 +45,16 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 10,
         defaultFacing: 1,
       },
+      walkBlink: {
+        src: "assets/sprites/boy_walk_blink.png?v=29",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 8,
+        fps: 10,
+        defaultFacing: 1,
+      },
       sit: {
         src: "assets/sprites/boy_sit.png?v=22",
         frameWidth: 128,
@@ -88,6 +98,16 @@ window.PixelWorld = window.PixelWorld || {};
       },
       walk: {
         src: "assets/sprites/girl_walk.png?v=22",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 8,
+        fps: 10,
+        defaultFacing: 1,
+      },
+      walkBlink: {
+        src: "assets/sprites/girl_walk_blink.png?v=29",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -239,8 +259,13 @@ window.PixelWorld = window.PixelWorld || {};
       if (char.state === STATES.IDLE && char.isBlinking && this._isReady(charSheets.blink)) {
         return { sheet: charSheets.blink, anim: "blink" };
       }
-      if (char.state === STATES.WALKING && this._isReady(charSheets.walk)) {
-        return { sheet: charSheets.walk, anim: "walk" };
+      if (char.state === STATES.WALKING) {
+        if (char.isBlinking && this._isReady(charSheets.walkBlink)) {
+          return { sheet: charSheets.walkBlink, anim: "walk" };
+        }
+        if (this._isReady(charSheets.walk)) {
+          return { sheet: charSheets.walk, anim: "walk" };
+        }
       }
       if (char.state === STATES.JUMPING) {
         if (this._isReady(charSheets.jump)) return { sheet: charSheets.jump, anim: "jump" };

@@ -79,8 +79,11 @@ window.PixelWorld = window.PixelWorld || {};
         this.catReactTimer = Math.max(0, this.catReactTimer - dt);
       }
 
-      // Natural human blinking while standing still (paused during movement or cat-pet smile)
-      if (this.state === STATES.IDLE && this.catReactTimer <= 0) {
+      // Natural human blinking while standing still or walking (paused during cat-pet smile, jump, etc.)
+      const canBlink =
+        (this.state === STATES.IDLE || this.state === STATES.WALKING) &&
+        this.catReactTimer <= 0;
+      if (canBlink) {
         if (this.blinkDuration > 0) {
           this.blinkDuration = Math.max(0, this.blinkDuration - dt);
           if (this.blinkDuration === 0) {
