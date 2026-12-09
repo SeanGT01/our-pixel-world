@@ -273,42 +273,31 @@ window.PixelWorld = window.PixelWorld || {};
       return stood;
     }
 
-    /** Trigger adorable character reactions when the user clicks/pets Cloud */
+    /** Trigger adorable reaction ONLY on the character currently controlled who petted Cloud */
     reactToCat(cat) {
       if (!cat) return;
       const active = this.getActiveCharacter();
-      const partner = this.getPartnerCharacter();
 
-      [active, partner].forEach((c) => {
-        // Turn toward Cloud if standing freely nearby
-        if (c.state === STATES.IDLE || c.state === STATES.WALKING) {
-          const dx = cat.x - c.x;
-          if (Math.abs(dx) > 10 && Math.abs(dx) < 420) {
-            c.facing = dx > 0 ? 1 : -1;
-          }
-          c.landingSquash = 0.12;
+      // Turn toward Cloud if standing freely nearby
+      if (active.state === STATES.IDLE || active.state === STATES.WALKING) {
+        const dx = cat.x - active.x;
+        if (Math.abs(dx) > 10 && Math.abs(dx) < 420) {
+          active.facing = dx > 0 ? 1 : -1;
         }
-        c.catReactTimer = 1.6;
-      });
-
-      // Pick the closest character to Cloud (prefer active if close) to speak a sweet reaction
-      const speaker =
-        Math.abs(active.x - cat.x) <= 360
-          ? active
-          : Math.abs(partner.x - cat.x) <= 360
-          ? partner
-          : active;
+        active.landingSquash = 0.12;
+      }
+      active.catReactTimer = 1.6;
 
       const pools = this.content.catReactions || {};
       const lines =
-        (speaker.id === "girl" ? pools.girl : pools.boy) ||
+        (active.id === "girl" ? pools.girl : pools.boy) ||
         ["Aww Cloud!! ♥", "Good kitty, Cloud 🐾"];
       const line = lines[Math.floor(Math.random() * lines.length)];
 
-      // Offset bubble height cleanly above the character so it never overlaps Cloud's own bubble
-      const bubbleY = speaker.y - (speaker.state === STATES.SITTING ? 164 : 176);
-      this.particles.spawnFloatingText(speaker.x, bubbleY, line, "#ffe3ec");
-      this.particles.spawnHearts(speaker.x, speaker.y - 142, 4, false);
+      // Offset bubble height cleanly above the active character so it never overlaps Cloud's bubble
+      const bubbleY = active.y - (active.state === STATES.SITTING ? 164 : 176);
+      this.particles.spawnFloatingText(active.x, bubbleY, line, "#ffe3ec");
+      this.particles.spawnHearts(active.x, active.y - 142, 4, false);
     }
 
     /** Trigger the next sweet couple bench conversation pop-up */

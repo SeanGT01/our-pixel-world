@@ -345,12 +345,19 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
       }
 
-      // Rosy happy blush cheeks while reacting to Cloud
+      // Soft rosy pixel blush cheeks positioned right beneath the eyes (inside face bounds)
       if (char.catReactTimer > 0) {
-        ctx.fillStyle = "rgba(255, 92, 138, 0.45)";
-        const cheekY = -drawH * (char.id === "girl" ? 0.62 : 0.65);
-        ctx.fillRect(-13, cheekY, 7, 4);
-        ctx.fillRect(6, cheekY, 7, 4);
+        ctx.fillStyle = "rgba(255, 96, 142, 0.42)";
+        const sitDrop = char.state === STATES.SITTING ? 9 : 0;
+        if (char.id === "girl") {
+          const cheekY = -drawH * 0.652 + sitDrop;
+          ctx.fillRect(-10, cheekY, 5, 3);
+          ctx.fillRect(6, cheekY, 5, 3);
+        } else {
+          const cheekY = -drawH * 0.658 + sitDrop;
+          ctx.fillRect(-11, cheekY, 5, 3);
+          ctx.fillRect(3, cheekY, 5, 3);
+        }
       }
 
       ctx.restore();
