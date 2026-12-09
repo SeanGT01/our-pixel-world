@@ -719,7 +719,6 @@ window.PixelWorld = window.PixelWorld || {};
             void quoteCard.offsetWidth;
             quoteCard.classList.add("unfold-in");
             quoteCard.innerHTML = `
-              <div class="quote-tag">${escapeHtml(quote.tag || "For Bebe ♥")}</div>
               <blockquote class="quote-text">“${escapeHtml(quote.text)}”</blockquote>
               <div class="quote-counter">Note #${idx + 1} of ${quotes.length} · Pick another paper ♥</div>
             `;
