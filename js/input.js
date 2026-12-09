@@ -43,6 +43,10 @@ window.PixelWorld = window.PixelWorld || {};
 
     _bindKeyboard() {
       window.addEventListener("keydown", (e) => {
+        // Never intercept typing when a text input or textarea is focused (e.g. intro quiz)
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+
         const code = e.code;
 
         // Prevent page scrolling with game keys

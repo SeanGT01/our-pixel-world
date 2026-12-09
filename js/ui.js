@@ -28,12 +28,31 @@ window.PixelWorld = window.PixelWorld || {};
       this.surpriseRevealed = false;
       this.bannerTimeout = null;
 
+      // 3-Step Intro Quiz state
+      this.quizConfig = content.introQuiz || { steps: [] };
+      this.quizStepIdx = 0;
+      this.quizSelectedChoice = null;
+      this.quizWrongCount = 0;
+      this.quizUnlocked = false;
+      this.celebration = PW.CelebrationOverlay ? new PW.CelebrationOverlay() : null;
+
       // DOM References
       this.elIntro = document.getElementById("intro-overlay");
       this.elIntroTitle = document.getElementById("intro-title");
       this.elIntroDate = document.getElementById("intro-date");
       this.elIntroTagline = document.getElementById("intro-tagline");
-      this.elBtnStart = document.getElementById("btn-start");
+      this.elQuizProgress = document.getElementById("quiz-progress");
+      this.elQuizStepText = document.getElementById("quiz-step-text");
+      this.elQuizDots = document.getElementById("quiz-dots");
+      this.elQuizForm = document.getElementById("quiz-form");
+      this.elQuizQuestion = document.getElementById("quiz-question");
+      this.elQuizTextWrap = document.getElementById("quiz-text-wrap");
+      this.elQuizInput = document.getElementById("quiz-input");
+      this.elQuizChoices = document.getElementById("quiz-choices-grid");
+      this.elQuizError = document.getElementById("quiz-error");
+      this.elBtnQuizNext = document.getElementById("btn-quiz-next");
+      this.elQuizUnlocked = document.getElementById("quiz-unlocked-banner");
+      this.elQuizUnlockedText = document.getElementById("quiz-unlocked-text");
 
       this.elHudTitle = document.getElementById("hud-title-text");
       this.elLocation = document.getElementById("minimap-location");
@@ -76,16 +95,192 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.elHudTitle) this.elHudTitle.textContent = `FOR ${her.toUpperCase()}`;
       if (this.elIntroDate) this.elIntroDate.textContent = this.content.specialDate || "";
       if (this.elIntroTagline) this.elIntroTagline.textContent = this.content.introTagline || "";
-      if (this.elBtnStart && this.content.introStartLabel) {
-        this.elBtnStart.textContent = this.content.introStartLabel;
-      }
       document.title = `For ${her} ♥ — Our Pixel World`;
+      this._renderQuizStep(false);
+    }
+
+    _renderQuizStep(animate = true) {
+      const steps = this.quizConfig.steps || [];
+      const step = steps[this.quizStepIdx];
+      if (!step) return;
+
+      this.quizSelectedChoice = null;
+      if (this.elQuizError) this.elQuizError.textContent = "";
+
+      // Progress text & step dots
+      if (this.elQuizStepText) {
+        this.elQuizStepText.textContent = `Question ${this.quizStepIdx + 1} of ${steps.length}`;
+      }
+      if (this.elQuizDots) {
+        this.elQuizDots.innerHTML = "";
+        steps.forEach((_, idx) => {
+          const dot = document.createElement("span");
+          dot.className = "quiz-dot";
+          if (idx < this.quizStepIdx) dot.classList.add("done");
+          else if (idx === this.quizStepIdx) dot.classList.add("active");
+          this.elQuizDots.appendChild(dot);
+        });
+      }
+
+      if (this.elQuizQuestion) this.elQuizQuestion.textContent = step.question;
+      if (this.elBtnQuizNext) this.elBtnQuizNext.textContent = step.buttonLabel || "Next ♥";
+
+      if (step.type === "image-choice") {
+        this.elQuizTextWrap?.classList.add("hidden");
+        this.elQuizChoices?.classList.remove("hidden");
+        if (this.elQuizChoices) {
+          this.elQuizChoices.innerHTML = "";
+          (step.choices || []).forEach((choice) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "flower-choice-card";
+            btn.dataset.value = choice.value;
+            btn.setAttribute("role", "radio");
+            btn.setAttribute("aria-checked", "false");
+            btn.innerHTML = `
+              <img src="${escapeHtml(choice.img)}" alt="${escapeHtml(choice.label)}" />
+              <span>${escapeHtml(choice.label)}</span>
+            `;
+            btn.addEventListener("click", () => {
+              this.audio.unlock();
+              this.quizSelectedChoice = choice.value;
+              if (this.elQuizError) this.elQuizError.textContent = "";
+              this.elQuizChoices.querySelectorAll(".flower-choice-card").forEach((card) => {
+                const isSelected = card.dataset.value === choice.value;
+                card.classList.toggle("selected", isSelected);
+                card.setAttribute("aria-checked", isSelected ? "true" : "false");
+              });
+            });
+            this.elQuizChoices.appendChild(btn);
+          });
+        }
+      } else {
+        this.elQuizChoices?.classList.add("hidden");
+        this.elQuizTextWrap?.classList.remove("hidden");
+        if (this.elQuizInput) {
+          this.elQuizInput.value = "";
+          this.elQuizInput.placeholder = step.placeholder || "Type your answer...";
+          window.setTimeout(() => this.elQuizInput?.focus(), 60);
+        }
+      }
+
+      if (animate && this.elQuizForm) {
+        this.elQuizForm.classList.remove("step-enter");
+        void this.elQuizForm.offsetWidth;
+        this.elQuizForm.classList.add("step-enter");
+      }
+    }
+
+    _showQuizError(msg) {
+      if (this.elQuizError) this.elQuizError.textContent = msg;
+      this.audio.playWrong?.();
+      if (this.elQuizForm) {
+        this.elQuizForm.classList.remove("shake");
+        void this.elQuizForm.offsetWidth;
+        this.elQuizForm.classList.add("shake");
+      }
+    }
+
+    _handleQuizSubmit(e) {
+      e.preventDefault();
+      if (this.quizUnlocked) return;
+      this.audio.unlock();
+
+      const steps = this.quizConfig.steps || [];
+      const step = steps[this.quizStepIdx];
+      if (!step) return;
+
+      const expected = String(step.answer || "").trim().toLowerCase();
+      let given = "";
+
+      if (step.type === "image-choice") {
+        if (!this.quizSelectedChoice) {
+          this._showQuizError(this.quizConfig.selectPrompt || "Pick a flower first, sweetheart ♥");
+          return;
+        }
+        given = String(this.quizSelectedChoice).trim().toLowerCase();
+      } else {
+        given = String(this.elQuizInput ? this.elQuizInput.value : "").trim().toLowerCase();
+        if (!given) {
+          this._showQuizError(this.quizConfig.emptyPrompt || "Type your answer first, sweetheart ♥");
+          this.elQuizInput?.focus();
+          return;
+        }
+      }
+
+      // Validate strictly without revealing the correct answer
+      if (given !== expected) {
+        const pool = this.quizConfig.errorMessages || ["Oops! Try again, sweetheart ♥"];
+        const msg = pool[this.quizWrongCount % pool.length];
+        this.quizWrongCount += 1;
+        this._showQuizError(msg);
+        if (step.type !== "image-choice") {
+          this.elQuizInput?.select();
+        }
+        return;
+      }
+
+      // Correct answer!
+      if (this.elQuizError) this.elQuizError.textContent = "";
+
+      if (this.quizStepIdx < steps.length - 1) {
+        this.audio.playOpen();
+        this.quizStepIdx += 1;
+        this._renderQuizStep(true);
+      } else {
+        this._completeQuizAndCelebrate();
+      }
+    }
+
+    _completeQuizAndCelebrate() {
+      this.quizUnlocked = true;
+      this.elQuizInput?.blur();
+      this.audio.playSurprise();
+
+      // Mark all dots completed and show sweet unlocked message
+      if (this.elQuizDots) {
+        this.elQuizDots.querySelectorAll(".quiz-dot").forEach((d) => {
+          d.classList.remove("active");
+          d.classList.add("done");
+        });
+      }
+      if (this.elQuizStepText) this.elQuizStepText.textContent = "Unlocked ♥";
+      this.elQuizForm?.classList.add("hidden");
+      if (this.elQuizUnlocked) {
+        if (this.elQuizUnlockedText && this.quizConfig.unlockedMessage) {
+          this.elQuizUnlockedText.textContent = this.quizConfig.unlockedMessage;
+        }
+        this.elQuizUnlocked.classList.remove("hidden");
+      }
+
+      this.elIntro?.classList.add("celebrating");
+
+      if (this.celebration) {
+        this.celebration.play({
+          onMidFade: () => {
+            // Smoothly fade the intro card & backdrop while radial flowers/hearts cover the screen
+            this.elIntro?.classList.add("fading-card");
+            window.setTimeout(() => {
+              this.elIntro?.classList.add("hidden");
+            }, 350);
+          },
+          onComplete: () => {
+            this.hideIntro();
+            this.callbacks.onStart?.();
+          },
+        });
+      } else {
+        this.hideIntro();
+        this.callbacks.onStart?.();
+      }
     }
 
     _bindEvents() {
-      this.elBtnStart?.addEventListener("click", () => {
-        this.hideIntro();
-        this.callbacks.onStart?.();
+      this.elQuizForm?.addEventListener("submit", (e) => this._handleQuizSubmit(e));
+      this.elQuizInput?.addEventListener("input", () => {
+        if (this.elQuizError && this.elQuizError.textContent) {
+          this.elQuizError.textContent = "";
+        }
       });
 
       this.elBtnHug?.addEventListener("click", () => this.callbacks.onHug?.());

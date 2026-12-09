@@ -416,7 +416,7 @@ body.force-touch #controls-hint {
   border-color: #ffe3ec;
 }
 
-/* ---- Intro Overlay ---- */
+/* ---- Intro 3-Step Quiz Overlay ---- */
 #intro-overlay {
   position: absolute;
   inset: 0;
@@ -424,9 +424,10 @@ body.force-touch #controls-hint {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
   z-index: 60;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.65s ease;
+  overflow-y: auto;
 }
 
 #intro-overlay.hidden {
@@ -434,15 +435,40 @@ body.force-touch #controls-hint {
   pointer-events: none;
 }
 
+#intro-overlay.celebrating .intro-card {
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+#intro-overlay.fading-card .intro-card {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
 .intro-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 510px;
   background: var(--panel-bg);
   border: 3px solid var(--panel-border);
   border-radius: 18px;
-  padding: 28px 24px;
+  padding: 18px 22px 20px;
   text-align: center;
-  box-shadow: 0 10px 0 rgba(12, 7, 20, 0.75), 0 0 40px rgba(255, 117, 151, 0.25);
+  box-shadow: 0 10px 0 rgba(12, 7, 20, 0.75), 0 0 42px rgba(255, 117, 151, 0.28);
+  position: relative;
+}
+
+.intro-sparkles {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--accent-gold);
+  margin-bottom: 6px;
+  opacity: 0.85;
+}
+
+.intro-sparkles span:nth-child(even) {
+  color: var(--accent-pink);
+  animation: heartbeat 1.8s ease-in-out infinite;
 }
 
 .intro-sprites {
@@ -450,11 +476,11 @@ body.force-touch #controls-hint {
   justify-content: center;
   align-items: flex-end;
   gap: 14px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .intro-sprites img {
-  height: 92px;
+  height: 70px;
   width: auto;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -468,46 +494,257 @@ body.force-touch #controls-hint {
 .intro-date {
   display: inline-block;
   font-family: var(--font-pixel);
-  font-size: 9px;
+  font-size: 8px;
   color: var(--accent-gold);
   background: rgba(255, 209, 102, 0.14);
   border: 1px solid rgba(255, 209, 102, 0.45);
   border-radius: 999px;
-  padding: 5px 12px;
-  margin-bottom: 12px;
+  padding: 4px 12px;
+  margin-bottom: 8px;
 }
 
 .intro-title {
   font-family: var(--font-pixel);
-  font-size: clamp(16px, 3.6vw, 24px);
-  line-height: 1.5;
-  margin: 0 0 12px;
+  font-size: clamp(16px, 3.6vw, 22px);
+  line-height: 1.45;
+  margin: 0 0 8px;
   color: #fff;
   text-shadow: 0 3px 0 #8a284e;
 }
 
 .intro-tagline {
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.45;
   color: var(--text-soft);
-  margin: 0 0 20px;
+  margin: 0 0 14px;
 }
 
-.intro-tips {
+/* Quiz Progress Bar */
+.quiz-progress {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-  font-size: 12px;
-  color: var(--text-soft);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-border-dim);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
 }
 
-.intro-tips span {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--panel-border-dim);
+.quiz-step-text {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--accent-gold);
+}
+
+.quiz-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quiz-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid var(--panel-border-dim);
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.quiz-dot.active {
+  background: var(--accent-pink);
+  border-color: #ffe3ec;
+  transform: scale(1.2);
+  box-shadow: 0 0 10px rgba(255, 117, 151, 0.7);
+}
+
+.quiz-dot.done {
+  background: var(--accent-gold);
+  border-color: #fff3d1;
+}
+
+/* Quiz Step Stage */
+.quiz-stage {
+  background: rgba(52, 37, 72, 0.72);
+  border: 2px solid var(--panel-border-dim);
+  border-radius: 14px;
+  padding: 16px 16px 18px;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.quiz-stage.step-enter {
+  animation: quizStepIn 0.28s ease-out;
+}
+
+.quiz-stage.shake {
+  animation: quizShake 0.36s ease-in-out;
+}
+
+.quiz-stage.hidden,
+.quiz-text-wrap.hidden,
+.quiz-choices-grid.hidden,
+.quiz-unlocked.hidden {
+  display: none;
+}
+
+.quiz-question {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(18px, 3vw, 21px);
+  color: #fff;
+  margin: 0 0 14px;
+}
+
+.quiz-text-wrap {
+  margin-bottom: 6px;
+}
+
+.quiz-input {
+  width: 100%;
+  padding: 12px 14px;
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(22, 14, 34, 0.85);
+  border: 2px solid var(--panel-border);
+  border-radius: 10px;
+  outline: none;
+  text-align: center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.quiz-input::placeholder {
+  color: rgba(230, 205, 224, 0.55);
+}
+
+.quiz-input:focus {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.24);
+}
+
+/* Visual Flower Picker Grid (Step 2) */
+.quiz-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.flower-choice-card {
+  position: relative;
+  background: rgba(29, 19, 44, 0.9);
+  border: 2px solid var(--panel-border-dim);
+  border-radius: 12px;
+  padding: 10px 8px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-soft);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.flower-choice-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--panel-border);
+  background: rgba(65, 44, 92, 0.9);
+  color: #fff;
+}
+
+.flower-choice-card:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.flower-choice-card.selected {
+  border-color: var(--accent-gold);
+  background: rgba(255, 117, 151, 0.22);
+  color: #fff;
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.35), 0 6px 14px rgba(255, 117, 151, 0.25);
+}
+
+.flower-choice-card.selected::after {
+  content: "♥";
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 13px;
+  color: var(--accent-gold);
+  animation: heartbeat 1.2s ease-in-out infinite;
+}
+
+.flower-choice-card img {
+  width: 56px;
+  height: 56px;
   border-radius: 8px;
-  padding: 4px 8px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+.quiz-error {
+  min-height: 22px;
+  margin: 8px 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ff9ebb;
+}
+
+.quiz-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.quiz-next-btn {
+  min-width: 170px;
+  padding: 11px 18px;
+  font-size: 10px;
+}
+
+.quiz-unlocked {
+  padding: 18px 12px 6px;
+  animation: modalPop 0.3s ease-out;
+}
+
+.quiz-unlocked-icons {
+  font-size: 22px;
+  letter-spacing: 6px;
+  margin-bottom: 10px;
+}
+
+.quiz-unlocked p {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--accent-gold);
+}
+
+/* Full-Screen Radial Celebration Canvas */
+#celebration-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 70;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#celebration-canvas.hidden {
+  display: none;
 }
 
 /* ---- Pause Overlay ---- */
@@ -983,5 +1220,37 @@ body.force-touch #controls-hint {
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes quizStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes quizShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@media (max-width: 480px) {
+  .intro-card {
+    padding: 16px 14px 18px;
+  }
+  .intro-sprites img {
+    height: 68px;
+  }
+  .flower-choice-card img {
+    width: 56px;
+    height: 56px;
   }
 }

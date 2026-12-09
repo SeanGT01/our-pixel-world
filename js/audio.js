@@ -230,6 +230,14 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
+    playWrong() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      // Gentle playful two-note boop (never harsh)
+      this._playTone(310, 0.14, "sine", 0.11, 0.01, 0);
+      this._playTone(255, 0.20, "sine", 0.11, 0.01, 0.09);
+    }
+
     playMeow() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

@@ -14,8 +14,51 @@ window.SITE_CONTENT = {
   hisName: "Sean",                    // Shown above his character & in UI
   catName: "Cloud",                   // Displayed underneath the kitty!
   specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
-  introTagline: "A tiny pixel world made just for you. Walk around, explore our memories, and come say hi to me!",
+  introTagline: "Answer 3 tiny questions to unlock our world ♥",
   introStartLabel: "Start Our Walk ♥",
+
+  // ---- 3-Step Intro Unlock Quiz ----
+  introQuiz: {
+    errorMessages: [
+      "Oops! Try again, sweetheart ♥",
+      "Hmm, not quite! Think again, love ♥",
+      "Almost! Give it another try, sweetheart ♥",
+    ],
+    selectPrompt: "Pick one of the flowers first, sweetheart ♥",
+    emptyPrompt: "Type your answer first, sweetheart ♥",
+    unlockedMessage: "You know us so well! Welcome to our world, Iza ♥",
+    steps: [
+      {
+        id: "color",
+        type: "text",
+        question: "What is my favorite color?",
+        placeholder: "Type your answer...",
+        answer: "green",
+        buttonLabel: "Next ♥",
+      },
+      {
+        id: "flowers",
+        type: "image-choice",
+        question: "What are my favorite flowers?",
+        answer: "tulips",
+        buttonLabel: "Next ♥",
+        choices: [
+          { value: "roses", label: "Roses", img: "assets/flowers/roses.svg" },
+          { value: "tulips", label: "Tulips", img: "assets/flowers/tulips.svg" },
+          { value: "sunflowers", label: "Sunflowers", img: "assets/flowers/sunflowers.svg" },
+          { value: "daisies", label: "Daisies", img: "assets/flowers/daisies.svg" },
+        ],
+      },
+      {
+        id: "nickname",
+        type: "text",
+        question: "What do you call Sean?",
+        placeholder: "Type the special nickname...",
+        answer: "bebi",
+        buttonLabel: "Unlock Our World ♥",
+      },
+    ],
+  },
 
   // ---- Optional Custom Audio Files (relative paths) ----
   // Leave as null to use the built-in cozy Web Audio music-box/chiptune sounds.

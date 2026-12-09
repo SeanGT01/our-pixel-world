@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect width="32" height="32" rx="4" fill="#2c1d40" />
+  <!-- Stem & leaves -->
+  <rect x="15" y="19" width="2" height="9" fill="#40916c" />
+  <rect x="11" y="23" width="4" height="2" fill="#52b788" />
+  <rect x="17" y="22" width="4" height="2" fill="#52b788" />
+  <!-- Crisp White Daisy petals -->
+  <rect x="14" y="5" width="4" height="4" fill="#ffffff" />
+  <rect x="14" y="15" width="4" height="4" fill="#e9ecef" />
+  <rect x="9" y="10" width="4" height="4" fill="#ffffff" />
+  <rect x="19" y="10" width="4" height="4" fill="#e9ecef" />
+  <rect x="10" y="7" width="4" height="3" fill="#f8f9fa" />
+  <rect x="18" y="7" width="4" height="3" fill="#f8f9fa" />
+  <rect x="10" y="14" width="4" height="3" fill="#dee2e6" />
+  <rect x="18" y="14" width="4" height="3" fill="#dee2e6" />
+  <!-- Sunny yellow center -->
+  <rect x="13" y="9" width="6" height="6" fill="#ffd166" />
+  <rect x="14" y="10" width="4" height="4" fill="#ffb703" />
+  <rect x="14" y="10" width="2" height="2" fill="#fff3b0" />
+</svg>

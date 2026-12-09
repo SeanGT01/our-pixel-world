@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <rect width="32" height="32" rx="4" fill="#2c1d40" />
+  <!-- Stem & leaves -->
+  <rect x="15" y="19" width="2" height="9" fill="#3a8a5c" />
+  <rect x="11" y="22" width="4" height="2" fill="#52b788" />
+  <rect x="17" y="23" width="4" height="2" fill="#52b788" />
+  <!-- Golden Sunflower petals -->
+  <rect x="13" y="4" width="6" height="3" fill="#ffd166" />
+  <rect x="13" y="17" width="6" height="3" fill="#f4a261" />
+  <rect x="8" y="9" width="3" height="6" fill="#ffd166" />
+  <rect x="21" y="9" width="3" height="6" fill="#f4a261" />
+  <rect x="9" y="6" width="4" height="4" fill="#ffb703" />
+  <rect x="19" y="6" width="4" height="4" fill="#ffb703" />
+  <rect x="9" y="14" width="4" height="4" fill="#fb8500" />
+  <rect x="19" y="14" width="4" height="4" fill="#fb8500" />
+  <rect x="11" y="7" width="10" height="10" fill="#ffd166" />
+  <!-- Dark warm seed center -->
+  <rect x="12" y="8" width="8" height="8" fill="#5c3317" />
+  <rect x="13" y="9" width="6" height="6" fill="#7f4f24" />
+  <rect x="14" y="10" width="2" height="2" fill="#9c6644" />
+  <rect x="16" y="12" width="2" height="2" fill="#43230f" />
+</svg>
