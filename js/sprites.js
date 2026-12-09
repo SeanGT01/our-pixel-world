@@ -65,6 +65,15 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 1,
         noFlip: true,
       },
+      blink: {
+        src: "assets/sprites/boy_blink.png?v=28",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 1,
+        fps: 1,
+      },
       jump: null,
     },
     girl: {
@@ -106,6 +115,15 @@ window.PixelWorld = window.PixelWorld || {};
         frames: 1,
         fps: 1,
         noFlip: true,
+      },
+      blink: {
+        src: "assets/sprites/girl_blink.png?v=28",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 1,
+        fps: 1,
       },
       jump: null,
     },
@@ -217,6 +235,9 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (char.catReactTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.happy)) {
         return { sheet: charSheets.happy, anim: "happy" };
+      }
+      if (char.state === STATES.IDLE && char.isBlinking && this._isReady(charSheets.blink)) {
+        return { sheet: charSheets.blink, anim: "blink" };
       }
       if (char.state === STATES.WALKING && this._isReady(charSheets.walk)) {
         return { sheet: charSheets.walk, anim: "walk" };

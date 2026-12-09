@@ -39,6 +39,15 @@ window.PixelWorld = window.PixelWorld || {};
       this.sitTime = 0;
       this.sittingTogether = false;
       this.catReactTimer = 0;
+
+      // Natural independent idle blinking (staggered so Sean & Iza blink separately)
+      this.blinkTimer = (id === "boy" ? 1.8 : 2.9) + Math.random() * 2.2;
+      this.blinkDuration = 0;
+      this.pendingDoubleBlink = false;
+    }
+
+    get isBlinking() {
+      return this.blinkDuration > 0;
     }
 
     get left() {
@@ -68,6 +77,33 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (this.catReactTimer > 0) {
         this.catReactTimer = Math.max(0, this.catReactTimer - dt);
+      }
+
+      // Natural human blinking while standing still (paused during movement or cat-pet smile)
+      if (this.state === STATES.IDLE && this.catReactTimer <= 0) {
+        if (this.blinkDuration > 0) {
+          this.blinkDuration = Math.max(0, this.blinkDuration - dt);
+          if (this.blinkDuration === 0) {
+            if (this.pendingDoubleBlink) {
+              this.pendingDoubleBlink = false;
+              this.blinkTimer = 0.16; // Quick natural beat before occasional double-blink
+            } else {
+              this.blinkTimer = 2.6 + Math.random() * 3.2; // Natural ~2.6-5.8s interval
+            }
+          }
+        } else {
+          this.blinkTimer -= dt;
+          if (this.blinkTimer <= 0) {
+            this.blinkDuration = 0.13 + Math.random() * 0.04; // ~130-170ms blink
+            this.pendingDoubleBlink = Math.random() < 0.18;
+          }
+        }
+      } else {
+        this.blinkDuration = 0;
+        this.pendingDoubleBlink = false;
+        if (this.blinkTimer < 0.8) {
+          this.blinkTimer = 0.8 + Math.random() * 1.8;
+        }
       }
     }
 
