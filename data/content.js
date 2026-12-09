@@ -15,7 +15,6 @@ window.SITE_CONTENT = {
   catName: "Cloud",                   // Displayed underneath the kitty!
   introHeading: "For Bebe ♥",         // Shown on intro modal heading
   hudLabel: "FOR BEBE",               // Shown in top-left HUD pill
-  specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
   introTagline: "Answer 3 tiny questions to unlock something ♥",
   introStartLabel: "Start Our Walk ♥",
 
