@@ -18,6 +18,9 @@ window.PixelWorld = window.PixelWorld || {};
         ...s,
         visited: false,
       }));
+      // Preload crisp pixel jar sprite for the Quotes world landmark
+      this.jarImg = new Image();
+      this.jarImg.src = "assets/sprites/quote_jar.png?v=16";
     }
 
     getNearestSection(playerX) {
@@ -131,6 +134,9 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.restore();
 
       switch (sec.theme) {
+        case "quotes":
+          this._drawQuotesJarStand(ctx, sx + 16, groundY, time);
+          break;
         case "story":
           this._drawStoryArch(ctx, sx + 16, groundY, time);
           break;
@@ -148,6 +154,44 @@ window.PixelWorld = window.PixelWorld || {};
           break;
         default:
           this._drawStoryArch(ctx, sx + 16, groundY, time);
+      }
+    }
+
+    _drawQuotesJarStand(ctx, x, groundY, time) {
+      // Cozy garden arch behind the Quotes Jar pedestal
+      ctx.fillStyle = "#6c4636";
+      ctx.fillRect(x - 46, groundY - 126, 10, 126);
+      ctx.fillRect(x + 36, groundY - 126, 10, 126);
+      ctx.fillRect(x - 52, groundY - 138, 104, 14);
+      ctx.fillStyle = "#52b788";
+      ctx.fillRect(x - 48, groundY - 142, 96, 8);
+      ctx.fillStyle = "#ff8fab";
+      for (let ox = -38; ox <= 34; ox += 18) {
+        ctx.fillRect(x + ox, groundY - 144 + ((ox % 4) === 0 ? 0 : 4), 8, 8);
+      }
+
+      // Cozy wooden table/pedestal holding the glass Quotes Jar
+      ctx.fillStyle = "#593529";
+      ctx.fillRect(x - 24, groundY - 38, 48, 8);
+      ctx.fillRect(x - 16, groundY - 30, 8, 30);
+      ctx.fillRect(x + 8, groundY - 30, 8, 30);
+      ctx.fillStyle = "#85523f";
+      ctx.fillRect(x - 22, groundY - 37, 44, 4);
+
+      // Draw crisp pixel glass mason jar sprite (Frame 0) on the pedestal
+      if (this.jarImg && this.jarImg.complete && this.jarImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        const bob = Math.sin(time * 2.5) * 1.5;
+        ctx.drawImage(this.jarImg, 0, 0, 180, 180, x - 34, groundY - 102 + bob, 68, 68);
+        ctx.restore();
+      } else if (PW.drawPixelHeart) {
+        PW.drawPixelHeart(ctx, x, groundY - 68, 2, "#ff7597", 0.95);
+      }
+
+      // Gently floating pixel heart above the jar
+      if (PW.drawPixelHeart) {
+        PW.drawPixelHeart(ctx, x, groundY - 112 + Math.sin(time * 3.2) * 4, 2, "#ff8fab", 0.95);
       }
     }
 

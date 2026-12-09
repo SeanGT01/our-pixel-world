@@ -27,6 +27,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.introVisible = true;
       this.surpriseRevealed = false;
       this.bannerTimeout = null;
+      this.quoteTimers = [];
+      this.quoteDeck = [];
+      this.quoteLastIndex = -1;
+      this.quoteAnimating = false;
 
       // 3-Step Intro Quiz state
       this.quizConfig = content.introQuiz || { steps: [] };
@@ -489,7 +493,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elModalTitle.textContent = section.title || "";
       this.elModalBody.innerHTML = "";
 
-      if (section.intro) {
+      if (section.intro && section.theme !== "quotes") {
         const p = document.createElement("p");
         p.className = "modal-intro";
         p.textContent = section.intro;
@@ -497,6 +501,9 @@ window.PixelWorld = window.PixelWorld || {};
       }
 
       switch (section.theme) {
+        case "quotes":
+          this._renderQuotes(section);
+          break;
         case "story":
           this._renderStory(section);
           break;
@@ -525,7 +532,184 @@ window.PixelWorld = window.PixelWorld || {};
       this.modalOpen = false;
       this.elModalBackdrop?.classList.add("hidden");
       this.audio.stopPlaylistTrack();
+      this._clearQuoteTimers();
+      this.quoteAnimating = false;
       this.callbacks.onModalToggle?.(false);
+    }
+
+    _clearQuoteTimers() {
+      (this.quoteTimers || []).forEach((id) => window.clearTimeout(id));
+      this.quoteTimers = [];
+    }
+
+    _drawNextRandomQuote(quotes) {
+      if (!quotes || !quotes.length) return { idx: 0, quote: { text: "I love you ♥", tag: "For Bebe" } };
+      if (!this.quoteDeck.length) {
+        // Fisher-Yates shuffle so every paper pull reveals a fresh quote before repeating
+        this.quoteDeck = quotes.map((_, i) => i);
+        for (let i = this.quoteDeck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [this.quoteDeck[i], this.quoteDeck[j]] = [this.quoteDeck[j], this.quoteDeck[i]];
+        }
+        // Avoid immediate back-to-back repeat across deck reshuffles
+        if (this.quoteDeck.length > 1 && this.quoteDeck[0] === this.quoteLastIndex) {
+          const swap = this.quoteDeck.shift();
+          this.quoteDeck.push(swap);
+        }
+      }
+      const idx = this.quoteDeck.shift();
+      this.quoteLastIndex = idx;
+      return { idx, quote: quotes[idx] };
+    }
+
+    _renderQuotes(section) {
+      const quotes = section.quotes || [];
+      this._clearQuoteTimers();
+      this.quoteAnimating = false;
+
+      const wrap = document.createElement("div");
+      wrap.className = "quotes-jar-wrap";
+
+      // Header prompt: "Pick one ♥"
+      const heading = document.createElement("div");
+      heading.className = "quotes-pick-title";
+      heading.textContent = section.intro || "Pick one ♥";
+
+      const sub = document.createElement("p");
+      sub.className = "quotes-pick-sub";
+      sub.textContent = section.jarHint || "Click any folded paper in the jar to open a random quote!";
+
+      // Interactive Pixel Jar Stage with clickable folded papers inside
+      const stage = document.createElement("div");
+      stage.className = "quotes-jar-stage";
+
+      const jarSprite = document.createElement("div");
+      jarSprite.className = "quotes-jar-sprite frame-0";
+      jarSprite.setAttribute("role", "button");
+      jarSprite.setAttribute("tabindex", "0");
+      jarSprite.setAttribute("aria-label", "Quotes jar — click to pick a random paper");
+      jarSprite.title = "Click a paper inside the jar!";
+
+      // 6 clickable folded pastel paper hotspots layered directly over the notes inside the jar
+      const paperHotspots = [
+        { left: "26%", top: "54%", color: "#ffe082", rot: "-14deg", label: "Yellow note" },
+        { left: "51%", top: "55%", color: "#d8b4fe", rot: "10deg", label: "Lavender note" },
+        { left: "38%", top: "66%", color: "#ffd166", rot: "-6deg", label: "Gold note" },
+        { left: "25%", top: "73%", color: "#ff9ebb", rot: "-12deg", label: "Pink note" },
+        { left: "51%", top: "73%", color: "#a7f3d0", rot: "12deg", label: "Mint note" },
+        { left: "39%", top: "49%", color: "#ffb3c6", rot: "4deg", label: "Blush note" },
+      ];
+
+      paperHotspots.forEach((spot, i) => {
+        const paperBtn = document.createElement("button");
+        paperBtn.type = "button";
+        paperBtn.className = "jar-paper-hotspot";
+        paperBtn.style.left = spot.left;
+        paperBtn.style.top = spot.top;
+        paperBtn.style.setProperty("--paper-color", spot.color);
+        paperBtn.style.setProperty("--paper-rot", spot.rot);
+        paperBtn.setAttribute("aria-label", `Pick ${spot.label} #${i + 1}`);
+        paperBtn.title = "Pick this paper ♥";
+        paperBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          pickRandomPaper(paperBtn);
+        });
+        jarSprite.appendChild(paperBtn);
+      });
+
+      jarSprite.addEventListener("click", () => pickRandomPaper(null));
+      jarSprite.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          pickRandomPaper(null);
+        }
+      });
+
+      stage.appendChild(jarSprite);
+
+      // Cute clickable folded paper pills underneath (extra easy to tap on mobile too!)
+      const papersRow = document.createElement("div");
+      papersRow.className = "quotes-papers-row";
+      const paperColors = [
+        { bg: "#ffcad4", border: "#ff7597", name: "Pink" },
+        { bg: "#fff3b0", border: "#f4a261", name: "Yellow" },
+        { bg: "#e0c3fc", border: "#c77dff", name: "Lavender" },
+        { bg: "#c7f9cc", border: "#52b788", name: "Mint" },
+        { bg: "#ffd6a5", border: "#ff8fab", name: "Peach" },
+      ];
+      paperColors.forEach((pc, idx) => {
+        const slip = document.createElement("button");
+        slip.type = "button";
+        slip.className = "folded-paper-btn";
+        slip.style.setProperty("--slip-bg", pc.bg);
+        slip.style.setProperty("--slip-border", pc.border);
+        slip.setAttribute("aria-label", `Pick ${pc.name} folded paper`);
+        slip.innerHTML = `<span class="slip-flap"></span><span class="slip-heart">♥</span>`;
+        slip.addEventListener("click", () => pickRandomPaper(slip));
+        papersRow.appendChild(slip);
+      });
+
+      // Unfolded Quote Paper Display Card
+      const quoteCard = document.createElement("div");
+      quoteCard.className = "quote-reveal-card empty";
+      quoteCard.innerHTML = `<p class="quote-placeholder">✨ Tap a paper in the jar to unfold a quote for you ♥</p>`;
+
+      const setJarFrame = (f) => {
+        jarSprite.classList.remove("frame-0", "frame-1", "frame-2", "frame-3");
+        jarSprite.classList.add(`frame-${f}`);
+      };
+
+      const pickRandomPaper = (clickedEl) => {
+        if (this.quoteAnimating || !quotes.length) return;
+        this.quoteAnimating = true;
+        this._clearQuoteTimers();
+
+        if (clickedEl) {
+          clickedEl.classList.add("picked");
+          this.quoteTimers.push(window.setTimeout(() => clickedEl.classList.remove("picked"), 650));
+        }
+
+        this.audio.playOpen();
+        jarSprite.classList.add("animating");
+
+        // 4-frame sprite animation sequence: closed -> cork pop -> note rising -> scroll unfolding!
+        setJarFrame(1);
+        this.quoteTimers.push(window.setTimeout(() => setJarFrame(2), 180));
+        this.quoteTimers.push(window.setTimeout(() => setJarFrame(3), 400));
+
+        this.quoteTimers.push(
+          window.setTimeout(() => {
+            const { idx, quote } = this._drawNextRandomQuote(quotes);
+            this.audio.playKiss();
+            quoteCard.classList.remove("empty", "unfold-in");
+            void quoteCard.offsetWidth;
+            quoteCard.classList.add("unfold-in");
+            quoteCard.innerHTML = `
+              <div class="quote-tag">${escapeHtml(quote.tag || "For Bebe ♥")}</div>
+              <blockquote class="quote-text">“${escapeHtml(quote.text)}”</blockquote>
+              <div class="quote-counter">Note #${idx + 1} of ${quotes.length} · Pick another paper ♥</div>
+            `;
+            this.quoteAnimating = false;
+          }, 620)
+        );
+
+        // Gently settle jar back to closed idle after showing the unfolded scroll
+        this.quoteTimers.push(
+          window.setTimeout(() => {
+            if (!this.quoteAnimating) {
+              setJarFrame(0);
+              jarSprite.classList.remove("animating");
+            }
+          }, 1750)
+        );
+      };
+
+      wrap.appendChild(heading);
+      wrap.appendChild(sub);
+      wrap.appendChild(stage);
+      wrap.appendChild(papersRow);
+      wrap.appendChild(quoteCard);
+      this.elModalBody.appendChild(wrap);
     }
 
     _renderStory(section) {

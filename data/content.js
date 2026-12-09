@@ -103,40 +103,65 @@ window.SITE_CONTENT = {
   // ---- World Sections (in order from left to right along the path) ----
   sections: [
     {
-      id: "story",
-      title: "Our Story",
-      shortTitle: "Story",
-      icon: "📖",
-      signSubtitle: "Memories Timeline",
+      id: "quotes",
+      title: "Quotes",
+      shortTitle: "Quotes",
+      icon: "💌",
+      signSubtitle: "Pick One ♥",
       accentColor: "#ff8fab",
-      promptText: "Read Our Story",
+      promptText: "Open Quotes Jar",
       worldX: 880,
-      theme: "story",
-      intro: "Every little moment that led us here — and this is still only chapter one.",
-      timeline: [
+      theme: "quotes",
+      intro: "Pick one ♥",
+      jarHint: "Click any folded paper in the jar to open a random quote!",
+      quotes: [
         {
-          date: "Day 1",
-          icon: "✨",
-          title: "The Day We First Met",
-          description: "I still remember how easy it felt talking to you, like time slowed down a little.",
+          text: "In a world full of noise, you are my favorite kind of peace.",
+          tag: "For Bebe ♥",
         },
         {
-          date: "Our First Date",
-          icon: "☕",
-          title: "Coffee, Laughs & Long Walks",
-          description: "Everything turned into a favorite memory the moment you smiled.",
+          text: "Every ordinary day turns into my favorite memory the moment you're in it.",
+          tag: "Always You ♥",
         },
         {
-          date: "Favorite Memory",
-          icon: "🌅",
-          title: "Golden Hour Together",
-          description: "Just being next to you makes even the most ordinary afternoon feel magical.",
+          text: "If I had to choose all over again, I would still find you and choose you every single time.",
+          tag: "Forever ♥",
         },
         {
-          date: "Today & Always",
-          icon: "💖",
-          title: "Building Our Little World",
-          description: "Thank you for being my favorite person, my safe space, and my best friend.",
+          text: "Your smile is honestly the prettiest thing I get to see every day.",
+          tag: "Sweet Reminder ♥",
+        },
+        {
+          text: "No matter how tired or busy the day gets, thinking of you makes everything softer.",
+          tag: "My Safe Space ♥",
+        },
+        {
+          text: "You don't even have to try — just being yourself makes my heart so full.",
+          tag: "For Baby ♥",
+        },
+        {
+          text: "My favorite place in the whole world is simply sitting right next to you.",
+          tag: "Together ♥",
+        },
+        {
+          text: "Thank you for being my best friend, my comfort, and my favorite person.",
+          tag: "Grateful ♥",
+        },
+        {
+          text: "Even the quietest moments with you mean more to me than anything else.",
+          tag: "Little Things ♥",
+        },
+        {
+          text: "You deserve all the tulips, all the warm hugs, and all the happiness in the world.",
+          tag: "For Iza 🌷",
+        },
+        {
+          text: "Whenever you doubt yourself, remember how proud I am of you — always.",
+          tag: "Proud of You ♥",
+        },
+        {
+          text: "I love you more today than yesterday, and somehow even more tomorrow.",
+          tag: "From Sean ♥",
         },
       ],
     },

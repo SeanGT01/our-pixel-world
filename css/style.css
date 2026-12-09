@@ -858,6 +858,211 @@ body.force-touch #controls-hint {
   color: var(--text-soft);
 }
 
+/* Quotes Jar Modal */
+.quotes-jar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.quotes-pick-title {
+  font-family: var(--font-pixel);
+  font-size: clamp(13px, 3vw, 17px);
+  color: var(--accent-gold);
+  text-shadow: 0 2px 0 rgba(14, 8, 24, 0.7);
+}
+
+.quotes-pick-sub {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+.quotes-jar-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.quotes-jar-sprite {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  background-image: url("../assets/sprites/quote_jar.png?v=16");
+  background-repeat: no-repeat;
+  background-size: 720px 180px;
+  background-position: 0 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+  filter: drop-shadow(0 8px 14px rgba(10, 4, 20, 0.55));
+}
+
+.quotes-jar-sprite:hover:not(.animating) {
+  transform: translateY(-3px) scale(1.03);
+}
+
+.quotes-jar-sprite.frame-0 { background-position: 0 0; }
+.quotes-jar-sprite.frame-1 { background-position: -180px 0; }
+.quotes-jar-sprite.frame-2 { background-position: -360px 0; }
+.quotes-jar-sprite.frame-3 { background-position: -540px 0; }
+
+/* Clickable paper hotspots inside the jar glass */
+.jar-paper-hotspot {
+  position: absolute;
+  width: 30px;
+  height: 22px;
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transform: rotate(var(--paper-rot, 0deg));
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  padding: 0;
+}
+
+.jar-paper-hotspot:hover {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 10px var(--paper-color, #ffd166);
+  transform: rotate(var(--paper-rot, 0deg)) scale(1.22);
+}
+
+.jar-paper-hotspot.picked {
+  animation: paperLiftOut 0.55s ease-out forwards;
+}
+
+/* Row of folded pastel paper slips below the jar */
+.quotes-papers-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.folded-paper-btn {
+  position: relative;
+  width: 44px;
+  height: 32px;
+  background: var(--slip-bg, #ffcad4);
+  border: 2px solid var(--slip-border, #ff7597);
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(14, 8, 24, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.folded-paper-btn .slip-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.38);
+  border-bottom: 1px dashed rgba(90, 40, 65, 0.35);
+}
+
+.folded-paper-btn .slip-heart {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  color: #8a284e;
+  margin-top: 4px;
+}
+
+.folded-paper-btn:hover {
+  transform: translateY(-4px) rotate(-4deg);
+  box-shadow: 0 6px 0 rgba(14, 8, 24, 0.6), 0 0 10px rgba(255, 209, 102, 0.4);
+}
+
+.folded-paper-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(14, 8, 24, 0.6);
+}
+
+.folded-paper-btn.picked {
+  animation: paperLiftOut 0.55s ease-out;
+}
+
+/* Unfolded Quote Paper Card */
+.quote-reveal-card {
+  width: 100%;
+  background: #fff7f2;
+  color: #3a2335;
+  border: 3px solid #f4bfd0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: inset 0 0 0 2px #ffe6ef, 0 5px 0 rgba(14, 8, 24, 0.45);
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.quote-reveal-card.empty {
+  background: rgba(52, 37, 72, 0.72);
+  border: 2px dashed var(--panel-border-dim);
+  box-shadow: none;
+  color: var(--text-soft);
+}
+
+.quote-reveal-card.unfold-in {
+  animation: quoteUnfold 0.35s ease-out;
+}
+
+.quote-placeholder {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-soft);
+}
+
+.quote-tag {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: #c93b68;
+  background: #ffe3ec;
+  border: 1px solid #f4bfd0;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.quote-text {
+  margin: 0;
+  font-size: clamp(16px, 2.8vw, 19px);
+  font-weight: 700;
+  line-height: 1.5;
+  color: #2f1b32;
+}
+
+.quote-counter {
+  font-size: 12px;
+  color: #8c5c75;
+}
+
+@keyframes paperLiftOut {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  60% { transform: translateY(-28px) scale(1.2) rotate(10deg); opacity: 0.9; }
+  100% { transform: translateY(-48px) scale(0.85) rotate(-8deg); opacity: 0; }
+}
+
+@keyframes quoteUnfold {
+  0% { opacity: 0; transform: scaleY(0.45) translateY(-10px); }
+  70% { opacity: 1; transform: scaleY(1.03) translateY(0); }
+  100% { opacity: 1; transform: scaleY(1) translateY(0); }
+}
+
 /* Story Timeline */
 .timeline-list {
   display: flex;
