@@ -35,7 +35,15 @@ window.PixelWorld = window.PixelWorld || {};
         frames: 5,
         fps: 4.5,
       },
-      walk: null,
+      walk: {
+        src: "assets/sprites/boy_walk.png",
+        frameWidth: 64,
+        frameHeight: 132,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 8,
+        fps: 10,
+      },
       jump: null,
     },
     girl: {
