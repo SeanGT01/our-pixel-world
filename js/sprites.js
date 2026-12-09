@@ -123,7 +123,7 @@ window.PixelWorld = window.PixelWorld || {};
       fps: 6.5,
     },
     carryIdle: {
-      src: "assets/sprites/couple_carry_idle.png?v=23",
+      src: "assets/sprites/couple_carry_idle.png?v=24",
       frameWidth: 256,
       frameHeight: 264,
       drawWidth: COUPLE_DRAW_W,
