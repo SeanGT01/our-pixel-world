@@ -14,6 +14,7 @@ window.PixelWorld = window.PixelWorld || {};
     SpriteManager,
     ParticleSystem,
     CoupleController,
+    CompanionCat,
     WorldRenderer,
     SectionManager,
     UIManager,
@@ -47,6 +48,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.world = new WorldRenderer(savedTime);
       this.sections = new SectionManager(this.content);
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
+      this.cat = new CompanionCat(this.groundY, this.audio, this.particles, this.content);
 
       this.ui = new UIManager(this.content, this.audio, {
         onStart: () => {
@@ -109,6 +111,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.groundY = this.viewH - CONFIG.GROUND_HEIGHT;
       this.couple.setGroundY(this.groundY);
+      this.cat.setGroundY(this.groundY);
       this._clampCamera();
     }
 
@@ -125,6 +128,18 @@ window.PixelWorld = window.PixelWorld || {};
         this.input.resetAll();
         if (!this.ui.introVisible) {
           this._setPaused(true);
+        }
+      });
+
+      // Click / tap directly on the kitty to pet it!
+      this.canvas.addEventListener("pointerdown", (e) => {
+        if (this.ui.introVisible || this.ui.modalOpen || this.paused) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        if (this.cat.hitTest(sx, sy, this.cameraX)) {
+          this.audio.unlock();
+          this.cat.pet();
         }
       });
     }
@@ -230,6 +245,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Update characters & physics
       this.couple.update(dt, this.input, lockedByUI);
+      this.cat.update(dt, this.couple.getActiveCharacter());
 
       // Update ambient & burst particles
       this.particles.update(dt, this.viewH);
@@ -275,8 +291,9 @@ window.PixelWorld = window.PixelWorld || {};
           : null;
       this.sections.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, nearSection);
 
-      // 5. Pixel characters (proper piggyback/active layering)
+      // 5. Pixel characters & companion kitty
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
+      this.cat.draw(ctx, this.sprites, this.cameraX);
 
       // 6. Heart bursts, sparkles, dust, and floating love messages
       this.particles.drawEffects(ctx, this.cameraX, this.viewW);

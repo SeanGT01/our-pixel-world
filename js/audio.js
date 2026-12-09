@@ -230,6 +230,26 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
+    playMeow() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(580, now);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.26);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+
     playSurprise() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

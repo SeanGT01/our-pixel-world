@@ -12,6 +12,7 @@ window.SITE_CONTENT = {
   // ---- Couple & Intro Screen ----
   herName: "Iza",                     // Shown on intro: "For [herName] ❤️" and above her character
   hisName: "Sean",                    // Shown above his character & in UI
+  catName: "",                        // Optional: add your cat's name to display it above the kitty!
   specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
   introTagline: "A tiny pixel world made just for you. Walk around, explore our memories, and come say hi to me!",
   introStartLabel: "Start Our Walk ♥",
