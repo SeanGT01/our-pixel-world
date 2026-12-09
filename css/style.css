@@ -299,6 +299,15 @@ body {
   align-items: center;
   gap: 8px;
   z-index: 25;
+  transition: opacity 0.85s ease, transform 0.25s ease;
+}
+
+#couple-menu.faded {
+  opacity: 0.16;
+}
+
+#couple-menu.faded:hover {
+  opacity: 1;
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 

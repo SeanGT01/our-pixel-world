@@ -27,6 +27,8 @@ window.PixelWorld = window.PixelWorld || {};
       this.introVisible = true;
       this.surpriseRevealed = false;
       this.bannerTimeout = null;
+      this.coupleMenuFadeTimer = null;
+      this.lastCoupleMenuKey = "hidden";
       this.quoteTimers = [];
       this.quoteDeck = [];
       this.quoteLastIndex = -1;
@@ -302,6 +304,8 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnCallPartner?.addEventListener("click", () => this.callbacks.onCallPartnerBench?.());
       this.elBtnBenchChat?.addEventListener("click", () => this.callbacks.onBenchChat?.());
       this.elBtnStandUp?.addEventListener("click", () => this.callbacks.onStandUp?.());
+      this.elCoupleMenu?.addEventListener("pointerdown", () => this._wakeCoupleMenu());
+      this.elCoupleMenu?.addEventListener("mouseenter", () => this._wakeCoupleMenu());
 
       this.elBtnSwitch?.addEventListener("click", () => this.callbacks.onSwitchChar?.());
       this.elBtnTime?.addEventListener("click", () => this.callbacks.onCycleTime?.());
@@ -414,6 +418,17 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.elLocation) this.elLocation.textContent = zoneName;
     }
 
+    _wakeCoupleMenu() {
+      if (!this.elCoupleMenu) return;
+      this.elCoupleMenu.classList.remove("faded");
+      if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
+      this.coupleMenuFadeTimer = window.setTimeout(() => {
+        if (this.elCoupleMenu && !this.elCoupleMenu.classList.contains("hidden")) {
+          this.elCoupleMenu.classList.add("faded");
+        }
+      }, 3500);
+    }
+
     /** Update visibility of the Hug / Kiss / Get Down / Bench floating menu */
     updateCouplePrompt({
       showProximity,
@@ -434,6 +449,9 @@ window.PixelWorld = window.PixelWorld || {};
 
       if (this.modalOpen || this.introVisible || isInteracting) {
         this.elCoupleMenu.classList.add("hidden");
+        this.elCoupleMenu.classList.remove("faded");
+        this.lastCoupleMenuKey = "hidden";
+        if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
         return;
       }
 
@@ -446,18 +464,23 @@ window.PixelWorld = window.PixelWorld || {};
       setVis(this.elBtnBenchChat, false);
       setVis(this.elBtnStandUp, false);
 
+      let nextKey = "hidden";
+
       if (isCarrying) {
+        nextKey = "carrying";
         this.elCoupleMenu.classList.remove("hidden");
         this.elCoupleLabel.textContent = "Piggyback Ride! Walk around or hop down:";
         setVis(this.elBtnGetDown, true);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "DOWN";
       } else if (bothSitting) {
+        nextKey = "bothSitting";
         this.elCoupleMenu.classList.remove("hidden");
         this.elCoupleLabel.textContent = "Sitting together on our bench ♥";
         setVis(this.elBtnBenchChat, true);
         setVis(this.elBtnStandUp, true);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "CHAT";
       } else if (activeSitting) {
+        nextKey = partnerWalkingToBench ? "sittingCalling" : "activeSitting";
         this.elCoupleMenu.classList.remove("hidden");
         this.elCoupleLabel.textContent = partnerWalkingToBench
           ? `${partnerName} is walking over ♥`
@@ -469,6 +492,7 @@ window.PixelWorld = window.PixelWorld || {};
         setVis(this.elBtnStandUp, true);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "UP";
       } else if (showProximity || nearBench) {
+        nextKey = `${showProximity ? "prox" : ""}_${nearBench ? "bench" : ""}`;
         this.elCoupleMenu.classList.remove("hidden");
         this.elCoupleLabel.textContent = nearBench && !showProximity
           ? "Press E / tap ♥ to sit on the bench"
@@ -481,7 +505,17 @@ window.PixelWorld = window.PixelWorld || {};
         }
       } else {
         this.elCoupleMenu.classList.add("hidden");
+        this.elCoupleMenu.classList.remove("faded");
+        if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = nearSection ? "OPEN" : "ACT";
+      }
+
+      // Whenever the menu appears or switches context, show it clearly then auto-fade after 3.5s
+      if (nextKey !== this.lastCoupleMenuKey) {
+        this.lastCoupleMenuKey = nextKey;
+        if (nextKey !== "hidden") {
+          this._wakeCoupleMenu();
+        }
       }
     }
 
