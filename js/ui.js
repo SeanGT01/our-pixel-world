@@ -197,14 +197,14 @@ window.PixelWorld = window.PixelWorld || {};
 
       if (step.type === "image-choice") {
         if (!this.quizSelectedChoice) {
-          this._showQuizError(this.quizConfig.selectPrompt || "Pick a flower first, sweetheart ♥");
+          this._showQuizError(this.quizConfig.selectPrompt || "Pick one of the flowers first, Baby ♥");
           return;
         }
         given = String(this.quizSelectedChoice).trim().toLowerCase();
       } else {
         given = String(this.elQuizInput ? this.elQuizInput.value : "").trim().toLowerCase();
         if (!given) {
-          this._showQuizError(this.quizConfig.emptyPrompt || "Type your answer first, sweetheart ♥");
+          this._showQuizError(this.quizConfig.emptyPrompt || "Type your answer first, Baby ♥");
           this.elQuizInput?.focus();
           return;
         }
@@ -212,7 +212,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Validate strictly without revealing the correct answer
       if (given !== expected) {
-        const pool = this.quizConfig.errorMessages || ["Oops! Try again, sweetheart ♥"];
+        const pool = this.quizConfig.errorMessages || ["Oops! Try again, Baby ♥"];
         const msg = pool[this.quizWrongCount % pool.length];
         this.quizWrongCount += 1;
         this._showQuizError(msg);

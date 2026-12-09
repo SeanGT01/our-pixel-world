@@ -16,18 +16,18 @@ window.SITE_CONTENT = {
   introHeading: "For Bebe ♥",         // Shown on intro modal heading
   hudLabel: "FOR BEBE",               // Shown in top-left HUD pill
   specialDate: "Every Day With You",  // e.g. "Since Oct 14, 2024" or anniversary date
-  introTagline: "Answer 3 tiny questions to unlock our world ♥",
+  introTagline: "Answer 3 tiny questions to unlock something ♥",
   introStartLabel: "Start Our Walk ♥",
 
   // ---- 3-Step Intro Unlock Quiz ----
   introQuiz: {
     errorMessages: [
-      "Oops! Try again, sweetheart ♥",
-      "Hmm, not quite! Think again, love ♥",
-      "Almost! Give it another try, sweetheart ♥",
+      "Oops! Try again, Baby ♥",
+      "Hmm, not quite! Think again, Bebe ♥",
+      "Almost! Give it another try, Baby ♥",
     ],
-    selectPrompt: "Pick one of the flowers first, sweetheart ♥",
-    emptyPrompt: "Type your answer first, sweetheart ♥",
+    selectPrompt: "Pick one of the flowers first, Baby ♥",
+    emptyPrompt: "Type your answer first, Baby ♥",
     unlockedMessage: "You know us so well! Welcome to our world, Bebe ♥",
     steps: [
       {
