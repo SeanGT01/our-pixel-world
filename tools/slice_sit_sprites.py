@@ -139,6 +139,16 @@ def main():
     boy_strip = slice_row(im, 0, BOY_SIT_H)
     girl_strip = slice_row(im, 1, GIRL_SIT_H)
 
+    # Mirror Sean's tilted head (frame 3, above neck y=65) so he leans RIGHT toward Iza
+    # while keeping his crossbody shirt strap facing the exact same direction!
+    f3 = boy_strip.crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H))
+    head = f3.crop((0, 0, FRAME_W, 66)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    body = f3.crop((0, 66, FRAME_W, FRAME_H))
+    fixed_f3 = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
+    fixed_f3.paste(body, (0, 66), body)
+    fixed_f3.paste(head, (2, 0), head)
+    boy_strip.paste(fixed_f3, (3 * FRAME_W, 0))
+
     boy_strip.save(out_dir / "boy_sit.png", "PNG", optimize=True)
     girl_strip.save(out_dir / "girl_sit.png", "PNG", optimize=True)
     print(f"Saved boy_sit.png: {boy_strip.size}")
