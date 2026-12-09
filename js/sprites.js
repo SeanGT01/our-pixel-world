@@ -55,6 +55,16 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 2,
         noFlip: true,
       },
+      happy: {
+        src: "assets/sprites/boy_happy.png?v=27",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 1,
+        fps: 1,
+        noFlip: true,
+      },
       jump: null,
     },
     girl: {
@@ -85,6 +95,16 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
+        noFlip: true,
+      },
+      happy: {
+        src: "assets/sprites/girl_happy.png?v=27",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 1,
+        fps: 1,
         noFlip: true,
       },
       jump: null,
@@ -194,6 +214,9 @@ window.PixelWorld = window.PixelWorld || {};
       const charSheets = this.sheets[char.id] || {};
       if (char.state === STATES.SITTING && this._isReady(charSheets.sit)) {
         return { sheet: charSheets.sit, anim: "sit" };
+      }
+      if (char.catReactTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.happy)) {
+        return { sheet: charSheets.happy, anim: "happy" };
       }
       if (char.state === STATES.WALKING && this._isReady(charSheets.walk)) {
         return { sheet: charSheets.walk, anim: "walk" };
@@ -343,21 +366,6 @@ window.PixelWorld = window.PixelWorld || {};
         );
       } else {
         ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
-      }
-
-      // Soft rosy pixel blush cheeks positioned right beneath the eyes (inside face bounds)
-      if (char.catReactTimer > 0) {
-        ctx.fillStyle = "rgba(255, 96, 142, 0.42)";
-        const sitDrop = char.state === STATES.SITTING ? 9 : 0;
-        if (char.id === "girl") {
-          const cheekY = -drawH * 0.652 + sitDrop;
-          ctx.fillRect(-10, cheekY, 5, 3);
-          ctx.fillRect(6, cheekY, 5, 3);
-        } else {
-          const cheekY = -drawH * 0.658 + sitDrop;
-          ctx.fillRect(-11, cheekY, 5, 3);
-          ctx.fillRect(3, cheekY, 5, 3);
-        }
       }
 
       ctx.restore();
