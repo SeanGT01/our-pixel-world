@@ -72,7 +72,7 @@ window.PixelWorld = window.PixelWorld || {};
         this._drawSignpost(ctx, sec, sx, groundY, isNear);
 
         if (isNear) {
-          this._drawPromptBubble(ctx, sec, sx, groundY - 196, time);
+          this._drawPromptBubble(ctx, sec, sx, groundY - 196, time, viewW);
         }
       }
     }
@@ -342,18 +342,20 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.fillRect(x + 32, groundY - 82, 2, 6);
     }
 
-    _drawPromptBubble(ctx, sec, sx, y, time) {
+    _drawPromptBubble(ctx, sec, sx, y, time, viewW = 1280) {
       const bob = Math.sin(time * 4.5) * 4;
       const py = Math.round(y + bob);
       const label = `Press E / ♥  ${sec.promptText || sec.title}`;
 
       ctx.save();
-      ctx.font = '700 13px "Pixelify Sans", sans-serif';
+      const fontSize = viewW < 480 ? 11 : 13;
+      ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
       ctx.textAlign = "center";
       const textW = ctx.measureText(label).width;
-      const boxW = textW + 24;
-      const boxH = 30;
-      const bx = Math.round(sx - boxW / 2);
+      const boxW = textW + 22;
+      const boxH = 28;
+      const clampedCx = Math.round(Math.max(boxW / 2 + 8, Math.min(viewW - boxW / 2 - 8, sx)));
+      const bx = Math.round(clampedCx - boxW / 2);
       const by = Math.round(py - boxH / 2);
 
       ctx.fillStyle = "rgba(31, 20, 48, 0.94)";
@@ -363,12 +365,13 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.strokeRect(bx, by, boxW, boxH);
 
       // Little downward pointer triangle
+      const tipX = Math.max(bx + 12, Math.min(bx + boxW - 12, sx));
       ctx.fillStyle = "#ffd166";
-      ctx.fillRect(sx - 4, by + boxH, 8, 4);
-      ctx.fillRect(sx - 2, by + boxH + 4, 4, 3);
+      ctx.fillRect(tipX - 4, by + boxH, 8, 4);
+      ctx.fillRect(tipX - 2, by + boxH + 4, 4, 3);
 
       ctx.fillStyle = "#fff5f8";
-      ctx.fillText(label, sx, by + 20);
+      ctx.fillText(label, clampedCx, by + 19);
       ctx.restore();
     }
   }

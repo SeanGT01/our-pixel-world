@@ -90,19 +90,21 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.fillRect(left, groundY - 51, 8, 2);
       ctx.fillRect(left + benchW - 8, groundY - 51, 8, 2);
 
-      // Floating prompt bubble when player approaches the bench
+      // Floating prompt bubble when player approaches the bench (clamped inside mobile screen)
       if (showPrompt) {
         const bob = Math.sin(time * 4.5) * 3.5;
         const py = Math.round(groundY - 120 + bob);
         const label = "Press E / ♥  Sit on Bench";
 
         ctx.save();
-        ctx.font = '700 13px "Pixelify Sans", sans-serif';
+        const fontSize = viewW < 480 ? 11 : 13;
+        ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
         ctx.textAlign = "center";
         const tw = ctx.measureText(label).width;
         const bw = tw + 22;
         const bh = 28;
-        const bx = Math.round(sx - bw / 2);
+        const clampedCx = Math.round(Math.max(bw / 2 + 8, Math.min(viewW - bw / 2 - 8, sx)));
+        const bx = Math.round(clampedCx - bw / 2);
         const by = Math.round(py - bh / 2);
 
         ctx.fillStyle = "rgba(31, 20, 48, 0.94)";
@@ -111,12 +113,13 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, bh);
 
+        const tipX = Math.max(bx + 12, Math.min(bx + bw - 12, sx));
         ctx.fillStyle = "#ffb3c6";
-        ctx.fillRect(sx - 4, by + bh, 8, 4);
-        ctx.fillRect(sx - 2, by + bh + 4, 4, 3);
+        ctx.fillRect(tipX - 4, by + bh, 8, 4);
+        ctx.fillRect(tipX - 2, by + bh + 4, 4, 3);
 
         ctx.fillStyle = "#fff5f8";
-        ctx.fillText(label, sx, by + 19);
+        ctx.fillText(label, clampedCx, by + 19);
         ctx.restore();
       }
     }

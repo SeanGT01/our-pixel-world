@@ -233,25 +233,28 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Draw floating love messages above characters
+      // Draw floating love messages above characters (clamped inside viewport for narrow mobile screens)
       for (let i = 0; i < this.floatingTexts.length; i++) {
         const ft = this.floatingTexts[i];
-        const sx = Math.round(ft.x - cameraX);
+        const rawX = Math.round(ft.x - cameraX);
         const sy = Math.round(ft.y);
         const alpha = Math.min(1, ft.life / 0.6);
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = '700 13px "Pixelify Sans", sans-serif';
+        const fontSize = viewWidth < 480 ? 11 : 13;
+        ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
         ctx.textAlign = "center";
         const padX = 10;
         const textW = ctx.measureText(ft.text).width;
+        const boxW = textW + padX * 2;
+        const sx = Math.round(Math.max(boxW / 2 + 8, Math.min(viewWidth - boxW / 2 - 8, rawX)));
 
-        ctx.fillStyle = "rgba(30, 18, 44, 0.88)";
-        ctx.fillRect(sx - textW / 2 - padX, sy - 16, textW + padX * 2, 24);
+        ctx.fillStyle = "rgba(30, 18, 44, 0.9)";
+        ctx.fillRect(sx - boxW / 2, sy - 16, boxW, 24);
         ctx.strokeStyle = "#ffb3c6";
         ctx.lineWidth = 2;
-        ctx.strokeRect(sx - textW / 2 - padX, sy - 16, textW + padX * 2, 24);
+        ctx.strokeRect(sx - boxW / 2, sy - 16, boxW, 24);
 
         ctx.fillStyle = ft.color;
         ctx.fillText(ft.text, sx, sy);

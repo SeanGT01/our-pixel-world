@@ -62,9 +62,9 @@ body {
 /* ---- Top HUD (Mini-Map + Controls) ---- */
 #hud-top {
   position: absolute;
-  top: 10px;
-  left: 12px;
-  right: 12px;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -365,8 +365,8 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 14px;
-  padding: 0 16px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
   display: none;
   justify-content: space-between;
   align-items: flex-end;
@@ -1357,19 +1357,22 @@ body.force-touch #controls-hint {
 #rotate-hint {
   display: none;
   position: absolute;
-  bottom: 84px;
+  bottom: max(84px, calc(74px + env(safe-area-inset-bottom)));
   left: 50%;
   transform: translateX(-50%);
   background: rgba(34, 24, 48, 0.92);
   border: 1px solid var(--accent-gold);
   color: var(--accent-gold);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px;
+  border-radius: 14px;
+  padding: 6px 12px;
+  font-size: 11px;
+  line-height: 1.3;
   z-index: 28;
-  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  text-align: center;
   gap: 8px;
   align-items: center;
+  justify-content: center;
 }
 
 #rotate-hint button {
@@ -1393,9 +1396,10 @@ body.force-touch #controls-hint {
     display: none;
   }
   #hud-top {
-    top: 8px;
-    left: 8px;
-    right: 8px;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 6px;
   }
   #status-banner {
     top: 66px;
@@ -1411,11 +1415,111 @@ body.force-touch #controls-hint {
     font-size: 7px;
   }
   .touch-btn {
-    width: 56px;
-    height: 56px;
+    width: 54px;
+    height: 54px;
   }
   #couple-menu {
-    bottom: 86px;
+    bottom: 82px;
+    max-width: calc(100vw - 20px);
+    padding: 7px 10px;
+  }
+  #modal-backdrop {
+    padding: 10px;
+  }
+  .modal-header {
+    padding: 11px 14px;
+  }
+  .modal-body {
+    padding: 14px;
+    font-size: 15px;
+  }
+}
+
+/* Narrow Portrait Phones (320px - 560px): clean 2-row top HUD & compact modals */
+@media (max-width: 560px) and (orientation: portrait) {
+  #hud-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #minimap-container {
+    flex: 1 1 100%;
+    max-width: none;
+    padding: 6px 10px;
+  }
+  .hud-actions {
+    width: 100%;
+    justify-content: space-between;
+    padding: 4px 6px;
+  }
+  .hud-actions .pixel-btn.small {
+    flex: 1;
+    text-align: center;
+    padding: 6px 5px;
+    font-size: 7px;
+  }
+  #status-banner {
+    top: 104px;
+  }
+  body.touch-device #couple-menu,
+  body.force-touch #couple-menu {
+    bottom: max(84px, calc(76px + env(safe-area-inset-bottom)));
+  }
+  .gallery-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .plans-list {
+    grid-template-columns: 1fr;
+  }
+  .letter-paper {
+    padding: 14px;
+  }
+  .letter-paper p {
+    font-size: 15px;
+  }
+  .letter-tab {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  .track-row {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .track-info {
+    min-width: 0;
+    width: 100%;
+  }
+  .track-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .coupon-code {
+    font-size: 9px;
+    word-break: break-word;
+  }
+  .quotes-jar-sprite {
+    width: 140px;
+    height: 140px;
+    background-size: 560px 140px;
+  }
+  .quotes-jar-sprite.frame-1 { background-position: -140px 0; }
+  .quotes-jar-sprite.frame-2 { background-position: -280px 0; }
+  .quotes-jar-sprite.frame-3 { background-position: -420px 0; }
+  .jar-paper-hotspot {
+    width: 24px;
+    height: 18px;
+  }
+  .folded-paper-btn {
+    width: 38px;
+    height: 28px;
+  }
+  .quote-reveal-card {
+    padding: 12px 14px;
+    min-height: 82px;
+  }
+  .quote-text {
+    font-size: 15px;
   }
 }
 
@@ -1630,5 +1734,20 @@ body.force-touch #controls-hint {
     bottom: 6px;
     font-size: 11px;
     padding: 3px 10px;
+  }
+  .quotes-jar-sprite {
+    width: 128px;
+    height: 128px;
+    background-size: 512px 128px;
+  }
+  .quotes-jar-sprite.frame-1 { background-position: -128px 0; }
+  .quotes-jar-sprite.frame-2 { background-position: -256px 0; }
+  .quotes-jar-sprite.frame-3 { background-position: -384px 0; }
+  .quotes-jar-wrap {
+    gap: 6px;
+  }
+  .quote-reveal-card {
+    padding: 10px 12px;
+    min-height: 68px;
   }
 }
