@@ -563,12 +563,93 @@ window.PixelWorld = window.PixelWorld || {};
 
     closeModal() {
       if (!this.modalOpen) return;
+      if (this._photoLightbox) {
+        this._closePhotoLightbox();
+        return;
+      }
       this.modalOpen = false;
       this.elModalBackdrop?.classList.add("hidden");
       this.audio.stopPlaylistTrack();
       this._clearQuoteTimers();
       this.quoteAnimating = false;
       this.callbacks.onModalToggle?.(false);
+    }
+
+    _closePhotoLightbox() {
+      if (this._photoLightbox) {
+        this._photoLightbox.remove();
+        this._photoLightbox = null;
+      }
+    }
+
+    _openPhotoLightbox(photos, startIdx) {
+      this._closePhotoLightbox();
+      const validPhotos = (photos || []).filter((p) => p && p.src);
+      if (!validPhotos.length) return;
+      let idx = Math.max(0, Math.min(validPhotos.length - 1, startIdx));
+
+      const overlay = document.createElement("div");
+      overlay.className = "photo-lightbox";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+
+      overlay.innerHTML = `
+        <div class="photo-lightbox-card">
+          <button type="button" class="pixel-btn small photo-lightbox-close" aria-label="Close photo">✕</button>
+          <div class="photo-lightbox-stage">
+            <button type="button" class="photo-lightbox-nav prev" aria-label="Previous photo">◀</button>
+            <img class="photo-lightbox-img" src="" alt="" />
+            <button type="button" class="photo-lightbox-nav next" aria-label="Next photo">▶</button>
+          </div>
+          <div class="photo-lightbox-info">
+            <div class="photo-lightbox-head">
+              <span class="photo-lightbox-title"></span>
+              <span class="photo-lightbox-count"></span>
+            </div>
+            <p class="photo-lightbox-caption"></p>
+          </div>
+        </div>
+      `;
+
+      const imgEl = overlay.querySelector(".photo-lightbox-img");
+      const titleEl = overlay.querySelector(".photo-lightbox-title");
+      const countEl = overlay.querySelector(".photo-lightbox-count");
+      const capEl = overlay.querySelector(".photo-lightbox-caption");
+
+      const show = (nextIdx) => {
+        idx = (nextIdx + validPhotos.length) % validPhotos.length;
+        const p = validPhotos[idx];
+        imgEl.src = p.src;
+        imgEl.alt = p.title || "Photo";
+        titleEl.textContent = p.title || "";
+        countEl.textContent = `${idx + 1} / ${validPhotos.length}`;
+        capEl.textContent = p.caption || "";
+      };
+
+      overlay.querySelector(".photo-lightbox-close").addEventListener("click", () => {
+        this.audio.playOpen();
+        this._closePhotoLightbox();
+      });
+      overlay.querySelector(".photo-lightbox-nav.prev").addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.audio.playOpen();
+        show(idx - 1);
+      });
+      overlay.querySelector(".photo-lightbox-nav.next").addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.audio.playOpen();
+        show(idx + 1);
+      });
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) {
+          this.audio.playOpen();
+          this._closePhotoLightbox();
+        }
+      });
+
+      show(idx);
+      document.body.appendChild(overlay);
+      this._photoLightbox = overlay;
     }
 
     _clearQuoteTimers() {
@@ -762,11 +843,12 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _renderGallery(section) {
+      const photos = section.photos || [];
       const grid = document.createElement("div");
       grid.className = "gallery-grid";
-      (section.photos || []).forEach((photo) => {
+      photos.forEach((photo, idx) => {
         const frame = document.createElement("figure");
-        frame.className = "photo-frame";
+        frame.className = photo.src ? "photo-frame has-photo" : "photo-frame";
         frame.style.margin = "0";
 
         const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
@@ -784,6 +866,24 @@ window.PixelWorld = window.PixelWorld || {};
           </div>
           <p class="photo-caption">${escapeHtml(photo.caption)}</p>
         `;
+
+        if (photo.src) {
+          frame.setAttribute("role", "button");
+          frame.setAttribute("tabindex", "0");
+          frame.setAttribute("aria-label", `View ${photo.title} full size`);
+          const open = () => {
+            this.audio.playOpen();
+            this._openPhotoLightbox(photos, idx);
+          };
+          frame.addEventListener("click", open);
+          frame.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              open();
+            }
+          });
+        }
+
         grid.appendChild(frame);
       });
       this.elModalBody.appendChild(grid);
