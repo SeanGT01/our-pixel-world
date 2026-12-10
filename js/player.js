@@ -248,10 +248,16 @@ window.PixelWorld = window.PixelWorld || {};
       // "Explore Together / Follow Me" couple walking mode
       this.followMode = false;
       this.followHeartTimer = 3.2;
+      this.holdWalkTime = 0;
+      this.lastHoldFacing = 1;
+      this.hasWalkedHolding = false;
     }
 
     toggleFollowMode() {
       this.followMode = !this.followMode;
+      if (!this.followMode) {
+        this.hasWalkedHolding = false;
+      }
       return this.followMode;
     }
 
@@ -889,10 +895,15 @@ window.PixelWorld = window.PixelWorld || {};
         }
       } else if (this.followMode && active.state !== STATES.SITTING) {
         // Explore Together: walk smoothly to partner, then move in lockstep hand-in-hand!
+        // Match couple_hold_walk.png visual layout (Sean left / Iza right when facing right, mirrored when left)
         const handHoldGap = 42;
+        const offsetSign = partner === this.girl ? 1 : -1;
         const desiredX = Math.max(
           CONFIG.WORLD_PADDING_LEFT,
-          Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT, active.x - active.facing * handHoldGap)
+          Math.min(
+            CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT,
+            active.x + active.facing * offsetSign * handHoldGap
+          )
         );
         const dx = desiredX - partner.x;
         const absDx = Math.abs(dx);
@@ -914,9 +925,15 @@ window.PixelWorld = window.PixelWorld || {};
           partner.vy = 0;
           partner.onGround = true;
           partner.facing = active.facing;
-          partner.state = Math.abs(active.vx) > 10 || absDx > 6 ? STATES.WALKING : STATES.IDLE;
+          const isMovingTogether = Math.abs(active.vx) > 10;
+          partner.state = isMovingTogether || absDx > 6 ? STATES.WALKING : STATES.IDLE;
 
-          if (partner.state === STATES.WALKING) {
+          if (isMovingTogether) {
+            const speedRatio = Math.max(0.55, Math.abs(active.vx) / CONFIG.MOVE_SPEED);
+            this.holdWalkTime += dt * speedRatio;
+            this.lastHoldFacing = active.vx > 0 ? 1 : -1;
+            this.hasWalkedHolding = true;
+
             this.followHeartTimer -= dt;
             if (this.followHeartTimer <= 0) {
               this.followHeartTimer = 3.8;
@@ -925,6 +942,7 @@ window.PixelWorld = window.PixelWorld || {};
           }
         } else if (absDx > 8) {
           // Still catching up from afar: walk briskly toward active character (no hands drawn yet)
+          this.hasWalkedHolding = false;
           const dir = Math.sign(dx);
           const speedMult = absDx > 160 ? 1.25 : 1.08;
           partner.applyMovement(dt, dir, speedMult);
@@ -935,6 +953,7 @@ window.PixelWorld = window.PixelWorld || {};
           partner.facing = active.facing;
         }
       } else {
+        this.hasWalkedHolding = false;
         partner.applyMovement(dt, 0, 1.0);
         if (!partner.onGround) {
           partner.state = STATES.JUMPING;
@@ -1114,7 +1133,7 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
 
-      // 2b. Holding Hands Idle (Together mode): use crisp HD holding-hands sprite (couple_hug frame 1)!
+      // 2b. Holding Hands (Together mode): dedicated HD sprites for BOTH walking & idle!
       const pairDist = Math.abs(this.boy.x - this.girl.x);
       const canHoldHands =
         this.followMode &&
@@ -1125,34 +1144,73 @@ window.PixelWorld = window.PixelWorld || {};
         this.girl.onGround &&
         this.boy.state !== STATES.SITTING &&
         this.girl.state !== STATES.SITTING &&
-        pairDist <= 48;
+        this.boy.catReactTimer <= 0 &&
+        this.girl.catReactTimer <= 0 &&
+        this.girl.reliefTimer <= 0 &&
+        pairDist <= 56;
+
+      const isWalkingHolding =
+        canHoldHands &&
+        (this.boy.state === STATES.WALKING || this.girl.state === STATES.WALKING);
+
+      if (isWalkingHolding && sprites.hasCoupleSheet("holdWalk")) {
+        const midX = (boyScreenX + girlScreenX) / 2;
+        const active = this.getActiveCharacter();
+        const holdFacing =
+          Math.abs(active.vx) > 10
+            ? active.vx > 0
+              ? 1
+              : -1
+            : this.hasWalkedHolding
+              ? this.lastHoldFacing
+              : active.facing;
+        const frameIdx = Math.floor(this.holdWalkTime * 7.5) % 4;
+        const walkBob = -Math.abs(Math.sin(this.holdWalkTime * 11)) * 2.2;
+        sprites.drawCoupleSheet(ctx, {
+          sheetKey: "holdWalk",
+          screenX: midX,
+          groundY: this.boy.groundY,
+          facing: holdFacing,
+          frameIdx,
+          offsetY: walkBob,
+          showBlush: false,
+        });
+        const label =
+          holdFacing === 1
+            ? `${this.boy.name} ♥ ${this.girl.name}`
+            : `${this.girl.name} ♥ ${this.boy.name}`;
+        sprites.drawNameTag(ctx, label, midX, this.boy.groundY - 156);
+        return;
+      }
 
       const bothIdleHolding =
         canHoldHands &&
         this.boy.state === STATES.IDLE &&
         this.girl.state === STATES.IDLE &&
-        this.boy.catReactTimer <= 0 &&
-        this.girl.catReactTimer <= 0 &&
-        this.girl.reliefTimer <= 0 &&
         sprites.hasCoupleSheet("hug");
 
       if (bothIdleHolding) {
         const midX = (boyScreenX + girlScreenX) / 2;
-        const boyOnLeft = this.boy.x <= this.girl.x;
+        const holdFacing = this.hasWalkedHolding
+          ? this.lastHoldFacing
+          : this.boy.x <= this.girl.x
+            ? 1
+            : -1;
         const breath = Math.sin(time * 2.4);
         sprites.drawCoupleSheet(ctx, {
           sheetKey: "hug",
           screenX: midX,
           groundY: this.boy.groundY,
-          facing: boyOnLeft ? 1 : -1,
+          facing: holdFacing,
           frameIdx: 1, // Official HD Sean & Iza standing together holding hands!
           scaleX: 1 - breath * 0.006,
           scaleY: 1 + breath * 0.01,
           showBlush: false,
         });
-        const label = boyOnLeft
-          ? `${this.boy.name} ♥ ${this.girl.name}`
-          : `${this.girl.name} ♥ ${this.boy.name}`;
+        const label =
+          holdFacing === 1
+            ? `${this.boy.name} ♥ ${this.girl.name}`
+            : `${this.girl.name} ♥ ${this.boy.name}`;
         sprites.drawNameTag(ctx, label, midX, this.boy.groundY - 156);
         return;
       }
