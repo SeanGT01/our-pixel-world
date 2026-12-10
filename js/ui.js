@@ -707,6 +707,8 @@ window.PixelWorld = window.PixelWorld || {};
           <div class="photo-lightbox-stage">
             <button type="button" class="photo-lightbox-nav prev" aria-label="Previous photo">◀</button>
             <img class="photo-lightbox-img" src="" alt="" />
+            <img class="photo-lightbox-pixel-overlay" src="" alt="" aria-hidden="true" />
+            <div class="photo-lightbox-shimmer" aria-hidden="true"></div>
             <button type="button" class="photo-lightbox-nav next" aria-label="Next photo">▶</button>
             <div class="photo-lightbox-heart-pop" aria-hidden="true">♥</div>
             <div class="photo-lightbox-progress"><span class="photo-lightbox-progress-bar"></span></div>
@@ -725,6 +727,8 @@ window.PixelWorld = window.PixelWorld || {};
 
       const stageEl = overlay.querySelector(".photo-lightbox-stage");
       const imgEl = overlay.querySelector(".photo-lightbox-img");
+      const pixelOverlayEl = overlay.querySelector(".photo-lightbox-pixel-overlay");
+      const shimmerEl = overlay.querySelector(".photo-lightbox-shimmer");
       const dateEl = overlay.querySelector(".photo-lightbox-date");
       const countEl = overlay.querySelector(".photo-lightbox-count");
       const playBtn = overlay.querySelector(".photo-lightbox-play");
@@ -732,6 +736,8 @@ window.PixelWorld = window.PixelWorld || {};
       const heartPopEl = overlay.querySelector(".photo-lightbox-heart-pop");
       const progressBar = overlay.querySelector(".photo-lightbox-progress-bar");
       const dotEls = Array.from(overlay.querySelectorAll(".photo-lightbox-dot"));
+      let revealTimer = null;
+      let showSeq = 0;
 
       const syncFavBtn = () => {
         const p = validPhotos[idx];
@@ -779,14 +785,58 @@ window.PixelWorld = window.PixelWorld || {};
         }, SLIDE_MS);
       };
 
+      const startRevealAnim = () => {
+        pixelOverlayEl.classList.remove("revealing", "hidden-overlay");
+        shimmerEl.classList.remove("sweeping");
+        imgEl.classList.remove("photo-reveal-bloom");
+        void pixelOverlayEl.offsetWidth;
+        pixelOverlayEl.classList.add("revealing");
+        shimmerEl.classList.add("sweeping");
+        imgEl.classList.add("photo-reveal-bloom");
+      };
+
       const show = (nextIdx, showOpts = {}) => {
         idx = (nextIdx + validPhotos.length) % validPhotos.length;
         const p = validPhotos[idx];
-        imgEl.classList.remove("photo-fade");
-        void imgEl.offsetWidth;
+        showSeq += 1;
+        const mySeq = showSeq;
+        if (revealTimer) {
+          window.clearTimeout(revealTimer);
+          revealTimer = null;
+        }
+
+        imgEl.classList.remove("photo-fade", "photo-reveal-bloom");
+        pixelOverlayEl.classList.remove("revealing", "hidden-overlay");
+        shimmerEl.classList.remove("sweeping");
+
+        if (p.pixelSrc) {
+          pixelOverlayEl.src = p.pixelSrc;
+          pixelOverlayEl.style.display = "block";
+        } else {
+          pixelOverlayEl.style.display = "none";
+        }
+
+        const triggerWhenReady = () => {
+          if (mySeq !== showSeq || !this._photoLightbox) return;
+          if (p.pixelSrc) {
+            // Brief beat on the crisp pixel-art photo, then sweep-reveal into the real photo!
+            revealTimer = window.setTimeout(() => {
+              if (mySeq !== showSeq || !this._photoLightbox) return;
+              startRevealAnim();
+            }, 190);
+          } else {
+            imgEl.classList.add("photo-fade");
+          }
+        };
+
+        imgEl.onload = triggerWhenReady;
         imgEl.src = p.src;
         imgEl.alt = p.date || `Photo ${idx + 1}`;
-        imgEl.classList.add("photo-fade");
+        if (imgEl.complete && imgEl.naturalWidth > 0) {
+          imgEl.onload = null;
+          triggerWhenReady();
+        }
+
         dateEl.textContent = p.date || "";
         dateEl.style.display = p.date ? "" : "none";
         countEl.textContent = `${idx + 1} / ${validPhotos.length}`;
@@ -947,6 +997,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       this._lightboxCleanup = () => {
         if (slideTimer) window.clearInterval(slideTimer);
+        if (revealTimer) window.clearTimeout(revealTimer);
         window.removeEventListener("keydown", onKeyDown);
       };
 
@@ -1232,8 +1283,9 @@ window.PixelWorld = window.PixelWorld || {};
           const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
           const label = photo.date || `Photo ${idx + 1}`;
           const isFav = photo.src ? this.favoritePhotos.has(photo.src) : false;
-          const visualHtml = photo.src
-            ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(label)}" loading="lazy" />`
+          const thumbSrc = photo.pixelSrc || photo.src;
+          const visualHtml = thumbSrc
+            ? `<img class="${photo.pixelSrc ? "photo-pixel-thumb" : ""}" src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(label)}" loading="lazy" />`
             : `<span aria-hidden="true">${escapeHtml(photo.placeholderEmoji || "📷")}</span>`;
 
           frame.innerHTML = `

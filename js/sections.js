@@ -22,10 +22,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.jarImg = new Image();
       this.jarImg.src = "assets/sprites/quote_jar.png?v=16";
 
-      // Preload up to 3 real gallery photos for tiny pixel Polaroid previews on the in-world trellis
+      // Preload up to 3 real gallery photos (pixel-art versions) for tiny Polaroid previews on the in-world trellis
       const gallerySec = this.sections.find((s) => s.id === "gallery" || s.theme === "gallery");
       const previewSources = (gallerySec?.photos || [])
-        .map((p) => p && p.src)
+        .map((p) => p && (p.pixelSrc || p.src))
         .filter(Boolean)
         .slice(0, 3);
       this.photoWallThumbs = previewSources.map((src) => {
