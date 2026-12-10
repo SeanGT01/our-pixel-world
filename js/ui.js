@@ -1173,7 +1173,7 @@ window.PixelWorld = window.PixelWorld || {};
           frame.style.setProperty("--delay", `${idx * 45}ms`);
 
           const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
-          const label = photo.date || `Photo ${idx + 1}`;
+          const label = `Photo ${idx + 1}`;
           const isFav = photo.src ? this.favoritePhotos.has(photo.src) : false;
           const visualHtml = photo.src
             ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(label)}" loading="lazy" />`
@@ -1184,14 +1184,11 @@ window.PixelWorld = window.PixelWorld || {};
             <div class="photo-visual" style="background: linear-gradient(135deg, ${c1}, ${c2});">
               ${visualHtml}
             </div>
-            <div class="photo-meta">
-              <span class="photo-date">${escapeHtml(label)}</span>
-              ${
-                photo.src
-                  ? `<button type="button" class="photo-fav-btn ${isFav ? "active" : ""}" aria-label="Favorite ${escapeHtml(label)}" aria-pressed="${isFav}">♥</button>`
-                  : ""
-              }
-            </div>
+            ${
+              photo.src
+                ? `<div class="photo-meta"><button type="button" class="photo-fav-btn ${isFav ? "active" : ""}" aria-label="Favorite ${escapeHtml(label)}" aria-pressed="${isFav}">♥</button></div>`
+                : ""
+            }
           `;
 
           const favBtn = frame.querySelector(".photo-fav-btn");

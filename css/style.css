@@ -1236,16 +1236,9 @@ body.force-touch #controls-hint {
 
 .photo-meta {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
   padding: 1px 2px 0;
-  gap: 6px;
-}
-
-.photo-date {
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  color: #b5456c;
 }
 
 .photo-fav-btn {

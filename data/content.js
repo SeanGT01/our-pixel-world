@@ -201,61 +201,51 @@ window.SITE_CONTENT = {
       intro: "Some of my favorite moments with you, Bebe ♥ Tap any photo to view it closer.",
       photos: [
         {
-          date: "Memory #1",
           src: "assets/photos/photo01.jpg",
           placeholderGradient: ["#ffcad4", "#f4acb7"],
           placeholderEmoji: "🌸",
         },
         {
-          date: "Memory #2",
           src: "assets/photos/photo02.jpg",
           placeholderGradient: ["#fde2e4", "#fad2e1"],
           placeholderEmoji: "😝",
         },
         {
-          date: "Memory #3",
           src: "assets/photos/photo03.jpg",
           placeholderGradient: ["#c7f9cc", "#a7f3d0"],
           placeholderEmoji: "🌿",
         },
         {
-          date: "Memory #4",
           src: "assets/photos/photo04.jpg",
           placeholderGradient: ["#ffd6a5", "#ffadad"],
           placeholderEmoji: "😘",
         },
         {
-          date: "Memory #5",
           src: "assets/photos/photo05.jpg",
           placeholderGradient: ["#cdb4db", "#ffc8dd"],
           placeholderEmoji: "👀",
         },
         {
-          date: "Memory #6",
           src: "assets/photos/photo06.jpg",
           placeholderGradient: ["#ffcad4", "#fde2e4"],
           placeholderEmoji: "🌷",
         },
         {
-          date: "Memory #7",
           src: "assets/photos/photo07.jpg",
           placeholderGradient: ["#e0c3fc", "#ffcad4"],
           placeholderEmoji: "📸",
         },
         {
-          date: "Memory #8",
           src: "assets/photos/photo08.jpg",
           placeholderGradient: ["#fff3b0", "#ffd6a5"],
           placeholderEmoji: "🧋",
         },
         {
-          date: "Memory #9",
           src: "assets/photos/photo09.jpg",
           placeholderGradient: ["#ffadad", "#ffc8dd"],
           placeholderEmoji: "✨",
         },
         {
-          date: "Memory #10",
           src: "assets/photos/photo10.jpg",
           placeholderGradient: ["#ffd6a5", "#ffcad4"],
           placeholderEmoji: "♥",
