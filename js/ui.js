@@ -106,6 +106,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Persistent background YouTube mini-player elements & state
       this.elYtMini = document.getElementById("yt-mini-player");
+      this.elYtMiniDragHandle = document.getElementById("yt-mini-drag-handle");
       this.elYtMiniHost = document.getElementById("yt-mini-iframe-host");
       this.elYtMiniTitle = document.getElementById("yt-mini-title");
       this.elYtMiniArtist = document.getElementById("yt-mini-artist");
@@ -375,11 +376,144 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.elYtMiniCollapse) {
           this.elYtMiniCollapse.textContent = this._ytCompact ? "▴" : "▾";
         }
+        window.requestAnimationFrame(() => this._clampYtMiniPosition());
       });
       this.elYtMiniStop?.addEventListener("click", () => {
         this.audio.playOpen?.();
         this.stopBackgroundYouTube();
       });
+
+      this._bindYtMiniDrag();
+      window.addEventListener("resize", () => this._clampYtMiniPosition());
+      window.addEventListener("orientationchange", () => {
+        window.setTimeout(() => this._clampYtMiniPosition(), 200);
+      });
+    }
+
+    _getYtSafeDefaultPos() {
+      const el = this.elYtMini;
+      const parent = el?.parentElement;
+      if (!el || !parent) return { left: 10, top: 82 };
+      const pRect = parent.getBoundingClientRect();
+      const hud = document.getElementById("hud-top");
+      const hudBottom = hud ? Math.max(0, hud.getBoundingClientRect().bottom - pRect.top) : 64;
+      const w = el.offsetWidth || 214;
+      return {
+        left: Math.max(8, pRect.width - w - 10),
+        top: Math.max(10, Math.round(hudBottom + 10)),
+      };
+    }
+
+    _applyYtMiniPosition(left, top, save = false) {
+      const el = this.elYtMini;
+      const parent = el?.parentElement;
+      if (!el || !parent || el.classList.contains("hidden")) return;
+      const pW = parent.clientWidth || window.innerWidth;
+      const pH = parent.clientHeight || window.innerHeight;
+      const w = el.offsetWidth || 214;
+      const h = el.offsetHeight || 48;
+      const pad = 6;
+      const clampedLeft = Math.round(Math.max(pad, Math.min(pW - w - pad, left)));
+      const clampedTop = Math.round(Math.max(pad, Math.min(pH - h - pad, top)));
+      el.style.left = `${clampedLeft}px`;
+      el.style.top = `${clampedTop}px`;
+      el.style.right = "auto";
+      el.style.bottom = "auto";
+      this._ytPos = { left: clampedLeft, top: clampedTop };
+      if (save) {
+        try {
+          window.localStorage.setItem("pixelLoveWorld_ytPos", JSON.stringify(this._ytPos));
+        } catch (_) {}
+      }
+    }
+
+    _clampYtMiniPosition() {
+      if (!this.elYtMini || this.elYtMini.classList.contains("hidden")) return;
+      if (this._ytPos) {
+        this._applyYtMiniPosition(this._ytPos.left, this._ytPos.top, false);
+      } else {
+        const def = this._getYtSafeDefaultPos();
+        this._applyYtMiniPosition(def.left, def.top, false);
+      }
+    }
+
+    _positionYtMiniInitial() {
+      if (!this.elYtMini || this.elYtMini.classList.contains("hidden")) return;
+      if (this._ytPos) {
+        this._applyYtMiniPosition(this._ytPos.left, this._ytPos.top, false);
+        return;
+      }
+      let saved = null;
+      try {
+        const raw = window.localStorage.getItem("pixelLoveWorld_ytPos");
+        if (raw) saved = JSON.parse(raw);
+      } catch (_) {}
+      if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+        this._applyYtMiniPosition(saved.left, saved.top, false);
+      } else {
+        const def = this._getYtSafeDefaultPos();
+        this._applyYtMiniPosition(def.left, def.top, false);
+      }
+    }
+
+    _bindYtMiniDrag() {
+      const el = this.elYtMini;
+      if (!el) return;
+
+      let dragging = false;
+      let pointerId = null;
+      let startX = 0;
+      let startY = 0;
+      let origLeft = 0;
+      let origTop = 0;
+
+      const onDown = (e) => {
+        // Don't hijack button or link clicks inside the mini-player
+        if (e.target.closest("button, a, iframe")) return;
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+        const parent = el.parentElement;
+        if (!parent) return;
+
+        const pRect = parent.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        dragging = true;
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = elRect.left - pRect.left;
+        origTop = elRect.top - pRect.top;
+
+        el.classList.add("dragging");
+        try {
+          el.setPointerCapture(pointerId);
+        } catch (_) {}
+        e.preventDefault();
+      };
+
+      const onMove = (e) => {
+        if (!dragging || e.pointerId !== pointerId) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        this._applyYtMiniPosition(origLeft + dx, origTop + dy, false);
+      };
+
+      const onEnd = (e) => {
+        if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
+        dragging = false;
+        el.classList.remove("dragging");
+        try {
+          if (pointerId !== null) el.releasePointerCapture(pointerId);
+        } catch (_) {}
+        pointerId = null;
+        if (this._ytPos) {
+          this._applyYtMiniPosition(this._ytPos.left, this._ytPos.top, true);
+        }
+      };
+
+      el.addEventListener("pointerdown", onDown);
+      el.addEventListener("pointermove", onMove);
+      el.addEventListener("pointerup", onEnd);
+      el.addEventListener("pointercancel", onEnd);
     }
 
     hideIntro() {
@@ -1995,8 +2129,12 @@ window.PixelWorld = window.PixelWorld || {};
       this._ytActiveIdx = nextIdx;
       this.audio.pauseBgmForExternal?.();
 
-      // Update floating mini-player UI immediately
+      // Update floating mini-player UI immediately & place cleanly below HUD (or saved spot)
+      const wasHidden = this.elYtMini.classList.contains("hidden");
       this.elYtMini.classList.remove("hidden");
+      if (wasHidden) {
+        window.requestAnimationFrame(() => this._positionYtMiniInitial());
+      }
       if (this.elYtMiniTitle) this.elYtMiniTitle.textContent = track.title;
       if (this.elYtMiniArtist) this.elYtMiniArtist.textContent = track.artist || "";
       if (this.elYtMiniLink) {

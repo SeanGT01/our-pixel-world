@@ -1797,10 +1797,10 @@ body.force-touch #controls-hint {
   line-height: 1.4;
 }
 
-/* Floating Persistent Background Mini-Player (tucked cleanly in upper-right sky!) */
+/* Floating Persistent Background Mini-Player (freely draggable anywhere!) */
 #yt-mini-player {
   position: absolute;
-  top: max(62px, calc(56px + env(safe-area-inset-top)));
+  top: max(76px, calc(70px + env(safe-area-inset-top)));
   right: max(10px, env(safe-area-inset-right));
   width: 214px;
   background: rgba(28, 17, 44, 0.94);
@@ -1813,7 +1813,19 @@ body.force-touch #controls-hint {
   flex-direction: column;
   gap: 6px;
   backdrop-filter: blur(6px);
-  transition: width 0.18s ease, padding 0.18s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: width 0.18s ease, padding 0.18s ease, box-shadow 0.15s ease;
+}
+
+#yt-mini-player.dragging {
+  box-shadow: 0 12px 30px rgba(255, 117, 151, 0.35), 0 0 0 2px var(--accent-gold);
+  border-color: var(--accent-gold);
+  transition: none;
+}
+
+#yt-mini-player.dragging .yt-mini-video-wrap {
+  pointer-events: none;
 }
 
 #yt-mini-player.hidden {
@@ -1846,8 +1858,28 @@ body.force-touch #controls-hint {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+#yt-mini-player.dragging .yt-mini-info-bar {
+  cursor: grabbing;
+}
+
+.yt-mini-grip {
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: -1px;
+  padding: 2px 1px;
+  flex-shrink: 0;
+}
+
+.yt-mini-info-bar:hover .yt-mini-grip,
+#yt-mini-player.dragging .yt-mini-grip {
+  color: var(--accent-gold);
 }
 
 .yt-mini-text {
@@ -1950,15 +1982,15 @@ body.force-touch #controls-hint {
   display: none;
 }
 
-/* Mobile Portrait & Landscape: ultra-compact horizontal pill taking minimal sky space! */
+/* Mobile Portrait & Landscape: ultra-compact horizontal pill well below top HUD! */
 @media (max-width: 760px), (max-height: 520px) {
   #yt-mini-player {
-    top: max(50px, calc(46px + env(safe-area-inset-top)));
-    right: max(6px, env(safe-area-inset-right));
+    top: max(74px, calc(68px + env(safe-area-inset-top)));
+    right: max(8px, env(safe-area-inset-right));
     flex-direction: row;
     align-items: center;
     width: auto;
-    max-width: min(244px, calc(100vw - 14px));
+    max-width: min(252px, calc(100vw - 16px));
     padding: 4px 6px;
     gap: 6px;
     border-radius: 10px;
