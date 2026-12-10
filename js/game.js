@@ -15,6 +15,7 @@ window.PixelWorld = window.PixelWorld || {};
     ParticleSystem,
     CoupleController,
     CompanionCat,
+    RoamingDog,
     ParkBench,
     TakoyakiStall,
     WorldRenderer,
@@ -55,6 +56,38 @@ window.PixelWorld = window.PixelWorld || {};
       this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
       this.cat = new CompanionCat(this.groundY, this.audio, this.particles, this.content);
+      this.dogs = RoamingDog
+        ? [
+            new RoamingDog({
+              id: "chope",
+              name: "Chope",
+              prefix: "chope",
+              startX: 740,
+              minX: CONFIG.WORLD_PADDING_LEFT + 60,
+              maxX: 2550,
+              groundY: this.groundY,
+              audio: this.audio,
+              particles: this.particles,
+              barkPitch: 0.96,
+              walkSpeed: 112,
+              startFacing: -1,
+            }),
+            new RoamingDog({
+              id: "panda",
+              name: "Panda",
+              prefix: "panda",
+              startX: 1460,
+              minX: 980,
+              maxX: CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 80,
+              groundY: this.groundY,
+              audio: this.audio,
+              particles: this.particles,
+              barkPitch: 1.12,
+              walkSpeed: 118,
+              startFacing: 1,
+            }),
+          ]
+        : [];
 
       this.ui = new UIManager(this.content, this.audio, {
         onStart: () => {
@@ -143,6 +176,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.groundY = this.viewH - this.groundHeight;
       this.couple.setGroundY(this.groundY);
       this.cat.setGroundY(this.groundY);
+      this.dogs.forEach((d) => d.setGroundY(this.groundY));
       this._clampCamera();
     }
 
@@ -188,6 +222,16 @@ window.PixelWorld = window.PixelWorld || {};
             this.couple.reactToCat(this.cat);
           }
           return;
+        }
+        for (let i = 0; i < this.dogs.length; i++) {
+          const dog = this.dogs[i];
+          if (dog.hitTest(sx, sy, this.cameraX)) {
+            this.audio.unlock();
+            if (dog.pet()) {
+              this.couple.reactToDog(dog);
+            }
+            return;
+          }
         }
         const active = this.couple.getActiveCharacter();
         if (
@@ -380,6 +424,9 @@ window.PixelWorld = window.PixelWorld || {};
         this.couple.isBothSitting(),
         this.bench.worldX
       );
+      for (let i = 0; i < this.dogs.length; i++) {
+        this.dogs[i].update(dt, this.cameraX, this.viewW);
+      }
 
       // Update ambient & burst particles
       this.particles.update(dt, this.viewH, this.groundHeight);
@@ -458,9 +505,12 @@ window.PixelWorld = window.PixelWorld || {};
         this.takoyaki.isNear(active.x);
       this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, showTakoyakiPrompt);
 
-      // 5. Pixel characters & companion kitty
+      // 5. Pixel characters, companion kitty & autonomous roaming dogs
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
       this.cat.draw(ctx, this.sprites, this.cameraX);
+      for (let i = 0; i < this.dogs.length; i++) {
+        this.dogs[i].draw(ctx, this.sprites, this.cameraX);
+      }
 
       // 6. Heart bursts, sparkles, dust, and floating love messages
       this.particles.drawEffects(ctx, this.cameraX, this.viewW);

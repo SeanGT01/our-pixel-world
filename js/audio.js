@@ -392,6 +392,27 @@ window.PixelWorld = window.PixelWorld || {};
       osc.stop(now + 0.3);
     }
 
+    playBark(pitch = 1.0) {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      // Cute cheerful soft pixel puppy "arf!" bark
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(340 * pitch, now);
+      osc.frequency.exponentialRampToValueAtTime(540 * pitch, now + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(250 * pitch, now + 0.13);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.145);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
     playSurprise() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

@@ -117,6 +117,22 @@ window.SITE_CONTENT = {
     ],
   },
 
+  // ---- Character Reactions When Petting Chope & Panda ----
+  dogReactions: {
+    girl: [
+      "Aww {dog}!! Good baby!! 🐾♥",
+      "Look at {dog}'s fluffy tail wagging!! ♥",
+      "Who's a good doggo, {dog}?! ♥",
+      "Sooo cute, {dog}!! 🐾",
+    ],
+    boy: [
+      "Good boy, {dog}! 🐾",
+      "Haha look at {dog} go!! ♥",
+      "Hey there, {dog}! 🐾♥",
+      "Fluffiest pup ever, {dog}! ♥",
+    ],
+  },
+
   // ---- Character Reactions When Eating Takoyaki ----
   takoyakiReactions: {
     girl: [

@@ -521,6 +521,32 @@ window.PixelWorld = window.PixelWorld || {};
       this.particles.spawnHearts(active.x, active.y - 142, 4, false);
     }
 
+    /** Trigger adorable reaction on active character when petting Chope or Panda */
+    reactToDog(dog) {
+      if (!dog) return;
+      const active = this.getActiveCharacter();
+
+      if (active.state === STATES.IDLE || active.state === STATES.WALKING) {
+        const dx = dog.x - active.x;
+        if (Math.abs(dx) > 10 && Math.abs(dx) < 420) {
+          active.facing = dx > 0 ? 1 : -1;
+        }
+        active.landingSquash = 0.12;
+      }
+      active.catReactTimer = 1.6;
+
+      const pools = this.content.dogReactions || {};
+      const lines =
+        (active.id === "girl" ? pools.girl : pools.boy) ||
+        ["Aww {dog}!! ♥", "Good pup, {dog}! 🐾"];
+      const raw = lines[Math.floor(Math.random() * lines.length)];
+      const line = raw.replace(/\{dog\}/g, dog.name || "pup");
+
+      const bubbleY = active.y - (active.state === STATES.SITTING ? 164 : 176);
+      this.particles.spawnFloatingText(active.x, bubbleY, line, "#ffe3ec");
+      this.particles.spawnHearts(active.x, active.y - 142, 4, false);
+    }
+
     /** Trigger the next sweet couple bench conversation pop-up */
     triggerBenchChat() {
       if (!this.isBothSitting()) return false;
