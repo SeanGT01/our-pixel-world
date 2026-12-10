@@ -14,7 +14,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=31" />
+  <link rel="stylesheet" href="css/style.css?v=32" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -108,6 +108,29 @@
 
     <!-- Temporary Status Banner (Piggyback / Switch / Toast) -->
     <div id="status-banner" role="status" aria-live="polite"></div>
+
+    <!-- Persistent Background YouTube Mini-Player (ultra-compact on mobile!) -->
+    <aside id="yt-mini-player" class="hidden" aria-label="Now playing music">
+      <div class="yt-mini-video-wrap" id="yt-mini-video-wrap">
+        <div id="yt-mini-iframe-host"></div>
+      </div>
+      <div class="yt-mini-info-bar">
+        <div class="yt-mini-text">
+          <span class="yt-mini-note" aria-hidden="true">♪</span>
+          <div class="yt-mini-titles">
+            <div class="yt-mini-title" id="yt-mini-title">Our Playlist</div>
+            <div class="yt-mini-artist" id="yt-mini-artist"></div>
+          </div>
+        </div>
+        <div class="yt-mini-controls">
+          <button id="yt-mini-prev" class="yt-mini-btn" type="button" title="Previous song">⏮</button>
+          <button id="yt-mini-next" class="yt-mini-btn" type="button" title="Next song">⏭</button>
+          <button id="yt-mini-collapse" class="yt-mini-btn" type="button" title="Toggle compact player">▾</button>
+          <a id="yt-mini-link" class="yt-mini-btn" href="#" target="_blank" rel="noopener noreferrer" title="Open on YouTube">↗</a>
+          <button id="yt-mini-stop" class="yt-mini-btn stop" type="button" title="Stop music">✕</button>
+        </div>
+      </div>
+    </aside>
 
     <!-- Proximity Couple Interaction Menu (appears when close to partner) -->
     <div id="couple-menu" class="hidden" role="region" aria-label="Couple interactions">
@@ -258,7 +281,7 @@
   </div>
 
   <!-- Editable Content Data -->
-  <script defer src="data/content.js?v=43"></script>
+  <script defer src="data/content.js?v=44"></script>
 
   <!-- Modular Vanilla JS Game Scripts (classic defer so file:// and GitHub Pages both work cleanly) -->
   <script defer src="js/config.js?v=20"></script>
@@ -276,7 +299,7 @@
   <script defer src="js/takoyaki.js?v=2"></script>
   <script defer src="js/sections.js?v=26"></script>
   <script defer src="js/celebration.js?v=18"></script>
-  <script defer src="js/ui.js?v=35"></script>
+  <script defer src="js/ui.js?v=36"></script>
   <script defer src="js/game.js?v=32"></script>
 </body>
 </html>

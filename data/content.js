@@ -396,7 +396,7 @@ window.SITE_CONTENT = {
       promptText: "Listen to Our Playlist",
       worldX: 3140,
       theme: "playlist",
-      intro: "Songs that remind me of you, Bebe ♥ Tap any song below to play it right here!",
+      intro: "Songs that remind me of you, Bebe ♥",
       embedUrl: null,
       tracks: [
         {

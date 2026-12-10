@@ -104,6 +104,26 @@ window.PixelWorld = window.PixelWorld || {};
       this.elRotateHint = document.getElementById("rotate-hint");
       this.elBtnDismissRotate = document.getElementById("btn-dismiss-rotate");
 
+      // Persistent background YouTube mini-player elements & state
+      this.elYtMini = document.getElementById("yt-mini-player");
+      this.elYtMiniHost = document.getElementById("yt-mini-iframe-host");
+      this.elYtMiniTitle = document.getElementById("yt-mini-title");
+      this.elYtMiniArtist = document.getElementById("yt-mini-artist");
+      this.elYtMiniPrev = document.getElementById("yt-mini-prev");
+      this.elYtMiniNext = document.getElementById("yt-mini-next");
+      this.elYtMiniCollapse = document.getElementById("yt-mini-collapse");
+      this.elYtMiniLink = document.getElementById("yt-mini-link");
+      this.elYtMiniStop = document.getElementById("yt-mini-stop");
+
+      this._ytTracks = [];
+      this._ytActiveIdx = -1;
+      this._ytPlayer = null;
+      this._ytIframe = null;
+      this._ytApiState = "idle"; // "idle" | "loading" | "ready"
+      this._ytPendingVideoId = null;
+      this._ytModalSync = null;
+      this._ytCompact = false;
+
       this._hydrateIntro();
       this._bindEvents();
     }
@@ -336,6 +356,29 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.elBtnDismissRotate?.addEventListener("click", () => {
         this.elRotateHint?.classList.add("dismissed");
+      });
+
+      // Persistent YouTube Mini-Player controls
+      this.elYtMiniPrev?.addEventListener("click", () => {
+        if (!this._ytTracks.length) return;
+        this.audio.playOpen?.();
+        this._playYouTubeTrack(this._ytActiveIdx - 1);
+      });
+      this.elYtMiniNext?.addEventListener("click", () => {
+        if (!this._ytTracks.length) return;
+        this.audio.playOpen?.();
+        this._playYouTubeTrack(this._ytActiveIdx + 1);
+      });
+      this.elYtMiniCollapse?.addEventListener("click", () => {
+        this._ytCompact = !this._ytCompact;
+        this.elYtMini?.classList.toggle("compact", this._ytCompact);
+        if (this.elYtMiniCollapse) {
+          this.elYtMiniCollapse.textContent = this._ytCompact ? "▴" : "▾";
+        }
+      });
+      this.elYtMiniStop?.addEventListener("click", () => {
+        this.audio.playOpen?.();
+        this.stopBackgroundYouTube();
       });
     }
 
@@ -678,13 +721,13 @@ window.PixelWorld = window.PixelWorld || {};
         this._arcadeCleanup();
         this._arcadeCleanup = null;
       }
-      if (this._playlistCleanup) {
-        this._playlistCleanup();
-        this._playlistCleanup = null;
-      }
+      this._ytModalSync = null;
       this.modalOpen = false;
       this.elModalBackdrop?.classList.add("hidden");
-      this.audio.stopPlaylistTrack();
+      // Keep YouTube background music playing if active; only stop non-YouTube preview tracks
+      if (this._ytActiveIdx < 0) {
+        this.audio.stopPlaylistTrack();
+      }
       this._clearQuoteTimers();
       this.quoteAnimating = false;
       this.callbacks.onModalToggle?.(false);
@@ -1908,6 +1951,171 @@ window.PixelWorld = window.PixelWorld || {};
       showLetter(0);
     }
 
+    _ensureYouTubeApi(onReady) {
+      if (window.YT && window.YT.Player) {
+        this._ytApiState = "ready";
+        onReady();
+        return;
+      }
+      if (this._ytApiState === "loading") {
+        const prevCb = this._ytApiReadyCb;
+        this._ytApiReadyCb = () => {
+          prevCb?.();
+          onReady();
+        };
+        return;
+      }
+      this._ytApiState = "loading";
+      this._ytApiReadyCb = onReady;
+
+      const prevGlobal = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevGlobal === "function") prevGlobal();
+        this._ytApiState = "ready";
+        const cb = this._ytApiReadyCb;
+        this._ytApiReadyCb = null;
+        cb?.();
+      };
+
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      script.onerror = () => {
+        this._ytApiState = "failed";
+      };
+      document.head.appendChild(script);
+    }
+
+    _playYouTubeTrack(idx) {
+      if (!this._ytTracks.length || !this.elYtMini || !this.elYtMiniHost) return;
+      const nextIdx = ((idx % this._ytTracks.length) + this._ytTracks.length) % this._ytTracks.length;
+      const track = this._ytTracks[nextIdx];
+      if (!track || !track.youtubeId) return;
+
+      this._ytActiveIdx = nextIdx;
+      this.audio.pauseBgmForExternal?.();
+
+      // Update floating mini-player UI immediately
+      this.elYtMini.classList.remove("hidden");
+      if (this.elYtMiniTitle) this.elYtMiniTitle.textContent = track.title;
+      if (this.elYtMiniArtist) this.elYtMiniArtist.textContent = track.artist || "";
+      if (this.elYtMiniLink) {
+        this.elYtMiniLink.href =
+          track.externalUrl || `https://www.youtube.com/watch?v=${track.youtubeId}`;
+      }
+
+      const videoId = track.youtubeId;
+
+      // Prefer official YT.Player API for seamless auto-advance on song end, with clean iframe fallback
+      if (this._ytPlayer && typeof this._ytPlayer.loadVideoById === "function") {
+        try {
+          this._ytPlayer.loadVideoById(videoId);
+        } catch (_) {
+          this._loadPlainYouTubeIframe(videoId);
+        }
+      } else if (window.YT && window.YT.Player && window.location.protocol !== "file:") {
+        this._mountYouTubeApiPlayer(videoId);
+      } else {
+        this._loadPlainYouTubeIframe(videoId);
+        if (this._ytApiState !== "failed" && window.location.protocol !== "file:") {
+          this._ytPendingVideoId = videoId;
+          this._ensureYouTubeApi(() => {
+            if (this._ytActiveIdx < 0 || !this._ytPendingVideoId) return;
+            this._mountYouTubeApiPlayer(this._ytPendingVideoId);
+          });
+        }
+      }
+
+      this._ytModalSync?.();
+    }
+
+    _loadPlainYouTubeIframe(videoId) {
+      if (!this.elYtMiniHost) return;
+      if (!this._ytIframe) {
+        this.elYtMiniHost.innerHTML = "";
+        const iframe = document.createElement("iframe");
+        iframe.className = "yt-mini-iframe";
+        iframe.title = "Our Playlist YouTube Player";
+        iframe.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+        iframe.allowFullscreen = true;
+        this.elYtMiniHost.appendChild(iframe);
+        this._ytIframe = iframe;
+      }
+      const params = new URLSearchParams({
+        autoplay: "1",
+        rel: "0",
+        modestbranding: "1",
+        playsinline: "1",
+      });
+      this._ytIframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+    }
+
+    _mountYouTubeApiPlayer(videoId) {
+      if (!this.elYtMiniHost || !window.YT || !window.YT.Player) return;
+      // Avoid recreating if already mounted
+      if (this._ytPlayer) return;
+      this.elYtMiniHost.innerHTML = "";
+      this._ytIframe = null;
+      const target = document.createElement("div");
+      target.id = "yt-api-target";
+      this.elYtMiniHost.appendChild(target);
+
+      try {
+        this._ytPlayer = new window.YT.Player(target, {
+          videoId,
+          width: "100%",
+          height: "100%",
+          playerVars: {
+            autoplay: 1,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: (e) => {
+              try {
+                e.target.playVideo();
+              } catch (_) {}
+            },
+            onStateChange: (e) => {
+              // Automatically advance to the next song when a track finishes!
+              if (e.data === 0 && this._ytActiveIdx >= 0 && this._ytTracks.length) {
+                this._playYouTubeTrack(this._ytActiveIdx + 1);
+              }
+            },
+          },
+        });
+      } catch (_) {
+        this._ytPlayer = null;
+        this._loadPlainYouTubeIframe(videoId);
+      }
+    }
+
+    stopBackgroundYouTube() {
+      this._ytActiveIdx = -1;
+      this._ytPendingVideoId = null;
+      if (this._ytPlayer) {
+        try {
+          this._ytPlayer.stopVideo?.();
+          this._ytPlayer.destroy?.();
+        } catch (_) {}
+        this._ytPlayer = null;
+      }
+      if (this._ytIframe) {
+        this._ytIframe.src = "about:blank";
+        this._ytIframe = null;
+      }
+      if (this.elYtMiniHost) {
+        this.elYtMiniHost.innerHTML = "";
+      }
+      this.elYtMini?.classList.add("hidden");
+      this.audio.stopPlaylistTrack();
+      this._ytModalSync?.();
+    }
+
     _renderPlaylist(section) {
       const tracks = section.tracks || [];
       if (!tracks.length) return;
@@ -1915,100 +2123,76 @@ window.PixelWorld = window.PixelWorld || {};
       const hasYouTube = tracks.some((t) => Boolean(t.youtubeId));
 
       if (hasYouTube) {
-        // Interactive YouTube Embed Jukebox Player
-        let currentIdx = 0;
-        const shell = document.createElement("div");
-        shell.className = "yt-player-shell";
+        this._ytTracks = tracks;
+        if (this._ytApiState === "idle" && window.location.protocol !== "file:") {
+          this._ensureYouTubeApi(() => {});
+        }
 
-        const nowBar = document.createElement("div");
-        nowBar.className = "yt-now-bar";
-        nowBar.innerHTML = `
+        const nowBanner = document.createElement("div");
+        nowBanner.className = "yt-modal-status";
+        nowBanner.innerHTML = `
           <div class="yt-now-meta">
-            <span class="yt-now-badge" id="yt-now-badge">♪ 1 / ${tracks.length}</span>
+            <span class="yt-now-badge" id="yt-modal-badge">♫ Ready</span>
             <div class="yt-now-text">
-              <div class="yt-now-title" id="yt-now-title"></div>
-              <div class="yt-now-artist" id="yt-now-artist"></div>
+              <div class="yt-now-title" id="yt-modal-title">Pick a song to play while exploring ♥</div>
+              <div class="yt-now-artist" id="yt-modal-artist">Music keeps playing in the corner when you close this window</div>
             </div>
           </div>
           <div class="yt-now-controls">
-            <button type="button" class="pixel-btn small" id="yt-prev-btn" title="Previous song">⏮</button>
-            <button type="button" class="pixel-btn small" id="yt-next-btn" title="Next song">⏭</button>
-            <a class="pixel-btn gold small" id="yt-open-link" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">YouTube ↗</a>
+            <button type="button" class="pixel-btn small" id="yt-modal-prev" title="Previous song">⏮</button>
+            <button type="button" class="pixel-btn small" id="yt-modal-next" title="Next song">⏭</button>
+            <button type="button" class="pixel-btn small" id="yt-modal-stop" title="Stop background music">■ Stop</button>
           </div>
         `;
-
-        const frameWrap = document.createElement("div");
-        frameWrap.className = "yt-frame-wrap";
-        const iframe = document.createElement("iframe");
-        iframe.className = "yt-embed-iframe";
-        iframe.title = "Our Playlist YouTube Player";
-        iframe.allow =
-          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-        iframe.referrerPolicy = "strict-origin-when-cross-origin";
-        iframe.allowFullscreen = true;
-        frameWrap.appendChild(iframe);
-
-        shell.appendChild(nowBar);
-        shell.appendChild(frameWrap);
-
-        if (window.location.protocol === "file:") {
-          const tip = document.createElement("div");
-          tip.className = "yt-file-tip";
-          tip.textContent =
-            'Note: YouTube embeds require a web server (localhost or GitHub Pages/Netlify). If the player shows an error on file://, tap "YouTube ↗" above!';
-          shell.appendChild(tip);
-        }
 
         const list = document.createElement("div");
         list.className = "playlist-list yt-playlist-list";
 
-        const badgeEl = nowBar.querySelector("#yt-now-badge");
-        const titleEl = nowBar.querySelector("#yt-now-title");
-        const artistEl = nowBar.querySelector("#yt-now-artist");
-        const openLinkEl = nowBar.querySelector("#yt-open-link");
-        const prevBtn = nowBar.querySelector("#yt-prev-btn");
-        const nextBtn = nowBar.querySelector("#yt-next-btn");
+        const badgeEl = nowBanner.querySelector("#yt-modal-badge");
+        const titleEl = nowBanner.querySelector("#yt-modal-title");
+        const artistEl = nowBanner.querySelector("#yt-modal-artist");
+        const prevBtn = nowBanner.querySelector("#yt-modal-prev");
+        const nextBtn = nowBanner.querySelector("#yt-modal-next");
+        const stopBtn = nowBanner.querySelector("#yt-modal-stop");
 
-        const loadTrack = (idx, autoPlay = true) => {
-          currentIdx = ((idx % tracks.length) + tracks.length) % tracks.length;
-          const t = tracks[currentIdx];
-          if (!t || !t.youtubeId) return;
-
-          if (badgeEl) badgeEl.textContent = `♪ ${currentIdx + 1} / ${tracks.length}`;
-          if (titleEl) titleEl.textContent = t.title;
-          if (artistEl) artistEl.textContent = `${t.artist}${t.duration ? ` · ${t.duration}` : ""}`;
-          if (openLinkEl) {
-            openLinkEl.href = t.externalUrl || `https://www.youtube.com/watch?v=${t.youtubeId}`;
+        const syncModalUI = () => {
+          const active = this._ytActiveIdx;
+          const isPlaying = active >= 0 && active < tracks.length;
+          if (isPlaying) {
+            const t = tracks[active];
+            if (badgeEl) badgeEl.textContent = `♪ ${active + 1} / ${tracks.length}`;
+            if (titleEl) titleEl.textContent = t.title;
+            if (artistEl) {
+              artistEl.textContent = `${t.artist}${t.duration ? ` · ${t.duration}` : ""} · Playing in background ♥`;
+            }
+          } else {
+            if (badgeEl) badgeEl.textContent = `♫ ${tracks.length} Songs`;
+            if (titleEl) titleEl.textContent = "Choose a song to play ♥";
+            if (artistEl) artistEl.textContent = "Keeps playing in a tiny corner player as you walk around!";
           }
-
-          const params = new URLSearchParams({
-            autoplay: autoPlay ? "1" : "0",
-            rel: "0",
-            modestbranding: "1",
-            playsinline: "1",
-          });
-          iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(t.youtubeId)}?${params.toString()}`;
-
-          // Pause ambient synth BGM while listening to YouTube tracks
-          this.audio.pauseBgmForExternal?.();
+          if (stopBtn) stopBtn.style.display = isPlaying ? "inline-block" : "none";
 
           list.querySelectorAll(".track-row").forEach((row, i) => {
-            const active = i === currentIdx;
-            row.classList.toggle("playing", active);
-            const playBtn = row.querySelector(".btn-track-play");
-            if (playBtn) {
-              playBtn.textContent = active ? "♪ Playing" : "▶ Play";
-            }
+            const isRowActive = i === active;
+            row.classList.toggle("playing", isRowActive);
+            const btn = row.querySelector(".btn-track-play");
+            if (btn) btn.textContent = isRowActive ? "♪ Playing" : "▶ Play";
           });
         };
 
+        this._ytModalSync = syncModalUI;
+
         prevBtn?.addEventListener("click", () => {
           this.audio.playOpen?.();
-          loadTrack(currentIdx - 1, true);
+          this._playYouTubeTrack(this._ytActiveIdx >= 0 ? this._ytActiveIdx - 1 : tracks.length - 1);
         });
         nextBtn?.addEventListener("click", () => {
           this.audio.playOpen?.();
-          loadTrack(currentIdx + 1, true);
+          this._playYouTubeTrack(this._ytActiveIdx >= 0 ? this._ytActiveIdx + 1 : 0);
+        });
+        stopBtn?.addEventListener("click", () => {
+          this.audio.playOpen?.();
+          this.stopBackgroundYouTube();
         });
 
         tracks.forEach((track, idx) => {
@@ -2018,6 +2202,8 @@ window.PixelWorld = window.PixelWorld || {};
           const thumbUrl = track.youtubeId
             ? `https://i.ytimg.com/vi/${encodeURIComponent(track.youtubeId)}/mqdefault.jpg`
             : "";
+          const watchUrl =
+            track.externalUrl || `https://www.youtube.com/watch?v=${encodeURIComponent(track.youtubeId)}`;
 
           row.innerHTML = `
             <span class="yt-track-num">${num}</span>
@@ -2033,30 +2219,39 @@ window.PixelWorld = window.PixelWorld || {};
             </div>
             <div class="track-actions">
               <button type="button" class="pixel-btn primary small btn-track-play">▶ Play</button>
+              <a class="pixel-btn small" href="${escapeHtml(watchUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;" title="Open on YouTube">↗</a>
             </div>
           `;
 
-          row.addEventListener("click", () => {
-            loadTrack(idx, true);
+          row.addEventListener("click", (e) => {
+            if (e.target.closest("a")) return;
+            this._playYouTubeTrack(idx);
           });
           const playBtn = row.querySelector(".btn-track-play");
           playBtn?.addEventListener("click", (e) => {
             e.stopPropagation();
-            loadTrack(idx, true);
+            if (this._ytActiveIdx === idx) {
+              this.stopBackgroundYouTube();
+            } else {
+              this._playYouTubeTrack(idx);
+            }
           });
 
           list.appendChild(row);
         });
 
-        this.elModalBody.appendChild(shell);
+        this.elModalBody.appendChild(nowBanner);
+
+        if (window.location.protocol === "file:") {
+          const tip = document.createElement("div");
+          tip.className = "yt-file-tip";
+          tip.textContent =
+            'Tip: YouTube embeds require a web server (localhost or GitHub Pages/Netlify). If the corner player shows an error on file://, tap "↗" on any song!';
+          this.elModalBody.appendChild(tip);
+        }
+
         this.elModalBody.appendChild(list);
-
-        // Pre-load Track #1 ready to play cleanly
-        loadTrack(0, false);
-
-        this._playlistCleanup = () => {
-          iframe.src = "about:blank";
-        };
+        syncModalUI();
         return;
       }
 
