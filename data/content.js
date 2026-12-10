@@ -249,7 +249,7 @@ window.SITE_CONTENT = {
         {
           date: "12/05/2026",
           src: "assets/photos/photo01.jpg",
-          pixelSrc: "assets/photos/pixel/photo01.png",
+          pixelSrc: "assets/photos/pixel/photo01.png?v=2",
           placeholderGradient: ["#ffcad4", "#f4acb7"],
           placeholderEmoji: "🌸",
         },
