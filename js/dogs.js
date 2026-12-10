@@ -70,6 +70,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.barkSoundTimer = 0;
       this.dustTimer = 0;
       this.petCooldown = 0;
+      this.fetchBall = null;
+      this.fetchThrower = null;
+      this.fetchPhase = null; // "chase" | "return" | null
 
       // Independent natural randomized eye blinking while sitting
       this.blinkTimer = 1.6 + Math.random() * 2.4;
@@ -114,6 +117,7 @@ window.PixelWorld = window.PixelWorld || {};
     pet() {
       if (this.petCooldown > 0) return false;
       this.petCooldown = 0.7;
+      this.finishFetch();
       this.state = DOG_STATES.BARK;
       this.stateTimer = 1.9;
       this.animTime = 0;
@@ -126,6 +130,27 @@ window.PixelWorld = window.PixelWorld || {};
       const msg = PET_BUBBLES[Math.floor(Math.random() * PET_BUBBLES.length)];
       this.particles.spawnFloatingText(this.x, this.y - this.drawH - 18, msg, "#fff5f8");
       return true;
+    }
+
+    /** Send this dog excitedly chasing a tossed tennis ball and bringing it back! */
+    startFetch(ball, throwerChar) {
+      if (!ball) return;
+      this.fetchBall = ball;
+      this.fetchThrower = throwerChar;
+      this.fetchPhase = "chase";
+      this.state = DOG_STATES.WALK;
+      this.animTime = 0;
+      this.audio?.playBark?.(this.barkPitch);
+      this.particles.spawnFloatingText(this.x, this.y - this.drawH - 14, `${this.name}: Ball!! 🎾`, "#d9ff66");
+    }
+
+    finishFetch() {
+      if (this.fetchBall && this.fetchBall.carrierDog === this) {
+        this.fetchBall.carrierDog = null;
+      }
+      this.fetchBall = null;
+      this.fetchThrower = null;
+      this.fetchPhase = null;
     }
 
     _pickNextBehavior(cameraX, viewW) {
@@ -205,6 +230,59 @@ window.PixelWorld = window.PixelWorld || {};
       } else {
         this.blinkDuration = 0;
         this.pendingDoubleBlink = false;
+      }
+
+      // Excited ball fetch override (chase ball -> catch -> bring back -> happy bark!)
+      if (this.fetchBall && this.fetchPhase) {
+        if (this.fetchBall.life <= 0 || this.fetchBall.state === "returned") {
+          this.finishFetch();
+        } else if (this.fetchPhase === "chase") {
+          const dx = this.fetchBall.x - this.x;
+          if (Math.abs(dx) <= 26 && this.fetchBall.y >= this.groundY - 56) {
+            this.fetchBall.state = "carried";
+            this.fetchBall.carrierDog = this;
+            this.fetchPhase = "return";
+            this.vy = -170;
+            this.audio?.playBark?.(this.barkPitch);
+            this.particles.spawnHearts(this.x, this.y - this.drawH, 4, false);
+            this.particles.spawnFloatingText(this.x, this.y - this.drawH - 16, "Caught it!! 🎾🐾", "#fff3b0");
+          } else {
+            const dir = Math.sign(dx) || 1;
+            this.facing = dir;
+            this.state = DOG_STATES.WALK;
+            this.x += dir * (this.walkSpeed * 1.95) * dt;
+            this.x = Math.max(CONFIG.WORLD_PADDING_LEFT + 16, Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 16, this.x));
+            this.dustTimer -= dt;
+            if (this.dustTimer <= 0) {
+              this.dustTimer = 0.2;
+              this.particles.spawnDust(this.x - dir * 10, this.groundY, 1);
+            }
+          }
+          return;
+        } else if (this.fetchPhase === "return" && this.fetchThrower) {
+          const targetX = this.fetchThrower.x + (this.x < this.fetchThrower.x ? -52 : 52);
+          const dx = targetX - this.x;
+          if (Math.abs(dx) <= 22) {
+            this.fetchBall.state = "returned";
+            this.finishFetch();
+            this.facing = this.fetchThrower.x >= this.x ? 1 : -1;
+            this.state = DOG_STATES.BARK;
+            this.stateTimer = 1.6;
+            this.animTime = 0;
+            this.barkSoundTimer = 0.8;
+            this.vy = -180;
+            this.audio?.playBark?.(this.barkPitch);
+            this.particles.spawnHearts(this.x, this.y - this.drawH, 6, false);
+            this.particles.spawnFloatingText(this.x, this.y - this.drawH - 18, "Good girl!! ♥🎾", "#ffe3ec");
+          } else {
+            const dir = Math.sign(dx) || 1;
+            this.facing = dir;
+            this.state = DOG_STATES.WALK;
+            this.x += dir * (this.walkSpeed * 1.55) * dt;
+            this.x = Math.max(CONFIG.WORLD_PADDING_LEFT + 16, Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 16, this.x));
+          }
+          return;
+        }
       }
 
       // Autonomous walking toward chosen independent roam point

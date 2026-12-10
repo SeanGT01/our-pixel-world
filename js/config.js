@@ -73,6 +73,11 @@ window.PixelWorld.CONFIG = Object.freeze({
   TAKOYAKI_EAT_DURATION: 4.4,   // Seconds for the eating takoyaki sprite animation
   MEDICINE_DURATION: 3.4,       // Seconds for Sean taking Cetirizine & getting cured
 
+  // ---- Extra World Attractions ----
+  MILESTONE_X: 105,             // Live "Days Together" milestone signpost near start
+  ARCADE_X: 2000,               // Retro Tulip & Takoyaki Catch arcade cabinet
+  LANTERN_PIER_X: 2760,         // Tangled-style floating sky lantern release stand
+
   // ---- Camera & Loop ----
   CAMERA_LERP: 6.5,             // Smooth horizontal camera follow speed
   CAMERA_LOOKAHEAD: 45,         // Slight look-ahead in facing direction

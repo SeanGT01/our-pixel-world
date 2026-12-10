@@ -67,14 +67,19 @@ window.PixelWorld = window.PixelWorld || {};
       this.elHudTitle = document.getElementById("hud-title-text");
       this.elLocation = document.getElementById("minimap-location");
       this.elVisited = document.getElementById("visited-counter");
+      this.elTulipCounter = document.getElementById("tulip-counter");
       this.elMinimapFill = document.getElementById("minimap-fill");
       this.elMinimapNodes = document.getElementById("minimap-nodes");
       this.elMinimapPlayer = document.getElementById("minimap-player");
 
       this.elBtnSwitch = document.getElementById("btn-switch-char");
       this.elBtnTime = document.getElementById("btn-time");
+      this.elBtnWeather = document.getElementById("btn-weather");
+      this.elBtnFollow = document.getElementById("btn-follow");
+      this.elBtnBall = document.getElementById("btn-ball");
       this.elBtnMute = document.getElementById("btn-mute");
       this.elBanner = document.getElementById("status-banner");
+      this._arcadeCleanup = null;
 
       this.elCoupleMenu = document.getElementById("couple-menu");
       this.elCoupleLabel = document.getElementById("couple-menu-label");
@@ -311,6 +316,9 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.elBtnSwitch?.addEventListener("click", () => this.callbacks.onSwitchChar?.());
       this.elBtnTime?.addEventListener("click", () => this.callbacks.onCycleTime?.());
+      this.elBtnWeather?.addEventListener("click", () => this.callbacks.onCycleWeather?.());
+      this.elBtnFollow?.addEventListener("click", () => this.callbacks.onToggleFollow?.());
+      this.elBtnBall?.addEventListener("click", () => this.callbacks.onTossBall?.());
 
       this.elBtnMute?.addEventListener("click", () => {
         const muted = this.audio.toggleMute();
@@ -352,6 +360,24 @@ window.PixelWorld = window.PixelWorld || {};
     updateTimeButton(label) {
       if (!this.elBtnTime) return;
       this.elBtnTime.textContent = label;
+    }
+
+    updateWeatherButton(label) {
+      if (!this.elBtnWeather) return;
+      this.elBtnWeather.textContent = label;
+    }
+
+    updateFollowButton(enabled) {
+      if (!this.elBtnFollow) return;
+      this.elBtnFollow.textContent = enabled ? "🤝 Together: ON" : "🤝 Together";
+      this.elBtnFollow.classList.toggle("primary", Boolean(enabled));
+      this.elBtnFollow.setAttribute("aria-pressed", enabled ? "true" : "false");
+    }
+
+    updateTulipCounter(found, total) {
+      if (!this.elTulipCounter) return;
+      this.elTulipCounter.textContent = `🌷 ${found}/${total}`;
+      this.elTulipCounter.classList.toggle("complete", found >= total && total > 0);
     }
 
     updateSwitchButton(activeId, isCarrying) {
@@ -443,6 +469,8 @@ window.PixelWorld = window.PixelWorld || {};
       nearSection,
       nearBench,
       nearTakoyaki,
+      nearArcade,
+      nearLanternPier,
       takoyakiState,
       activeSitting,
       bothSitting,
@@ -532,6 +560,10 @@ window.PixelWorld = window.PixelWorld || {};
               : takoyakiState === "cooking"
               ? "WAIT"
               : "ORDER"
+            : nearArcade
+            ? "PLAY"
+            : nearLanternPier
+            ? "WISH"
             : nearBench
             ? "SIT"
             : showProximity
@@ -551,6 +583,10 @@ window.PixelWorld = window.PixelWorld || {};
               : takoyakiState === "cooking"
               ? "WAIT"
               : "ORDER"
+            : nearArcade
+            ? "PLAY"
+            : nearLanternPier
+            ? "WISH"
             : nearBench
             ? "SIT"
             : "ACT";
@@ -622,12 +658,339 @@ window.PixelWorld = window.PixelWorld || {};
         this._closePhotoLightbox();
         return;
       }
+      if (this._arcadeCleanup) {
+        this._arcadeCleanup();
+        this._arcadeCleanup = null;
+      }
       this.modalOpen = false;
       this.elModalBackdrop?.classList.add("hidden");
       this.audio.stopPlaylistTrack();
       this._clearQuoteTimers();
       this.quoteAnimating = false;
       this.callbacks.onModalToggle?.(false);
+    }
+
+    /** Open the playable 30-second "Tulip & Takoyaki Catch" Pixel Arcade Mini-Game */
+    openArcadeModal(activeChar, onVictory) {
+      if (!this.elModalBackdrop) return;
+      if (this._arcadeCleanup) {
+        this._arcadeCleanup();
+        this._arcadeCleanup = null;
+      }
+      const isSean = activeChar && activeChar.id === "boy";
+      const charName = activeChar ? activeChar.name : "Iza";
+      this.modalOpen = true;
+      this.elModalIcon.textContent = "🕹️";
+      this.elModalTitle.textContent = "Tulip & Takoyaki Catch";
+      this.elModalBody.innerHTML = "";
+
+      let bestScore = 0;
+      try {
+        bestScore = Number(window.localStorage.getItem("pixelWorldArcadeBest") || "0") || 0;
+      } catch (_) {}
+
+      const wrap = document.createElement("div");
+      wrap.className = "arcade-wrap";
+      wrap.innerHTML = `
+        <div class="arcade-hud">
+          <span class="arcade-score" id="arcade-score">SCORE: 0</span>
+          <span id="arcade-time">TIME: 30s</span>
+          <span class="arcade-best" id="arcade-best">BEST: ${bestScore}</span>
+        </div>
+        <canvas class="arcade-canvas" width="440" height="330"></canvas>
+        <p class="arcade-legend">
+          ${
+            isSean
+              ? `Playing as <strong>${escapeHtml(charName)}</strong>! Catch 🌷 (+10), 🐙 (+20), ♥ (+30) & 💊 Cetirizine shield (+25). Dodge 🦑 Spicy Squid!`
+              : `Playing as <strong>${escapeHtml(charName)}</strong>! Catch 🌷 (+10), 🐙 (+20) & ♥ (+30). Dodge 🌧 Rainclouds!`
+          }
+          <br/>Move with <strong>← / →</strong> or drag directly on the screen!
+        </p>
+        <div class="arcade-actions">
+          <button type="button" class="pixel-btn primary small" id="arcade-restart">▶ Play Again</button>
+        </div>
+      `;
+      this.elModalBody.appendChild(wrap);
+
+      const canvas = wrap.querySelector(".arcade-canvas");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = wrap.querySelector("#arcade-score");
+      const timeEl = wrap.querySelector("#arcade-time");
+      const bestEl = wrap.querySelector("#arcade-best");
+      const restartBtn = wrap.querySelector("#arcade-restart");
+
+      const W = canvas.width;
+      const H = canvas.height;
+      let playerX = W / 2;
+      let score = 0;
+      let timeLeft = 30.0;
+      let running = true;
+      let spawnTimer = 0.35;
+      let shieldTimer = 0;
+      let itchTimer = 0;
+      let items = [];
+      let pops = [];
+      let keys = { left: false, right: false };
+      let dragging = false;
+      let rafId = null;
+      let lastTs = performance.now();
+
+      const resetGame = () => {
+        playerX = W / 2;
+        score = 0;
+        timeLeft = 30.0;
+        running = true;
+        spawnTimer = 0.25;
+        shieldTimer = 0;
+        itchTimer = 0;
+        items = [];
+        pops = [];
+        scoreEl.textContent = "SCORE: 0";
+        timeEl.textContent = "TIME: 30s";
+        lastTs = performance.now();
+      };
+
+      const spawnItem = () => {
+        const roll = Math.random();
+        let kind = "tulip";
+        let emoji = "🌷";
+        let pts = 10;
+        let speed = 125 + Math.random() * 65;
+
+        if (roll < 0.42) {
+          kind = "tulip";
+          emoji = "🌷";
+          pts = 10;
+        } else if (roll < 0.68) {
+          kind = "tako";
+          emoji = "🐙";
+          pts = 20;
+          speed = 148 + Math.random() * 65;
+        } else if (roll < 0.80) {
+          kind = "heart";
+          emoji = "💖";
+          pts = 30;
+          speed = 168 + Math.random() * 60;
+        } else if (isSean && roll < 0.89) {
+          kind = "pill";
+          emoji = "💊";
+          pts = 25;
+          speed = 155 + Math.random() * 55;
+        } else {
+          kind = "hazard";
+          emoji = isSean ? "🦑" : "🌧️";
+          pts = -15;
+          speed = 160 + Math.random() * 75;
+        }
+
+        items.push({
+          x: 26 + Math.random() * (W - 52),
+          y: -18,
+          kind,
+          emoji,
+          pts,
+          speed,
+        });
+      };
+
+      const onKeyDown = (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+      };
+      const onKeyUp = (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+      };
+      const movePointer = (clientX) => {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = (clientX - rect.left) / Math.max(1, rect.width);
+        playerX = Math.max(28, Math.min(W - 28, ratio * W));
+      };
+      const onPointerDown = (e) => {
+        dragging = true;
+        movePointer(e.clientX);
+      };
+      const onPointerMove = (e) => {
+        if (dragging) movePointer(e.clientX);
+      };
+      const onPointerUp = () => {
+        dragging = false;
+      };
+
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+      canvas.addEventListener("pointerdown", onPointerDown);
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+      restartBtn.addEventListener("click", () => {
+        this.audio.playOpen();
+        resetGame();
+      });
+
+      const tick = (now) => {
+        const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+        lastTs = now;
+
+        if (running) {
+          timeLeft = Math.max(0, timeLeft - dt);
+          if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
+          if (itchTimer > 0) itchTimer = Math.max(0, itchTimer - dt);
+
+          const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+          const speed = itchTimer > 0 ? 175 : 300;
+          playerX = Math.max(28, Math.min(W - 28, playerX + moveDir * speed * dt));
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            spawnItem();
+            spawnTimer = Math.max(0.32, 0.72 - (30 - timeLeft) * 0.011);
+          }
+
+          for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            it.y += it.speed * dt;
+
+            // Catch collision near basket
+            if (it.y >= H - 62 && it.y <= H - 22 && Math.abs(it.x - playerX) <= 34) {
+              if (it.kind === "hazard") {
+                if (shieldTimer > 0) {
+                  pops.push({ x: it.x, y: H - 64, text: "Blocked! 💊", color: "#9bf6ff", life: 0.9 });
+                  this.audio.playOpen();
+                } else {
+                  score = Math.max(0, score + it.pts);
+                  if (isSean) itchTimer = 1.8;
+                  pops.push({
+                    x: it.x,
+                    y: H - 64,
+                    text: isSean ? "Itchy! -15 😖" : "Oops! -15",
+                    color: "#ff7597",
+                    life: 1.0,
+                  });
+                  this.audio.playWrong?.();
+                }
+              } else {
+                score += it.pts;
+                if (it.kind === "pill") {
+                  shieldTimer = 5.0;
+                  itchTimer = 0;
+                  this.audio.playCure?.();
+                  pops.push({ x: it.x, y: H - 64, text: "+25 Shield! 💊", color: "#9bf6ff", life: 1.0 });
+                } else {
+                  this.audio.playHeart?.();
+                  pops.push({ x: it.x, y: H - 64, text: `+${it.pts}`, color: "#ffd166", life: 0.85 });
+                }
+              }
+              scoreEl.textContent = `SCORE: ${score}`;
+              items.splice(i, 1);
+              continue;
+            }
+            if (it.y > H + 24) items.splice(i, 1);
+          }
+
+          for (let i = pops.length - 1; i >= 0; i--) {
+            pops[i].y -= 36 * dt;
+            pops[i].life -= dt;
+            if (pops[i].life <= 0) pops.splice(i, 1);
+          }
+
+          timeEl.textContent = `TIME: ${Math.ceil(timeLeft)}s`;
+
+          if (timeLeft <= 0) {
+            running = false;
+            if (score > bestScore) {
+              bestScore = score;
+              bestEl.textContent = `BEST: ${bestScore}`;
+              try {
+                window.localStorage.setItem("pixelWorldArcadeBest", String(bestScore));
+              } catch (_) {}
+            }
+            this.audio.playSurprise?.();
+            onVictory?.(score);
+          }
+        }
+
+        // Render cozy arcade scene
+        ctx.clearRect(0, 0, W, H);
+        // Subtle twinkling stars
+        ctx.fillStyle = "rgba(255, 245, 220, 0.55)";
+        for (let s = 0; s < 14; s++) {
+          ctx.fillRect((s * 73) % W, (s * 41) % (H - 90), 2, 2);
+        }
+        // Pixel grass floor
+        ctx.fillStyle = "#4e8075";
+        ctx.fillRect(0, H - 30, W, 30);
+        ctx.fillStyle = "#74ad9b";
+        ctx.fillRect(0, H - 30, W, 5);
+
+        // Falling items
+        ctx.font = "24px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < items.length; i++) {
+          ctx.fillText(items[i].emoji, Math.round(items[i].x), Math.round(items[i].y));
+        }
+
+        // Player cozy pixel basket
+        const wobble = itchTimer > 0 ? Math.sin(now * 0.04) * 3 : 0;
+        const bx = Math.round(playerX + wobble);
+        const by = H - 46;
+        if (shieldTimer > 0) {
+          ctx.strokeStyle = "#9bf6ff";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(bx, by + 4, 30, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = isSean ? "#4cc9f0" : "#ff7597";
+        ctx.fillRect(bx - 24, by, 48, 16);
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(bx - 26, by - 4, 52, 6);
+        ctx.fillStyle = "#fff5f8";
+        ctx.font = '700 11px "Pixelify Sans", sans-serif';
+        ctx.fillText(charName, bx, by + 10);
+
+        // Floating score pops
+        ctx.font = '700 13px "Pixelify Sans", sans-serif';
+        for (let i = 0; i < pops.length; i++) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, pops[i].life));
+          ctx.fillStyle = pops[i].color;
+          ctx.fillText(pops[i].text, Math.round(pops[i].x), Math.round(pops[i].y));
+          ctx.restore();
+        }
+
+        if (!running) {
+          ctx.fillStyle = "rgba(18, 10, 32, 0.78)";
+          ctx.fillRect(46, H / 2 - 54, W - 92, 108);
+          ctx.strokeStyle = "#ffd166";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(46, H / 2 - 54, W - 92, 108);
+          ctx.fillStyle = "#ffd166";
+          ctx.font = '700 18px "Pixelify Sans", sans-serif';
+          ctx.fillText("Time's Up! ♥", W / 2, H / 2 - 22);
+          ctx.fillStyle = "#fff5f8";
+          ctx.font = '700 15px "Pixelify Sans", sans-serif';
+          ctx.fillText(`Final Score: ${score}  ·  Best: ${bestScore}`, W / 2, H / 2 + 8);
+          ctx.fillStyle = "#ffb3c6";
+          ctx.font = '700 12px "Pixelify Sans", sans-serif';
+          ctx.fillText("Tap Play Again to beat your record!", W / 2, H / 2 + 34);
+        }
+
+        rafId = requestAnimationFrame(tick);
+      };
+
+      this._arcadeCleanup = () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", onKeyUp);
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+      };
+
+      rafId = requestAnimationFrame(tick);
+      this.elModalBackdrop.classList.remove("hidden");
+      this.callbacks.onModalToggle?.(true);
     }
 
     _loadFavoritePhotos() {

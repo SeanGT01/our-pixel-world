@@ -18,6 +18,8 @@ window.PixelWorld = window.PixelWorld || {};
     RoamingDog,
     ParkBench,
     TakoyakiStall,
+    SkyMagicSystem,
+    WorldActivities,
     WorldRenderer,
     SectionManager,
     UIManager,
@@ -47,10 +49,14 @@ window.PixelWorld = window.PixelWorld || {};
       this.sprites = new SpriteManager();
       this.particles = new ParticleSystem();
       let savedTime = "sunset";
+      let savedWeather = "clear";
       try {
         savedTime = window.localStorage.getItem("pixelWorldTimeOfDay") || "sunset";
+        savedWeather = window.localStorage.getItem("pixelWorldWeather") || "clear";
       } catch (_) {}
       this.world = new WorldRenderer(savedTime);
+      this.skyMagic = SkyMagicSystem ? new SkyMagicSystem(this.audio, this.particles, this.content, savedWeather) : null;
+      this.activities = WorldActivities ? new WorldActivities(this.content, this.audio, this.particles) : null;
       this.sections = new SectionManager(this.content);
       this.bench = new ParkBench(CONFIG.BENCH_X);
       this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
@@ -130,6 +136,9 @@ window.PixelWorld = window.PixelWorld || {};
         onTakeCetirizine: () => this._handleTakeCetirizine(),
         onSwitchChar: () => this._handleSwitchChar(),
         onCycleTime: () => this._handleCycleTime(),
+        onCycleWeather: () => this._handleCycleWeather(),
+        onToggleFollow: () => this._handleToggleFollow(),
+        onTossBall: () => this._handleTossBall(),
         onModalToggle: (isOpen) => {
           if (isOpen) this.input.resetAll();
         },
@@ -138,6 +147,7 @@ window.PixelWorld = window.PixelWorld || {};
           const active = this.couple.getActiveCharacter();
           this.particles.spawnHearts(active.x, active.top - 10, 22, true);
           this.particles.spawnSparkles(active.x, active.top, 18, "#ffd166");
+          this.skyMagic?.triggerGrandFinale(active.x, this.groundY);
         },
       });
 
@@ -153,6 +163,14 @@ window.PixelWorld = window.PixelWorld || {};
       });
 
       this.ui.updateTimeButton(this.world.getTheme().label);
+      if (this.skyMagic) {
+        this.ui.updateWeatherButton(this.skyMagic.getWeatherMeta().label);
+      }
+      this.ui.updateFollowButton(this.couple.followMode);
+      if (this.activities) {
+        const prog = this.activities.getTulipProgress();
+        this.ui.updateTulipCounter(prog.found, prog.total);
+      }
       this._resizeCanvas();
       this._bindLifecycleEvents();
 
@@ -210,12 +228,16 @@ window.PixelWorld = window.PixelWorld || {};
         }
       });
 
-      // Click / tap directly on the kitty to pet it, or on the Takoyaki Stall when nearby!
+      // Click / tap on Shooting Stars, Cloud, Chope, Panda, Takoyaki Stall, Arcade, or Lantern Pier!
       this.canvas.addEventListener("pointerdown", (e) => {
         if (this.ui.introVisible || this.ui.modalOpen || this.paused) return;
         const rect = this.canvas.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
+        if (this.skyMagic && this.skyMagic.tryWishOnStar(sx, sy, this.cameraX)) {
+          this.audio.unlock();
+          return;
+        }
         if (this.cat.hitTest(sx, sy, this.cameraX)) {
           this.audio.unlock();
           if (this.cat.pet()) {
@@ -239,6 +261,14 @@ window.PixelWorld = window.PixelWorld || {};
           this.takoyaki.hitTest(sx, sy, this.cameraX, this.groundY)
         ) {
           this._handleTakoyakiInteract();
+          return;
+        }
+        if (
+          this.activities &&
+          this.activities.isNearArcade(active.x) &&
+          this.activities.hitTestArcade(sx, sy, this.cameraX, this.groundY)
+        ) {
+          this._openArcade();
         }
       });
     }
@@ -316,6 +346,52 @@ window.PixelWorld = window.PixelWorld || {};
       this.ui.showBanner(`Sky changed to ${theme.label}`, 1600);
     }
 
+    _handleCycleWeather() {
+      if (!this.skyMagic) return;
+      this.audio.unlock();
+      const meta = this.skyMagic.cycleWeather();
+      this.ui.updateWeatherButton(meta.label);
+      try {
+        window.localStorage.setItem("pixelWorldWeather", meta.id);
+      } catch (_) {}
+      this.audio.playOpen();
+      const tip = meta.id === "stars" ? " — tap any shooting star to wish!" : "";
+      this.ui.showBanner(`Weather: ${meta.label}${tip}`, 2200);
+    }
+
+    _handleToggleFollow() {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      this.audio.unlock();
+      const enabled = this.couple.toggleFollowMode();
+      this.ui.updateFollowButton(enabled);
+      this.audio.playOpen();
+      const partner = this.couple.getPartnerCharacter().name;
+      this.ui.showBanner(
+        enabled ? `🤝 ${partner} is now walking together with you! ♥` : `Solo stroll mode — ${partner} will wait here.`,
+        2100
+      );
+    }
+
+    _handleTossBall() {
+      if (this.ui.modalOpen || this.ui.introVisible || !this.activities) return;
+      if (this.couple.isInteracting() || this.couple.isActiveEating() || this.couple.isActiveTakingMedicine()) return;
+      this.audio.unlock();
+      const active = this.couple.getActiveCharacter();
+      this.activities.tossBall(active, this.dogs);
+    }
+
+    _openArcade() {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      this.audio.unlock();
+      this.audio.playOpen();
+      const active = this.couple.getActiveCharacter();
+      this.ui.openArcadeModal(active, (finalScore) => {
+        if (finalScore >= 120) {
+          this.skyMagic?.launchHeartFirework(active.x, this.groundY);
+        }
+      });
+    }
+
     _openSection(section) {
       if (!section) return;
 
@@ -365,6 +441,15 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.input.timePressed && !this.ui.modalOpen && !this.ui.introVisible) {
         this._handleCycleTime();
       }
+      if (this.input.weatherPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleCycleWeather();
+      }
+      if (this.input.followPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleToggleFollow();
+      }
+      if (this.input.ballPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleTossBall();
+      }
 
       const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
       const activeBefore = this.couple.getActiveCharacter();
@@ -379,6 +464,14 @@ window.PixelWorld = window.PixelWorld || {};
         && activeBefore.state !== PW.STATES.SITTING && this.bench.isNear(activeBefore.x);
       const nearTakoyaki = !lockedByUI && !busyAction && !this.couple.isCarrying()
         && activeBefore.state !== PW.STATES.SITTING && this.takoyaki.isNear(activeBefore.x);
+      const nearArcade = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        activeBefore.state !== PW.STATES.SITTING && this.activities?.isNearArcade(activeBefore.x)
+      );
+      const nearLanternPier = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        activeBefore.state !== PW.STATES.SITTING && this.skyMagic?.isNearLanternPier(activeBefore.x)
+      );
 
       // Handle Action key (E / Enter / Mobile ♥ button)
       if (!lockedByUI && this.input.actionPressed) {
@@ -404,6 +497,14 @@ window.PixelWorld = window.PixelWorld || {};
           this._handleTakoyakiInteract();
           this.input.endFrame();
           return;
+        } else if (nearArcade) {
+          this._openArcade();
+          this.input.endFrame();
+          return;
+        } else if (nearLanternPier) {
+          this.skyMagic?.interactLanternPier(this.groundY);
+          this.input.endFrame();
+          return;
         } else if (nearBench) {
           this.couple.sitCharacterOnBench(activeBefore, this.bench);
           this.input.endFrame();
@@ -415,9 +516,18 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Update characters, takoyaki stall & companion kitty
+      // Update characters, takoyaki stall, sky magic, collectibles & pets
       this.couple.update(dt, this.input, lockedByUI, this.bench);
       this.takoyaki.update(dt, this.groundY);
+      this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
+      this.activities?.update(dt, this.groundY, this.couple, this.dogs, {
+        onTulipUpdate: (prog) => this.ui.updateTulipCounter(prog.found, prog.total),
+        onAllTulipsFound: (wx, gy) => {
+          this.skyMagic?.triggerGrandFinale(wx, gy);
+          this.audio.playSurprise?.();
+          this.ui.showBanner("🌷 You found all 7 hidden tulips!! Enjoy our lantern & fireworks show! ♥🎆", 5000);
+        },
+      });
       this.cat.update(
         dt,
         this.couple.getActiveCharacter(),
@@ -454,6 +564,10 @@ window.PixelWorld = window.PixelWorld || {};
           && active.state !== PW.STATES.SITTING && this.bench.isNear(active.x),
         nearTakoyaki: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
           && active.state !== PW.STATES.SITTING && this.takoyaki.isNear(active.x),
+        nearArcade: Boolean(!lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
+          && active.state !== PW.STATES.SITTING && this.activities?.isNearArcade(active.x)),
+        nearLanternPier: Boolean(!lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
+          && active.state !== PW.STATES.SITTING && this.skyMagic?.isNearLanternPier(active.x)),
         takoyakiState: this.takoyaki.state,
         activeSitting: this.couple.isActiveSitting(),
         bothSitting: this.couple.isBothSitting(),
@@ -471,48 +585,48 @@ window.PixelWorld = window.PixelWorld || {};
       // 1. Parallax sunset/morning/evening sky, stars, clouds, hills, trees, lamps
       this.world.drawBackground(ctx, this.cameraX, this.viewW, this.viewH, this.time, this.groundHeight);
 
+      // 1b. Shooting stars, Tangled-style floating sky lanterns & pixel heart fireworks
+      this.skyMagic?.drawSkyLayer(ctx, this.cameraX, this.viewW, this.time);
+
       // 2. Ambient fireflies & drifting sakura petals
       this.particles.drawAmbient(ctx, this.cameraX, this.viewW, this.time, this.world.timeOfDay);
 
       // 3. Ground tile strip & flowers
       this.world.drawGround(ctx, this.cameraX, this.viewW, this.viewH, this.groundHeight);
 
-      // 4. World section landmarks, signposts, and cozy front-facing park bench
+      // 4. World landmarks, milestone sign, bench, takoyaki stall, arcade & lantern pier
       const active = this.couple.getActiveCharacter();
+      const canInteractProps =
+        !this.ui.introVisible &&
+        !this.ui.modalOpen &&
+        !this.couple.isInteracting() &&
+        !this.couple.isCarrying() &&
+        !this.couple.isActiveEating() &&
+        !this.couple.isActiveTakingMedicine() &&
+        active.state !== PW.STATES.SITTING;
+
       const nearSection =
         !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting()
           ? this.sections.getNearestSection(active.x)
           : null;
       this.sections.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, nearSection);
 
-      const showBenchPrompt =
-        !this.ui.introVisible &&
-        !this.ui.modalOpen &&
-        !this.couple.isInteracting() &&
-        !this.couple.isCarrying() &&
-        !this.couple.isActiveEating() &&
-        active.state !== PW.STATES.SITTING &&
-        this.bench.isNear(active.x);
-      this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, showBenchPrompt);
+      this.activities?.drawMilestoneSign(ctx, this.cameraX, this.viewW, this.groundY, this.time);
+      this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.bench.isNear(active.x));
+      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x));
+      this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
+      this.skyMagic?.drawLanternPier(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.skyMagic.isNearLanternPier(active.x));
 
-      const showTakoyakiPrompt =
-        !this.ui.introVisible &&
-        !this.ui.modalOpen &&
-        !this.couple.isInteracting() &&
-        !this.couple.isCarrying() &&
-        !this.couple.isActiveEating() &&
-        active.state !== PW.STATES.SITTING &&
-        this.takoyaki.isNear(active.x);
-      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, showTakoyakiPrompt);
-
-      // 5. Pixel characters, companion kitty & autonomous roaming dogs
+      // 5. Pixel characters, companion kitty, roaming dogs & collectibles/ball
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
       this.cat.draw(ctx, this.sprites, this.cameraX);
       for (let i = 0; i < this.dogs.length; i++) {
         this.dogs[i].draw(ctx, this.sprites, this.cameraX);
       }
+      this.activities?.drawCollectiblesAndBall(ctx, this.cameraX, this.viewW, this.groundY, this.time);
 
-      // 6. Heart bursts, sparkles, dust, and floating love messages
+      // 6. Foreground weather (cozy rain + ripples or sakura wind), hearts, sparkles & messages
+      this.skyMagic?.drawForegroundWeather(ctx);
       this.particles.drawEffects(ctx, this.cameraX, this.viewW);
     }
 

@@ -14,7 +14,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=29" />
+  <link rel="stylesheet" href="css/style.css?v=30" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -31,7 +31,10 @@
       <div class="hud-pill" id="minimap-container" aria-label="World progress map">
         <div class="minimap-header">
           <span class="minimap-title" id="minimap-location">Starting Meadow</span>
-          <span id="visited-counter">0 / 5 Visited</span>
+          <span class="minimap-counters">
+            <span id="tulip-counter" title="Hidden pixel tulips found">🌷 0/7</span>
+            <span id="visited-counter">0 / 5 Visited</span>
+          </span>
         </div>
         <div class="minimap-track" id="minimap-track">
           <div id="minimap-fill"></div>
@@ -48,6 +51,31 @@
           title="Change time of day: Morning, Sunset, Evening (T)"
         >
           🌅 Sunset
+        </button>
+        <button
+          id="btn-weather"
+          class="pixel-btn small"
+          type="button"
+          title="Change sky weather: Clear, Petals, Rain, Shooting Stars (R)"
+        >
+          ✨ Clear
+        </button>
+        <button
+          id="btn-follow"
+          class="pixel-btn small"
+          type="button"
+          aria-pressed="false"
+          title="Walk together with your partner (F)"
+        >
+          🤝 Together
+        </button>
+        <button
+          id="btn-ball"
+          class="pixel-btn gold small"
+          type="button"
+          title="Toss a tennis ball for Chope & Panda (B)"
+        >
+          🎾
         </button>
         <button
           id="btn-switch-char"
@@ -221,23 +249,25 @@
   </div>
 
   <!-- Editable Content Data -->
-  <script defer src="data/content.js?v=40"></script>
+  <script defer src="data/content.js?v=41"></script>
 
   <!-- Modular Vanilla JS Game Scripts (classic defer so file:// and GitHub Pages both work cleanly) -->
-  <script defer src="js/config.js?v=19"></script>
-  <script defer src="js/audio.js?v=22"></script>
-  <script defer src="js/input.js?v=17"></script>
+  <script defer src="js/config.js?v=20"></script>
+  <script defer src="js/audio.js?v=23"></script>
+  <script defer src="js/input.js?v=18"></script>
   <script defer src="js/sprites.js?v=37"></script>
   <script defer src="js/particles.js?v=21"></script>
-  <script defer src="js/player.js?v=33"></script>
+  <script defer src="js/player.js?v=34"></script>
   <script defer src="js/cat.js?v=17"></script>
-  <script defer src="js/dogs.js?v=1"></script>
+  <script defer src="js/dogs.js?v=2"></script>
   <script defer src="js/world.js?v=17"></script>
+  <script defer src="js/skymagic.js?v=1"></script>
+  <script defer src="js/activities.js?v=1"></script>
   <script defer src="js/bench.js?v=21"></script>
   <script defer src="js/takoyaki.js?v=2"></script>
-  <script defer src="js/sections.js?v=25"></script>
+  <script defer src="js/sections.js?v=26"></script>
   <script defer src="js/celebration.js?v=18"></script>
-  <script defer src="js/ui.js?v=31"></script>
-  <script defer src="js/game.js?v=28"></script>
+  <script defer src="js/ui.js?v=32"></script>
+  <script defer src="js/game.js?v=29"></script>
 </body>
 </html>

@@ -53,6 +53,12 @@ window.PixelWorld = window.PixelWorld || {};
       if (Math.abs(playerX - CONFIG.TAKOYAKI_X) < 175) {
         return "🐙 Takoyaki Stall";
       }
+      if (Math.abs(playerX - CONFIG.ARCADE_X) < 165) {
+        return "🕹️ Tulip Arcade";
+      }
+      if (Math.abs(playerX - CONFIG.LANTERN_PIER_X) < 165) {
+        return "🏮 Lantern Pier";
+      }
       for (let i = 0; i < this.sections.length; i++) {
         const s = this.sections[i];
         if (Math.abs(playerX - s.worldX) < 260) {

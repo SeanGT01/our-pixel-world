@@ -244,6 +244,15 @@ window.PixelWorld = window.PixelWorld || {};
       this.benchHeartTimer = 0;
       this.benchChatIdx = 0;
       this.izaWorriedDelay = 0;
+
+      // "Explore Together / Follow Me" couple walking mode
+      this.followMode = false;
+      this.followHeartTimer = 3.2;
+    }
+
+    toggleFollowMode() {
+      this.followMode = !this.followMode;
+      return this.followMode;
     }
 
     setGroundY(newGroundY) {
@@ -877,6 +886,28 @@ window.PixelWorld = window.PixelWorld || {};
           const dir = Math.sign(dx);
           partner.applyMovement(dt, dir, 0.85);
           partner.state = STATES.WALKING;
+        }
+      } else if (this.followMode && active.state !== STATES.SITTING) {
+        // Explore Together: partner gently walks side-by-side / right behind the active character!
+        const desiredX = active.x - active.facing * 56;
+        const dx = desiredX - partner.x;
+        const absDx = Math.abs(dx);
+        if (absDx > 18) {
+          const dir = Math.sign(dx);
+          const speedMult = absDx > 220 ? 1.15 : 0.94;
+          partner.applyMovement(dt, dir, speedMult);
+          partner.state = partner.onGround ? STATES.WALKING : STATES.JUMPING;
+          this.followHeartTimer -= dt;
+          if (this.followHeartTimer <= 0 && absDx < 120) {
+            this.followHeartTimer = 3.8;
+            this.particles.spawnHearts((active.x + partner.x) / 2, active.y - 138, 2, false);
+          }
+        } else {
+          partner.applyMovement(dt, 0, 1.0);
+          partner.state = partner.onGround ? (Math.abs(partner.vx) > 10 ? STATES.WALKING : STATES.IDLE) : STATES.JUMPING;
+          if (Math.abs(active.x - partner.x) > 12) {
+            partner.facing = active.x > partner.x ? 1 : -1;
+          }
         }
       } else {
         partner.applyMovement(dt, 0, 1.0);

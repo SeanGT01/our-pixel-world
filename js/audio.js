@@ -413,6 +413,44 @@ window.PixelWorld = window.PixelWorld || {};
       osc.stop(now + 0.16);
     }
 
+    playFirework() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      // Soft sparkly pixel firework pop + ascending chime twinkle
+      const len = Math.floor(this.ctx.sampleRate * 0.18);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1200, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(now);
+
+      this._playTone(783.99, 0.22, "triangle", 0.09, 0.005, 0.02);
+      this._playTone(1046.5, 0.28, "sine", 0.1, 0.005, 0.07);
+      this._playTone(1318.5, 0.34, "sine", 0.08, 0.008, 0.13);
+    }
+
+    playTulipCollect() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      [587.33, 880.0, 1174.66].forEach((f, idx) => {
+        this._playTone(f, 0.24, "triangle", 0.13, 0.006, idx * 0.055);
+      });
+    }
+
     playSurprise() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

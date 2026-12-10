@@ -120,6 +120,25 @@ body {
   min-width: 0;
 }
 
+.minimap-counters {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#tulip-counter {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: #ffb3c6;
+  white-space: nowrap;
+}
+
+#tulip-counter.complete {
+  color: #ffd166;
+  text-shadow: 0 0 8px rgba(255, 209, 102, 0.55);
+}
+
 .minimap-title {
   font-family: var(--font-pixel);
   font-size: 8px;
@@ -1862,10 +1881,11 @@ body.force-touch #controls-hint {
   .hud-actions {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
     padding: 4px 6px;
   }
   .hud-actions .pixel-btn.small {
-    flex: 1;
+    flex: 1 1 auto;
     text-align: center;
     padding: 6px 5px;
     font-size: 7px;
@@ -2163,4 +2183,65 @@ body.force-touch #controls-hint {
     padding: 10px 12px;
     min-height: 68px;
   }
+}
+
+/* ---- Tulip & Takoyaki Catch Arcade Mini-Game ---- */
+.arcade-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.arcade-hud {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: rgba(18, 10, 32, 0.65);
+  border: 2px solid rgba(255, 179, 198, 0.45);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: #fff5f8;
+}
+
+.arcade-hud .arcade-score {
+  color: #ffd166;
+}
+
+.arcade-hud .arcade-best {
+  color: #9bf6ff;
+}
+
+.arcade-canvas {
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  border: 3px solid #ffb3c6;
+  background: linear-gradient(180deg, #1b1133 0%, #3a2159 68%, #4e8075 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+
+.arcade-legend {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-soft);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.arcade-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
 }
