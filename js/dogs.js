@@ -133,10 +133,11 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     /** Send this dog excitedly chasing a tossed tennis ball and bringing it back! */
-    startFetch(ball, throwerChar) {
+    startFetch(ball, throwerChar, onFetchReturn = null) {
       if (!ball) return;
       this.fetchBall = ball;
       this.fetchThrower = throwerChar;
+      this.onFetchReturn = onFetchReturn;
       this.fetchPhase = "chase";
       this.state = DOG_STATES.WALK;
       this.animTime = 0;
@@ -150,6 +151,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
       this.fetchBall = null;
       this.fetchThrower = null;
+      this.onFetchReturn = null;
       this.fetchPhase = null;
     }
 
@@ -263,18 +265,23 @@ window.PixelWorld = window.PixelWorld || {};
           const targetX = this.fetchThrower.x + (this.x < this.fetchThrower.x ? -52 : 52);
           const dx = targetX - this.x;
           if (Math.abs(dx) <= 22) {
-            const throwerX = this.fetchThrower.x;
+            const thrower = this.fetchThrower;
+            const throwerX = thrower.x;
+            const onReturn = this.onFetchReturn;
             this.fetchBall.state = "returned";
             this.finishFetch();
             this.facing = throwerX >= this.x ? 1 : -1;
             this.state = DOG_STATES.BARK;
-            this.stateTimer = 1.6;
+            this.stateTimer = 1.9;
             this.animTime = 0;
             this.barkSoundTimer = 0.8;
             this.vy = -180;
             this.audio?.playBark?.(this.barkPitch);
             this.particles.spawnHearts(this.x, this.y - this.drawH, 6, false);
-            this.particles.spawnFloatingText(this.x, this.y - this.drawH - 18, "Good girl!! ♥🎾", "#ffe3ec");
+            this.particles.spawnFloatingText(this.x, this.y - this.drawH - 18, "Arf!! ♥🎾", "#ffe3ec");
+            if (onReturn) {
+              onReturn(thrower, this);
+            }
           } else {
             const dir = Math.sign(dx) || 1;
             this.facing = dir;

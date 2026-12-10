@@ -63,7 +63,7 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     /** Toss a bouncy pixel tennis ball for Chope or Panda to fetch! */
-    tossBall(throwerChar, dogs) {
+    tossBall(throwerChar, dogs, onDogReturn = null) {
       if (!throwerChar) return false;
       if (dogs && dogs.length) {
         for (let i = 0; i < dogs.length; i++) {
@@ -71,9 +71,10 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
       const dir = throwerChar.facing || 1;
+      const releaseY = throwerChar.id === "boy" ? throwerChar.y - 94 : throwerChar.y - 84;
       this.ball = {
-        x: throwerChar.x + dir * 20,
-        y: throwerChar.y - 72,
+        x: throwerChar.x + dir * 28,
+        y: releaseY,
         vx: dir * 320,
         vy: -310,
         angle: 0,
@@ -105,7 +106,7 @@ window.PixelWorld = window.PixelWorld || {};
               Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 40, throwerChar.x + dir * 460)
             );
           }
-          bestDog.startFetch(this.ball, throwerChar);
+          bestDog.startFetch(this.ball, throwerChar, onDogReturn);
         }
       }
       return true;

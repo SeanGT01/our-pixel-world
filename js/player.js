@@ -53,6 +53,12 @@ window.PixelWorld = window.PixelWorld || {};
       this.reliefTimer = 0;
       this.reliefElapsed = 0;
       this.reliefStage = 0;
+      this.throwTimer = 0;
+      this.throwElapsed = 0;
+      this.throwReleased = false;
+      this.throwPendingCallback = null;
+      this.fetchCheerTimer = 0;
+      this.fetchCheerElapsed = 0;
 
       // Natural independent idle blinking (staggered so Sean & Iza blink separately)
       this.blinkTimer = (id === "boy" ? 1.8 : 2.9) + Math.random() * 2.2;
@@ -92,11 +98,39 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.catReactTimer > 0) {
         this.catReactTimer = Math.max(0, this.catReactTimer - dt);
       }
+      if (this.throwTimer > 0) {
+        this.throwElapsed += dt;
+        if (!this.throwReleased && this.throwElapsed >= 0.25) {
+          this.throwReleased = true;
+          const cb = this.throwPendingCallback;
+          this.throwPendingCallback = null;
+          if (cb) cb();
+        }
+        this.throwTimer = Math.max(0, this.throwTimer - dt);
+        if (this.throwTimer === 0) {
+          this.throwElapsed = 0;
+          if (!this.throwReleased) {
+            this.throwReleased = true;
+            const cb = this.throwPendingCallback;
+            this.throwPendingCallback = null;
+            if (cb) cb();
+          }
+        }
+      }
+      if (this.fetchCheerTimer > 0) {
+        this.fetchCheerElapsed += dt;
+        this.fetchCheerTimer = Math.max(0, this.fetchCheerTimer - dt);
+        if (this.fetchCheerTimer === 0) {
+          this.fetchCheerElapsed = 0;
+        }
+      }
 
-      // Natural human blinking while standing still or walking (paused during cat-pet smile, allergy, worried/relief, jump, etc.)
+      // Natural human blinking while standing still or walking (paused during expressive reactions)
       const canBlink =
         (this.state === STATES.IDLE || this.state === STATES.WALKING) &&
         this.catReactTimer <= 0 &&
+        this.throwTimer <= 0 &&
+        this.fetchCheerTimer <= 0 &&
         !this.hasAllergy &&
         !this.worriedAboutPartner &&
         this.reliefTimer <= 0;
@@ -259,6 +293,74 @@ window.PixelWorld = window.PixelWorld || {};
         this.hasWalkedHolding = false;
       }
       return this.followMode;
+    }
+
+    /** Start a crisp 4-frame ball-throw animation; launches the ball right on the release beat! */
+    startThrowBall(char, onRelease) {
+      if (!char || char.throwTimer > 0) return false;
+      if (this.isInteracting() || this.isActiveEating() || this.isActiveTakingMedicine()) return false;
+      if (this.isCarrying()) {
+        // While piggybacking, toss immediately without dismounting
+        onRelease?.();
+        return true;
+      }
+      if (char.state === STATES.SITTING) {
+        this.standUpFromBench(char, false);
+      }
+      char.fetchCheerTimer = 0;
+      char.fetchCheerElapsed = 0;
+      char.throwTimer = 0.56;
+      char.throwElapsed = 0;
+      char.throwReleased = false;
+      char.throwPendingCallback = onRelease || null;
+      return true;
+    }
+
+    /** Expressive joyful praise animation when Chope or Panda brings the ball back! */
+    celebrateFetchReturn(throwerChar, dog) {
+      if (!throwerChar || !dog) return;
+      const dogName = dog.name || "Good girl";
+      const boyLines = [
+        `Good girl, ${dogName}!! 👍♥`,
+        `Nice catch, ${dogName}!! 🎾✨`,
+        `Best girl ever, ${dogName}!! ♥`,
+      ];
+      const girlLines = [
+        `Aww good girl, ${dogName}!! ♥✨`,
+        `Yay!! You got it, ${dogName}!! 🎾♥`,
+        `Such a smart girl, ${dogName}!! ♥`,
+      ];
+
+      const canExpress = (ch) =>
+        ch &&
+        !this.isInteracting() &&
+        !this.isCarrying() &&
+        !ch.hasAllergy &&
+        !ch.worriedAboutPartner &&
+        ch.state !== STATES.EATING &&
+        ch.state !== STATES.MEDICINE &&
+        ch.reliefTimer <= 0 &&
+        ch.throwTimer <= 0;
+
+      if (canExpress(throwerChar)) {
+        throwerChar.facing = dog.x >= throwerChar.x ? 1 : -1;
+        throwerChar.fetchCheerTimer = 2.4;
+        throwerChar.fetchCheerElapsed = 0;
+        const pool = throwerChar.id === "boy" ? boyLines : girlLines;
+        const line = pool[Math.floor(Math.random() * pool.length)];
+        this.particles.spawnHearts(throwerChar.x, throwerChar.y - 148, 5, false);
+        this.particles.spawnSparkles(throwerChar.x, throwerChar.y - 134, 8, "#ffd166");
+        this.particles.spawnFloatingText(throwerChar.x, throwerChar.y - 168, line, "#fff3b0");
+      }
+
+      // If partner is standing nearby, they also cheer along happily!
+      const partner = throwerChar === this.boy ? this.girl : this.boy;
+      if (canExpress(partner) && Math.abs(partner.x - dog.x) <= 220 && partner.state === STATES.IDLE) {
+        partner.facing = dog.x >= partner.x ? 1 : -1;
+        partner.fetchCheerTimer = 1.85;
+        partner.fetchCheerElapsed = 0;
+        this.particles.spawnHearts(partner.x, partner.y - 144, 3, false);
+      }
     }
 
     setGroundY(newGroundY) {
@@ -1151,6 +1253,10 @@ window.PixelWorld = window.PixelWorld || {};
         this.girl.state !== STATES.SITTING &&
         this.boy.catReactTimer <= 0 &&
         this.girl.catReactTimer <= 0 &&
+        this.boy.throwTimer <= 0 &&
+        this.girl.throwTimer <= 0 &&
+        this.boy.fetchCheerTimer <= 0 &&
+        this.girl.fetchCheerTimer <= 0 &&
         this.girl.reliefTimer <= 0 &&
         pairDist <= 56;
 

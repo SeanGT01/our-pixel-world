@@ -114,6 +114,26 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 2,
         noFlip: true,
       },
+      throw: {
+        src: "assets/sprites/boy_throw.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7,
+        defaultFacing: 1,
+      },
+      fetchCheer: {
+        src: "assets/sprites/boy_fetch_cheer.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 3,
+        noFlip: true,
+      },
       jump: null,
     },
     girl: {
@@ -203,6 +223,26 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
+        noFlip: true,
+      },
+      throw: {
+        src: "assets/sprites/girl_throw.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7,
+        defaultFacing: 1,
+      },
+      fetchCheer: {
+        src: "assets/sprites/girl_fetch_cheer.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 3,
         noFlip: true,
       },
       jump: null,
@@ -337,6 +377,9 @@ window.PixelWorld = window.PixelWorld || {};
       if (char.state === STATES.SITTING && this._isReady(charSheets.sit)) {
         return { sheet: charSheets.sit, anim: "sit" };
       }
+      if (char.throwTimer > 0 && this._isReady(charSheets.throw)) {
+        return { sheet: charSheets.throw, anim: "throw" };
+      }
       if (char.hasAllergy && char.state === STATES.IDLE && this._isReady(charSheets.allergy)) {
         return { sheet: charSheets.allergy, anim: "allergy" };
       }
@@ -345,6 +388,9 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (char.worriedAboutPartner && char.state === STATES.IDLE && this._isReady(charSheets.worried)) {
         return { sheet: charSheets.worried, anim: "worried" };
+      }
+      if (char.fetchCheerTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.fetchCheer)) {
+        return { sheet: charSheets.fetchCheer, anim: "fetchCheer" };
       }
       if (char.catReactTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.happy)) {
         return { sheet: charSheets.happy, anim: "happy" };
@@ -488,6 +534,25 @@ window.PixelWorld = window.PixelWorld || {};
         } else if (rt >= 2.05) {
           offsetY -= Math.abs(Math.sin((rt - 2.05) * 7.0)) * 3.2;
         }
+      } else if (anim === "throw") {
+        // Snappy wind-up lean back -> forward release follow-through!
+        const tt = char.throwElapsed || 0;
+        if (tt < 0.15) {
+          tilt = -char.facing * 0.045;
+        } else if (tt < 0.26) {
+          tilt = char.facing * 0.025;
+        } else if (tt < 0.42) {
+          tilt = char.facing * 0.055;
+          offsetY -= 2.2;
+        } else {
+          tilt = char.facing * 0.02;
+        }
+      } else if (anim === "fetchCheer") {
+        // Joyful celebratory bounce when Chope or Panda brings the ball back!
+        const ft = char.fetchCheerElapsed || 0;
+        const bounce = Math.abs(Math.sin(ft * 7.8)) * 3.4 * Math.min(1, char.fetchCheerTimer);
+        offsetY -= bounce;
+        scaleY *= 1 + Math.sin(ft * 7.8) * 0.015;
       }
 
       const sheetFacing = (sheet && sheet.defaultFacing) || char.defaultFacing;
@@ -536,6 +601,21 @@ window.PixelWorld = window.PixelWorld || {};
           else if (rt < 1.35) frameIdx = 1;
           else if (rt < 2.05) frameIdx = 2;
           else frameIdx = 3;
+        } else if (anim === "throw") {
+          // 4-frame tennis ball throw: Wind-up -> Swing -> Release! -> Follow-through
+          const tt = char.throwElapsed || 0;
+          if (tt < 0.15) frameIdx = 0;
+          else if (tt < 0.25) frameIdx = 1;
+          else if (tt < 0.42) frameIdx = 2;
+          else frameIdx = 3;
+        } else if (anim === "fetchCheer") {
+          // Joyful "Good girl!!" celebration: Excited grin -> Happy hop -> Proud cheer -> Heart bounce!
+          const ft = char.fetchCheerElapsed || 0;
+          if (ft < 0.36) frameIdx = 0;
+          else if (ft < 0.78) frameIdx = 1;
+          else if (ft < 1.28) frameIdx = 2;
+          else if (ft < 1.78) frameIdx = 3;
+          else frameIdx = Math.floor((ft - 1.78) * 3.0) % 2 === 0 ? 2 : 3;
         } else if (anim === "eat") {
           // Choreographed 2-bite eating takoyaki cycle: Hold -> Bite -> Chew -> Blissful ^ ^ (x2)
           const et = char.eatElapsed || 0;

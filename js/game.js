@@ -377,7 +377,11 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.couple.isInteracting() || this.couple.isActiveEating() || this.couple.isActiveTakingMedicine()) return;
       this.audio.unlock();
       const active = this.couple.getActiveCharacter();
-      this.activities.tossBall(active, this.dogs);
+      this.couple.startThrowBall(active, () => {
+        this.activities.tossBall(active, this.dogs, (thrower, dog) => {
+          this.couple.celebrateFetchReturn(thrower, dog);
+        });
+      });
     }
 
     _openArcade() {
