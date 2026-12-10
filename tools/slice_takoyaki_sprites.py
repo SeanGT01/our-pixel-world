@@ -211,11 +211,63 @@ def slice_character_strip(src_path: Path, out_path: Path, target_h: int) -> None
     print(f"Saved {out_path}: {strip.size}")
 
 
+def build_stall_blink_frame(stall_strip_path: Path, out_path: Path) -> None:
+    """
+    Create a pixel-exact idle blink frame (256x256) from Frame 0 of takoyaki_stall.png
+    by seamlessly painting over the chef's open eyes with matched face skin tone and
+    crisp closed-eyelid lines so zero other pixels shift during a blink.
+    """
+    strip = Image.open(stall_strip_path).convert("RGBA")
+    f0 = strip.crop((0, 0, STALL_FRAME_W, STALL_FRAME_H))
+    px = f0.load()
+
+    # Exact eye boxes in 256x256 Frame 0: left eye x=115..121, right eye x=134..140, y=110..115
+    eye_boxes = [
+        (115, 121),
+        (134, 140),
+    ]
+    y_top, y_bot = 110, 115
+
+    for x0, x1 in eye_boxes:
+        # Step 1: Seamless skin inpainting from the clean skin directly above (y=109) and beside (x0-1, x1+1)
+        for y in range(y_top, y_bot + 1):
+            t_y = (y - (y_top - 1)) / ((y_bot + 1) - (y_top - 1))
+            left_skin = px[x0 - 1, y]
+            right_skin = px[x1 + 1, y]
+            for x in range(x0, x1 + 1):
+                t_x = (x - (x0 - 1)) / ((x1 + 1) - (x0 - 1))
+                top_skin = px[x, y_top - 1]
+                # Horizontal skin blend + vertical anchor from upper forehead skin (keeps bright warm tone, avoids cheek blush bleed)
+                hr = left_skin[0] * (1 - t_x) + right_skin[0] * t_x
+                hg = left_skin[1] * (1 - t_x) + right_skin[1] * t_x
+                hb = left_skin[2] * (1 - t_x) + right_skin[2] * t_x
+                w_h = 0.55 + 0.25 * t_y
+                r = int(round(top_skin[0] * (1 - w_h) + hr * w_h))
+                g = int(round(top_skin[1] * (1 - w_h) + hg * w_h))
+                b = int(round(top_skin[2] * (1 - w_h) + hb * w_h))
+                px[x, y] = (r, g, b, 255)
+
+        # Step 2: Draw crisp, warm natural closed-eye blink line (slightly arched downward at corners like resting lids)
+        lid_dark = (46, 22, 16, 255)
+        lid_soft = (145, 98, 76, 255)
+        lid_shadow = (224, 168, 134, 255)
+
+        px[x0, 113] = lid_soft
+        for x in range(x0 + 1, x1):
+            px[x, 113] = lid_dark
+            px[x, 114] = lid_shadow
+        px[x1, 113] = lid_soft
+
+    f0.save(out_path, "PNG", optimize=True)
+    print(f"Saved {out_path}: {f0.size}")
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     sprites_dir = root / "assets" / "sprites"
 
     slice_stall(sprites_dir / "takoyaki_stall_raw.jpg", sprites_dir / "takoyaki_stall.png")
+    build_stall_blink_frame(sprites_dir / "takoyaki_stall.png", sprites_dir / "takoyaki_stall_blink.png")
     slice_character_strip(sprites_dir / "boy_eat_raw.jpg", sprites_dir / "boy_eat.png", BOY_TARGET_H)
     slice_character_strip(sprites_dir / "girl_eat_raw.jpg", sprites_dir / "girl_eat.png", GIRL_TARGET_H)
     if (sprites_dir / "boy_allergy_raw.jpg").exists():

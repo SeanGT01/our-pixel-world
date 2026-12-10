@@ -31,6 +31,8 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.img = new Image();
       this.img.src = "assets/sprites/takoyaki_stall.png?v=1";
+      this.blinkImg = new Image();
+      this.blinkImg.src = "assets/sprites/takoyaki_stall_blink.png?v=1";
 
       this.state = "idle"; // "idle" | "cooking" | "ready"
       this.cookTimer = 0;
@@ -39,6 +41,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.steamTimer = 0;
       this.sizzleTimer = 0;
       this.orderedBy = null;
+
+      // Natural randomized idle blinking matching Sean & Iza
+      this.blinkTimer = 2.2 + Math.random() * 2.6;
+      this.blinkDuration = 0;
+      this.pendingDoubleBlink = false;
     }
 
     isNear(x) {
@@ -112,6 +119,33 @@ window.PixelWorld = window.PixelWorld || {};
 
     update(dt, groundY) {
       this.animTime += dt;
+
+      // Natural randomized blinking while chef is idle
+      if (this.state === "idle") {
+        if (this.blinkDuration > 0) {
+          this.blinkDuration = Math.max(0, this.blinkDuration - dt);
+          if (this.blinkDuration === 0) {
+            if (this.pendingDoubleBlink) {
+              this.pendingDoubleBlink = false;
+              this.blinkTimer = 0.16;
+            } else {
+              this.blinkTimer = 2.6 + Math.random() * 3.2;
+            }
+          }
+        } else {
+          this.blinkTimer -= dt;
+          if (this.blinkTimer <= 0) {
+            this.blinkDuration = 0.13 + Math.random() * 0.04;
+            this.pendingDoubleBlink = Math.random() < 0.18;
+          }
+        }
+      } else {
+        this.blinkDuration = 0;
+        this.pendingDoubleBlink = false;
+        if (this.blinkTimer < 0.9) {
+          this.blinkTimer = 0.9 + Math.random() * 1.8;
+        }
+      }
 
       if (this.state === "cooking") {
         this.cookTimer -= dt;
@@ -193,7 +227,7 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.fill();
       ctx.restore();
 
-      // Choose frame based on state: 0=Idle, 1/2=Cooking alternating, 3=Ready/Serving
+      // Choose frame based on state: 0=Idle (or blink frame), 1/2=Cooking alternating, 3=Ready/Serving
       let frameIdx = 0;
       if (this.state === "cooking") {
         frameIdx = Math.floor(this.animTime * 4.2) % 2 === 0 ? 1 : 2;
@@ -201,7 +235,29 @@ window.PixelWorld = window.PixelWorld || {};
         frameIdx = 3;
       }
 
-      if (this.img && this.img.complete && this.img.naturalWidth > 0) {
+      const useBlink =
+        this.state === "idle" &&
+        this.blinkDuration > 0 &&
+        this.blinkImg &&
+        this.blinkImg.complete &&
+        this.blinkImg.naturalWidth > 0;
+
+      if (useBlink) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          this.blinkImg,
+          0,
+          0,
+          this.frameW,
+          this.frameH,
+          Math.round(sx - this.drawW / 2),
+          Math.round(groundY - this.drawH),
+          this.drawW,
+          this.drawH
+        );
+        ctx.restore();
+      } else if (this.img && this.img.complete && this.img.naturalWidth > 0) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(
