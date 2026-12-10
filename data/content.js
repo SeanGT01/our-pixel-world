@@ -117,19 +117,19 @@ window.SITE_CONTENT = {
     ],
   },
 
-  // ---- Character Reactions When Petting Chope & Panda ----
+  // ---- Character Reactions When Petting Chope & Panda (both good girls!) ----
   dogReactions: {
     girl: [
-      "Aww {dog}!! Good baby!! 🐾♥",
+      "Aww {dog}!! Good girl!! 🐾♥",
       "Look at {dog}'s fluffy tail wagging!! ♥",
-      "Who's a good doggo, {dog}?! ♥",
+      "Who's a good girl, {dog}?! ♥",
       "Sooo cute, {dog}!! 🐾",
     ],
     boy: [
-      "Good boy, {dog}! 🐾",
+      "Good girl, {dog}! 🐾",
       "Haha look at {dog} go!! ♥",
       "Hey there, {dog}! 🐾♥",
-      "Fluffiest pup ever, {dog}! ♥",
+      "Sweetest pup ever, {dog}! ♥",
     ],
   },
 
