@@ -263,9 +263,10 @@ window.PixelWorld = window.PixelWorld || {};
           const targetX = this.fetchThrower.x + (this.x < this.fetchThrower.x ? -52 : 52);
           const dx = targetX - this.x;
           if (Math.abs(dx) <= 22) {
+            const throwerX = this.fetchThrower.x;
             this.fetchBall.state = "returned";
             this.finishFetch();
-            this.facing = this.fetchThrower.x >= this.x ? 1 : -1;
+            this.facing = throwerX >= this.x ? 1 : -1;
             this.state = DOG_STATES.BARK;
             this.stateTimer = 1.6;
             this.animTime = 0;

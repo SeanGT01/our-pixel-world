@@ -65,6 +65,11 @@ window.PixelWorld = window.PixelWorld || {};
     /** Toss a bouncy pixel tennis ball for Chope or Panda to fetch! */
     tossBall(throwerChar, dogs) {
       if (!throwerChar) return false;
+      if (dogs && dogs.length) {
+        for (let i = 0; i < dogs.length; i++) {
+          dogs[i].finishFetch?.();
+        }
+      }
       const dir = throwerChar.facing || 1;
       this.ball = {
         x: throwerChar.x + dir * 20,
