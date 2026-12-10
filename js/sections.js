@@ -198,7 +198,8 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         const bob = Math.sin(time * 2.5) * 1.5;
-        ctx.drawImage(this.jarImg, 0, 0, 180, 180, x - 34, groundY - 102 + bob, 68, 68);
+        // Compensate for the jar's slight left offset inside its 180x180 frame (+4px) so it sits dead-center on the table
+        ctx.drawImage(this.jarImg, 0, 0, 180, 180, x - 30, groundY - 102 + bob, 68, 68);
         ctx.restore();
       } else if (PW.drawPixelHeart) {
         PW.drawPixelHeart(ctx, x, groundY - 68, 2, "#ff7597", 0.95);

@@ -100,20 +100,20 @@ window.SITE_CONTENT = {
     { speaker: "boy", text: "Even Cloud loves our spot 🐾" },
   ],
 
-  // ---- Character Reactions When Petting Cloud ----
+  // ---- Character Reactions When Petting Cloud (sweet girl!) ----
   catReactions: {
     girl: [
       "Aww Cloud!! ♥",
-      "Good boy, Cloud! 🐾",
+      "Good girl, Cloud! 🐾",
       "Soooo fluffy!! ♥",
       "Pspsps~ Cloud! ♥",
       "Look at our cute baby ♥",
     ],
     boy: [
-      "Good kitty, Cloud 🐾",
+      "Good girl, Cloud 🐾",
       "Cloud loves you, Bebe ♥",
       "Our little fluffball ♥",
-      "Haha look at him stretch! ♥",
+      "Haha look at her stretch! ♥",
     ],
   },
 
