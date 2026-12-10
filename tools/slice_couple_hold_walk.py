@@ -106,7 +106,12 @@ def slice_couple_hold_walk(src_path: Path, out_path: Path) -> None:
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
-    slice_couple_hold_walk(
-        root / "assets" / "sprites" / "couple_hold_walk_raw.jpg",
-        root / "assets" / "sprites" / "couple_hold_walk.png",
-    )
+    sprites_dir = root / "assets" / "sprites"
+    pairs = [
+        ("couple_hold_walk_raw.jpg", "couple_hold_walk.png"),
+        ("couple_hold_walk_boy_raw.jpg", "couple_hold_walk_boy.png"),
+    ]
+    for raw_name, out_name in pairs:
+        src = sprites_dir / raw_name
+        if src.exists():
+            slice_couple_hold_walk(src, sprites_dir / out_name)

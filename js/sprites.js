@@ -267,6 +267,15 @@ window.PixelWorld = window.PixelWorld || {};
       frames: 4,
       fps: 7.5,
     },
+    holdWalkBoy: {
+      src: "assets/sprites/couple_hold_walk_boy.png?v=1",
+      frameWidth: 256,
+      frameHeight: 264,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 4,
+      fps: 7.5,
+    },
   };
 
   class SpriteManager {
