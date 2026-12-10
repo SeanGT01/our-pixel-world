@@ -267,6 +267,52 @@ window.PixelWorld = window.PixelWorld || {};
       this._playTone(1318.5, 0.22, "sine", 0.12, 0.01, 0.055);
     }
 
+    playSizzle() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      // Gentle cozy griddle sizzle (soft high-passed white noise fade)
+      const dur = 0.52;
+      const len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.sin((i / len) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.45;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(3400, now);
+      filter.Q.setValueAtTime(1.1, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(now);
+    }
+
+    playBell() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      // Cheerful Japanese street stall "order ready!" counter bell chime
+      this._playTone(1046.5, 0.42, "sine", 0.15, 0.005, 0);
+      this._playTone(1567.98, 0.5, "triangle", 0.12, 0.005, 0.09);
+      this._playTone(2093.0, 0.35, "sine", 0.07, 0.008, 0.14);
+    }
+
+    playNom() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      // Cute soft pixel bite / nom pop
+      this._playTone(420, 0.09, "triangle", 0.11, 0.006, 0);
+      this._playTone(580, 0.11, "sine", 0.09, 0.006, 0.065);
+    }
+
     playWrong() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

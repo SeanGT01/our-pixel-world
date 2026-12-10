@@ -39,6 +39,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.sitTime = 0;
       this.sittingTogether = false;
       this.catReactTimer = 0;
+      this.eatTimer = 0;
+      this.eatElapsed = 0;
+      this.eatStage = 0;
 
       // Natural independent idle blinking (staggered so Sean & Iza blink separately)
       this.blinkTimer = (id === "boy" ? 1.8 : 2.9) + Math.random() * 2.2;
@@ -254,6 +257,72 @@ window.PixelWorld = window.PixelWorld || {};
       return this.getActiveCharacter().state === STATES.SITTING;
     }
 
+    isEating() {
+      return this.boy.state === STATES.EATING || this.girl.state === STATES.EATING;
+    }
+
+    isActiveEating() {
+      return this.getActiveCharacter().state === STATES.EATING;
+    }
+
+    /** Start the eating takoyaki sprite animation on whichever character interacted with the stall */
+    startEatingTakoyaki(char) {
+      if (!char || this.isInteracting() || this.isCarrying()) return false;
+      if (char.state === STATES.SITTING || char.state === STATES.EATING) return false;
+      char.vx = 0;
+      char.vy = 0;
+      char.y = char.groundY;
+      char.prevY = char.groundY;
+      char.onGround = true;
+      char.state = STATES.EATING;
+      char.eatTimer = CONFIG.TAKOYAKI_EAT_DURATION || 4.4;
+      char.eatElapsed = 0;
+      char.eatStage = 0;
+      char.animTime = 0;
+      char.landingSquash = 0.1;
+
+      const pools = this.content.takoyakiReactions || {};
+      const lines =
+        (char.id === "girl" ? pools.girl : pools.boy) || [
+          "OMG takoyaki!! So yummy!! 🐙♥",
+          "Mmm delicious takoyaki!! ♥",
+        ];
+      const line = lines[Math.floor(Math.random() * lines.length)];
+      this.particles.spawnFloatingText(char.x, char.y - 172, line, "#fff3b0");
+      this.particles.spawnHearts(char.x, char.y - 146, 5, false);
+      this.audio.playOpen?.();
+      return true;
+    }
+
+    _updateEatingChar(c, dt) {
+      c.vx = 0;
+      c.vy = 0;
+      c.eatElapsed += dt;
+      c.eatTimer -= dt;
+
+      if (c.eatStage === 0 && c.eatElapsed >= 0.65) {
+        c.eatStage = 1;
+        this.audio.playNom?.();
+      } else if (c.eatStage === 1 && c.eatElapsed >= 1.85) {
+        c.eatStage = 2;
+        this.particles.spawnHearts(c.x, c.y - 148, 4, false);
+      } else if (c.eatStage === 2 && c.eatElapsed >= 2.85) {
+        c.eatStage = 3;
+        this.audio.playNom?.();
+      } else if (c.eatStage === 3 && c.eatElapsed >= 3.8) {
+        c.eatStage = 4;
+        this.particles.spawnHearts(c.x, c.y - 150, 5, true);
+        this.audio.playHeart?.();
+      }
+
+      if (c.eatTimer <= 0) {
+        c.eatTimer = 0;
+        c.eatElapsed = 0;
+        c.eatStage = 0;
+        c.state = STATES.IDLE;
+      }
+    }
+
     /** Sit a specific character cleanly onto their seat on the front-facing bench */
     sitCharacterOnBench(char, bench) {
       if (!char || !bench || this.isInteracting() || this.isCarrying()) return false;
@@ -369,14 +438,14 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** Optional toggle: switch between controlling Girl and Boy */
     toggleControlledCharacter() {
-      if (this.isInteracting() || this.isCarrying()) return null;
+      if (this.isInteracting() || this.isCarrying() || this.isActiveEating()) return null;
       this.preferredControl = this.preferredControl === "girl" ? "boy" : "girl";
       return this.preferredControl;
     }
 
     /** True when the two characters are close enough for Hug/Kiss */
     isInCoupleProximity() {
-      if (this.isInteracting() || this.isCarrying()) return false;
+      if (this.isInteracting() || this.isCarrying() || this.isEating()) return false;
       if (this.boy.state === STATES.SITTING || this.girl.state === STATES.SITTING) return false;
       const dx = Math.abs(this.girl.x - this.boy.x);
       const dy = Math.abs(this.girl.y - this.boy.y);
@@ -488,7 +557,7 @@ window.PixelWorld = window.PixelWorld || {};
      * Triggers when Girl is falling from a jump onto Boy's head / upper torso.
      */
     _checkPiggybackLanding() {
-      if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying()) return;
+      if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying() || this.isEating()) return;
       if (this.girl.state !== STATES.JUMPING || this.girl.vy <= 0) return;
       if (this.boy.state === STATES.JUMPING || this.boy.state === STATES.SITTING) return;
 
@@ -595,7 +664,9 @@ window.PixelWorld = window.PixelWorld || {};
       const partner = this.getPartnerCharacter();
 
       // Active character handling
-      if (active.state === STATES.SITTING) {
+      if (active.state === STATES.EATING) {
+        this._updateEatingChar(active, dt);
+      } else if (active.state === STATES.SITTING) {
         active.sitTime += dt;
         active.vx = 0;
         active.vy = 0;
@@ -626,8 +697,10 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Partner handling (seated, walking over to sit on bench, or idle)
-      if (partner.state === STATES.SITTING) {
+      // Partner handling (eating, seated, walking over to sit on bench, or idle)
+      if (partner.state === STATES.EATING) {
+        this._updateEatingChar(partner, dt);
+      } else if (partner.state === STATES.SITTING) {
         partner.sitTime += dt;
         partner.vx = 0;
         partner.vy = 0;

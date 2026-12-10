@@ -84,6 +84,16 @@ window.PixelWorld = window.PixelWorld || {};
         frames: 1,
         fps: 1,
       },
+      eat: {
+        src: "assets/sprites/boy_eat.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2,
+        noFlip: true,
+      },
       jump: null,
     },
     girl: {
@@ -144,6 +154,16 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 1,
         fps: 1,
+      },
+      eat: {
+        src: "assets/sprites/girl_eat.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2,
+        noFlip: true,
       },
       jump: null,
     },
@@ -250,6 +270,9 @@ window.PixelWorld = window.PixelWorld || {};
     /** Pick best available sheet for an individual character */
     _resolveCharSheet(char) {
       const charSheets = this.sheets[char.id] || {};
+      if (char.state === STATES.EATING && this._isReady(charSheets.eat)) {
+        return { sheet: charSheets.eat, anim: "eat" };
+      }
       if (char.state === STATES.SITTING && this._isReady(charSheets.sit)) {
         return { sheet: charSheets.sit, anim: "sit" };
       }
@@ -346,6 +369,13 @@ window.PixelWorld = window.PixelWorld || {};
         const breath = Math.sin(time * 2.4 + (char.id === "boy" ? 0 : 0.8));
         scaleY = 1 + breath * 0.012;
         offsetY = sitT < 0.2 ? -4 * (1 - sitT / 0.2) : -2;
+      } else if (char.state === STATES.EATING) {
+        // Cozy happy bounce while chewing & savoring takoyaki
+        const et = char.eatElapsed || 0;
+        const chewBounce = Math.abs(Math.sin(et * 6.5)) * 2.2;
+        scaleY = 1 + Math.sin(et * 6.5) * 0.015;
+        scaleX = 1 - Math.sin(et * 6.5) * 0.01;
+        offsetY = -chewBounce;
       } else if (char.state === STATES.CARRIED) {
         tilt = char.facing * 0.08;
         scaleX = 0.96;
@@ -379,7 +409,18 @@ window.PixelWorld = window.PixelWorld || {};
 
       if (sheet) {
         let frameIdx = 0;
-        if (anim === "sit") {
+        if (anim === "eat") {
+          // Choreographed 2-bite eating takoyaki cycle: Hold -> Bite -> Chew -> Blissful ^ ^ (x2)
+          const et = char.eatElapsed || 0;
+          if (et < 0.65) frameIdx = 0;
+          else if (et < 1.25) frameIdx = 1;
+          else if (et < 1.85) frameIdx = 2;
+          else if (et < 2.40) frameIdx = 3;
+          else if (et < 2.85) frameIdx = 0;
+          else if (et < 3.35) frameIdx = 1;
+          else if (et < 3.80) frameIdx = 2;
+          else frameIdx = 3;
+        } else if (anim === "sit") {
           const st = char.sitTime || 0;
           if (st < 0.22) {
             frameIdx = 0; // Bending knees sit-down transition

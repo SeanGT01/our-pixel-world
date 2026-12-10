@@ -50,6 +50,9 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     getCurrentZoneName(playerX) {
+      if (Math.abs(playerX - CONFIG.TAKOYAKI_X) < 175) {
+        return "🐙 Takoyaki Stall";
+      }
       for (let i = 0; i < this.sections.length; i++) {
         const s = this.sections[i];
         if (Math.abs(playerX - s.worldX) < 260) {

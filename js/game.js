@@ -16,6 +16,7 @@ window.PixelWorld = window.PixelWorld || {};
     CoupleController,
     CompanionCat,
     ParkBench,
+    TakoyakiStall,
     WorldRenderer,
     SectionManager,
     UIManager,
@@ -51,6 +52,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.world = new WorldRenderer(savedTime);
       this.sections = new SectionManager(this.content);
       this.bench = new ParkBench(CONFIG.BENCH_X);
+      this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
       this.cat = new CompanionCat(this.groundY, this.audio, this.particles, this.content);
 
@@ -91,6 +93,7 @@ window.PixelWorld = window.PixelWorld || {};
           this.audio.unlock();
           this.couple.standUpFromBench(this.couple.getActiveCharacter(), true);
         },
+        onTakoyaki: () => this._handleTakoyakiInteract(),
         onSwitchChar: () => this._handleSwitchChar(),
         onCycleTime: () => this._handleCycleTime(),
         onModalToggle: (isOpen) => {
@@ -172,7 +175,7 @@ window.PixelWorld = window.PixelWorld || {};
         }
       });
 
-      // Click / tap directly on the kitty to pet it!
+      // Click / tap directly on the kitty to pet it, or on the Takoyaki Stall when nearby!
       this.canvas.addEventListener("pointerdown", (e) => {
         if (this.ui.introVisible || this.ui.modalOpen || this.paused) return;
         const rect = this.canvas.getBoundingClientRect();
@@ -183,6 +186,14 @@ window.PixelWorld = window.PixelWorld || {};
           if (this.cat.pet()) {
             this.couple.reactToCat(this.cat);
           }
+          return;
+        }
+        const active = this.couple.getActiveCharacter();
+        if (
+          this.takoyaki.isNear(active.x) &&
+          this.takoyaki.hitTest(sx, sy, this.cameraX, this.groundY)
+        ) {
+          this._handleTakoyakiInteract();
         }
       });
     }
@@ -203,6 +214,23 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.unlock();
       if (this.couple.startCoupleInteraction(kind)) {
         this.input.resetAll();
+      }
+    }
+
+    _handleTakoyakiInteract() {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      if (this.couple.isInteracting() || this.couple.isCarrying() || this.couple.isActiveEating()) return;
+      const active = this.couple.getActiveCharacter();
+      if (active.state === PW.STATES.SITTING || !this.takoyaki.isNear(active.x)) return;
+
+      this.audio.unlock();
+      const result = this.takoyaki.interact(active, this.groundY);
+      if (result === "ordered") {
+        this.ui.showBanner("🐙 Takoyaki ordered! Cooking, please wait...", 2400);
+      } else if (result === "eat") {
+        if (this.couple.startEatingTakoyaki(active)) {
+          this.input.resetAll();
+        }
       }
     }
 
@@ -280,17 +308,21 @@ window.PixelWorld = window.PixelWorld || {};
 
       const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
       const activeBefore = this.couple.getActiveCharacter();
-      const nearSection = !lockedByUI && !this.couple.isInteracting()
+      const nearSection = !lockedByUI && !this.couple.isInteracting() && !this.couple.isActiveEating()
         ? this.sections.getNearestSection(activeBefore.x)
         : null;
-      const nearBench = !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying()
+      const nearBench = !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
         && activeBefore.state !== PW.STATES.SITTING && this.bench.isNear(activeBefore.x);
+      const nearTakoyaki = !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
+        && activeBefore.state !== PW.STATES.SITTING && this.takoyaki.isNear(activeBefore.x);
 
       // Handle Action key (E / Enter / Mobile ♥ button)
       if (!lockedByUI && this.input.actionPressed) {
         this.audio.unlock();
         if (this.couple.isCarrying()) {
           // Let couple.update handle dismount via actionPressed
+        } else if (this.couple.isActiveEating()) {
+          // Let character finish enjoying their takoyaki
         } else if (this.couple.isBothSitting()) {
           this.audio.playOpen();
           this.couple.triggerBenchChat();
@@ -304,6 +336,10 @@ window.PixelWorld = window.PixelWorld || {};
           this._openSection(nearSection);
           this.input.endFrame();
           return;
+        } else if (nearTakoyaki) {
+          this._handleTakoyakiInteract();
+          this.input.endFrame();
+          return;
         } else if (nearBench) {
           this.couple.sitCharacterOnBench(activeBefore, this.bench);
           this.input.endFrame();
@@ -315,8 +351,9 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Update characters & physics
+      // Update characters, takoyaki stall & companion kitty
       this.couple.update(dt, this.input, lockedByUI, this.bench);
+      this.takoyaki.update(dt, this.groundY);
       this.cat.update(
         dt,
         this.couple.getActiveCharacter(),
@@ -341,9 +378,13 @@ window.PixelWorld = window.PixelWorld || {};
         showProximity: this.couple.isInCoupleProximity(),
         isCarrying: this.couple.isCarrying(),
         isInteracting: this.couple.isInteracting(),
+        isEating: this.couple.isActiveEating(),
         nearSection,
-        nearBench: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying()
+        nearBench: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
           && active.state !== PW.STATES.SITTING && this.bench.isNear(active.x),
+        nearTakoyaki: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
+          && active.state !== PW.STATES.SITTING && this.takoyaki.isNear(active.x),
+        takoyakiState: this.takoyaki.state,
         activeSitting: this.couple.isActiveSitting(),
         bothSitting: this.couple.isBothSitting(),
         partnerName: this.couple.getPartnerCharacter().name,
@@ -379,9 +420,20 @@ window.PixelWorld = window.PixelWorld || {};
         !this.ui.modalOpen &&
         !this.couple.isInteracting() &&
         !this.couple.isCarrying() &&
+        !this.couple.isActiveEating() &&
         active.state !== PW.STATES.SITTING &&
         this.bench.isNear(active.x);
       this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, showBenchPrompt);
+
+      const showTakoyakiPrompt =
+        !this.ui.introVisible &&
+        !this.ui.modalOpen &&
+        !this.couple.isInteracting() &&
+        !this.couple.isCarrying() &&
+        !this.couple.isActiveEating() &&
+        active.state !== PW.STATES.SITTING &&
+        this.takoyaki.isNear(active.x);
+      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, showTakoyakiPrompt);
 
       // 5. Pixel characters & companion kitty
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);

@@ -117,6 +117,22 @@ window.SITE_CONTENT = {
     ],
   },
 
+  // ---- Character Reactions When Eating Takoyaki ----
+  takoyakiReactions: {
+    girl: [
+      "OMG takoyaki!! My favorite!! 🐙♥",
+      "So hot & yummy!! Best ever ♥",
+      "Mmm!! Extra mayo & sauce 🐙✨",
+      "I'm so happy right now, Bebi ♥",
+    ],
+    boy: [
+      "Mmm so good!! Worth the wait 🐙",
+      "Hot hot hot—so yummy!! ♥",
+      "Save a piece for Bebe 🐙♥",
+      "Chef nailed it!! Delicious ✨",
+    ],
+  },
+
   // ---- World Sections (in order from left to right along the path) ----
   sections: [
     {

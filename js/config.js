@@ -14,6 +14,7 @@ window.PixelWorld.STATES = Object.freeze({
   CARRIED: "CARRIED",
   CARRYING: "CARRYING",
   SITTING: "SITTING",
+  EATING: "EATING",
 });
 
 window.PixelWorld.CONFIG = Object.freeze({
@@ -63,6 +64,12 @@ window.PixelWorld.CONFIG = Object.freeze({
   BENCH_INTERACT_RANGE: 96,     // Distance to sit on the bench
   BENCH_SEAT_OFFSET: 24,        // Distance left/right from bench center for Sean & Iza
   BENCH_CHAT_INTERVAL: 3.3,     // Seconds between couple pop-up bubbles when both are sitting
+
+  // ---- Takoyaki Stall Tuning ----
+  TAKOYAKI_X: 1250,             // Cozy Japanese takoyaki stall between Quotes & Photo Gallery
+  TAKOYAKI_INTERACT_RANGE: 112, // Distance to order or eat takoyaki
+  TAKOYAKI_COOK_DURATION: 4.6,  // Seconds the chubby chef cooks fresh takoyaki
+  TAKOYAKI_EAT_DURATION: 4.4,   // Seconds for the eating takoyaki sprite animation
 
   // ---- Camera & Loop ----
   CAMERA_LERP: 6.5,             // Smooth horizontal camera follow speed
