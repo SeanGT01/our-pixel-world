@@ -87,6 +87,7 @@ window.PixelWorld = window.PixelWorld || {};
         scratch: { src: `assets/sprites/${prefix}_scratch.png?v=1`, fw: 112, fh: 100, frames: 2, fps: 6.4 },
         bark: { src: `assets/sprites/${prefix}_bark.png?v=1`, fw: 112, fh: 100, frames: 2, fps: 5.0 },
         nap: { src: `assets/sprites/${prefix}_nap.png?v=1`, fw: 112, fh: 100, frames: 2, fps: 1.3 },
+        carryBall: { src: `assets/sprites/${prefix}_carry_ball.png?v=1`, fw: 112, fh: 100, frames: 4, fps: 8.6 },
       };
 
       this.strips = {};
@@ -143,6 +144,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.animTime = 0;
       this.audio?.playBark?.(this.barkPitch);
       this.particles.spawnFloatingText(this.x, this.y - this.drawH - 14, `${this.name}: Ball!! 🎾`, "#d9ff66");
+    }
+
+    hasCarryBallSprite() {
+      const s = this.strips.carryBall;
+      return Boolean(s && s.img && s.img.complete && s.img.naturalWidth > 0);
     }
 
     finishFetch() {
@@ -354,9 +360,15 @@ window.PixelWorld = window.PixelWorld || {};
 
       switch (this.state) {
         case DOG_STATES.WALK:
-          stripKey = "walk";
-          frameIdx = Math.floor(this.animTime * this.strips.walk.fps) % this.strips.walk.frames;
-          offsetY = -Math.abs(Math.sin(this.animTime * 11)) * 2.2;
+          if (this.fetchPhase === "return" && this.hasCarryBallSprite()) {
+            stripKey = "carryBall";
+            frameIdx = Math.floor(this.animTime * this.strips.carryBall.fps) % this.strips.carryBall.frames;
+            offsetY = -Math.abs(Math.sin(this.animTime * 11.5)) * 2.4;
+          } else {
+            stripKey = "walk";
+            frameIdx = Math.floor(this.animTime * this.strips.walk.fps) % this.strips.walk.frames;
+            offsetY = -Math.abs(Math.sin(this.animTime * 11)) * 2.2;
+          }
           break;
         case DOG_STATES.LICK:
           stripKey = "lick";

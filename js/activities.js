@@ -402,24 +402,31 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.restore();
       }
 
-      // Active round pixel-art tennis ball (with stepped circular outline, shading & spinning white seam)
+      // Active round pixel-art tennis ball (hide separate floating ball when dog uses her biting-ball sprite!)
       if (this.ball) {
-        const bx = Math.round(this.ball.x - cameraX);
-        const by = Math.round(this.ball.y);
-        if (bx >= -20 && bx <= viewW + 20) {
-          // Elliptical ground shadow scaled by height above ground
-          if (this.ball.state === "flying") {
-            const lift = Math.max(0, groundY - 7 - by);
-            const shScale = Math.max(0.45, 1 - lift / 220);
-            ctx.save();
-            ctx.fillStyle = "rgba(16, 10, 28, 0.34)";
-            ctx.beginPath();
-            ctx.ellipse(bx, groundY - 1, 7 * shScale, 2.5 * shScale, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
+        const carriedWithSprite =
+          this.ball.state === "carried" &&
+          this.ball.carrierDog &&
+          this.ball.carrierDog.hasCarryBallSprite &&
+          this.ball.carrierDog.hasCarryBallSprite();
+        if (!carriedWithSprite) {
+          const bx = Math.round(this.ball.x - cameraX);
+          const by = Math.round(this.ball.y);
+          if (bx >= -20 && bx <= viewW + 20) {
+            // Elliptical ground shadow scaled by height above ground
+            if (this.ball.state === "flying") {
+              const lift = Math.max(0, groundY - 7 - by);
+              const shScale = Math.max(0.45, 1 - lift / 220);
+              ctx.save();
+              ctx.fillStyle = "rgba(16, 10, 28, 0.34)";
+              ctx.beginPath();
+              ctx.ellipse(bx, groundY - 1, 7 * shScale, 2.5 * shScale, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
 
-          this._drawPixelTennisBall(ctx, bx, by, this.ball.angle || 0);
+            this._drawPixelTennisBall(ctx, bx, by, this.ball.angle || 0);
+          }
         }
       }
     }
