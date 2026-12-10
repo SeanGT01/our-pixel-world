@@ -218,6 +218,10 @@ def main():
     slice_stall(sprites_dir / "takoyaki_stall_raw.jpg", sprites_dir / "takoyaki_stall.png")
     slice_character_strip(sprites_dir / "boy_eat_raw.jpg", sprites_dir / "boy_eat.png", BOY_TARGET_H)
     slice_character_strip(sprites_dir / "girl_eat_raw.jpg", sprites_dir / "girl_eat.png", GIRL_TARGET_H)
+    if (sprites_dir / "boy_allergy_raw.jpg").exists():
+        slice_character_strip(sprites_dir / "boy_allergy_raw.jpg", sprites_dir / "boy_allergy.png", BOY_TARGET_H)
+    if (sprites_dir / "boy_medicine_raw.jpg").exists():
+        slice_character_strip(sprites_dir / "boy_medicine_raw.jpg", sprites_dir / "boy_medicine.png", BOY_TARGET_H)
 
 
 if __name__ == "__main__":

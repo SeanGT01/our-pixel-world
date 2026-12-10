@@ -94,6 +94,7 @@ window.PixelWorld = window.PixelWorld || {};
           this.couple.standUpFromBench(this.couple.getActiveCharacter(), true);
         },
         onTakoyaki: () => this._handleTakoyakiInteract(),
+        onTakeCetirizine: () => this._handleTakeCetirizine(),
         onSwitchChar: () => this._handleSwitchChar(),
         onCycleTime: () => this._handleCycleTime(),
         onModalToggle: (isOpen) => {
@@ -219,7 +220,14 @@ window.PixelWorld = window.PixelWorld || {};
 
     _handleTakoyakiInteract() {
       if (this.ui.modalOpen || this.ui.introVisible) return;
-      if (this.couple.isInteracting() || this.couple.isCarrying() || this.couple.isActiveEating()) return;
+      if (
+        this.couple.isInteracting() ||
+        this.couple.isCarrying() ||
+        this.couple.isActiveEating() ||
+        this.couple.isActiveTakingMedicine()
+      ) {
+        return;
+      }
       const active = this.couple.getActiveCharacter();
       if (active.state === PW.STATES.SITTING || !this.takoyaki.isNear(active.x)) return;
 
@@ -231,6 +239,14 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.couple.startEatingTakoyaki(active)) {
           this.input.resetAll();
         }
+      }
+    }
+
+    _handleTakeCetirizine() {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      this.audio.unlock();
+      if (this.couple.startTakeCetirizine()) {
+        this.input.resetAll();
       }
     }
 
@@ -308,12 +324,16 @@ window.PixelWorld = window.PixelWorld || {};
 
       const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
       const activeBefore = this.couple.getActiveCharacter();
-      const nearSection = !lockedByUI && !this.couple.isInteracting() && !this.couple.isActiveEating()
+      const busyAction =
+        this.couple.isInteracting() ||
+        this.couple.isActiveEating() ||
+        this.couple.isActiveTakingMedicine();
+      const nearSection = !lockedByUI && !busyAction
         ? this.sections.getNearestSection(activeBefore.x)
         : null;
-      const nearBench = !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
+      const nearBench = !lockedByUI && !busyAction && !this.couple.isCarrying()
         && activeBefore.state !== PW.STATES.SITTING && this.bench.isNear(activeBefore.x);
-      const nearTakoyaki = !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
+      const nearTakoyaki = !lockedByUI && !busyAction && !this.couple.isCarrying()
         && activeBefore.state !== PW.STATES.SITTING && this.takoyaki.isNear(activeBefore.x);
 
       // Handle Action key (E / Enter / Mobile ♥ button)
@@ -321,8 +341,8 @@ window.PixelWorld = window.PixelWorld || {};
         this.audio.unlock();
         if (this.couple.isCarrying()) {
           // Let couple.update handle dismount via actionPressed
-        } else if (this.couple.isActiveEating()) {
-          // Let character finish enjoying their takoyaki
+        } else if (this.couple.isActiveEating() || this.couple.isActiveTakingMedicine()) {
+          // Let character finish eating or taking Cetirizine
         } else if (this.couple.isBothSitting()) {
           this.audio.playOpen();
           this.couple.triggerBenchChat();
@@ -379,10 +399,13 @@ window.PixelWorld = window.PixelWorld || {};
         isCarrying: this.couple.isCarrying(),
         isInteracting: this.couple.isInteracting(),
         isEating: this.couple.isActiveEating(),
+        isTakingMedicine: this.couple.isTakingMedicine(),
+        seanHasAllergy: this.couple.boy.hasAllergy,
+        activeCharId: active.id,
         nearSection,
-        nearBench: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
+        nearBench: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
           && active.state !== PW.STATES.SITTING && this.bench.isNear(active.x),
-        nearTakoyaki: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating()
+        nearTakoyaki: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
           && active.state !== PW.STATES.SITTING && this.takoyaki.isNear(active.x),
         takoyakiState: this.takoyaki.state,
         activeSitting: this.couple.isActiveSitting(),

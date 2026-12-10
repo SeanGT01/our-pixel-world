@@ -42,6 +42,12 @@ window.PixelWorld = window.PixelWorld || {};
       this.eatTimer = 0;
       this.eatElapsed = 0;
       this.eatStage = 0;
+      this.hasAllergy = false;
+      this.allergyElapsed = 0;
+      this.allergyBubbleTimer = 0;
+      this.medicineTimer = 0;
+      this.medicineElapsed = 0;
+      this.medicineStage = 0;
 
       // Natural independent idle blinking (staggered so Sean & Iza blink separately)
       this.blinkTimer = (id === "boy" ? 1.8 : 2.9) + Math.random() * 2.2;
@@ -82,10 +88,11 @@ window.PixelWorld = window.PixelWorld || {};
         this.catReactTimer = Math.max(0, this.catReactTimer - dt);
       }
 
-      // Natural human blinking while standing still or walking (paused during cat-pet smile, jump, etc.)
+      // Natural human blinking while standing still or walking (paused during cat-pet smile, allergy, jump, etc.)
       const canBlink =
         (this.state === STATES.IDLE || this.state === STATES.WALKING) &&
-        this.catReactTimer <= 0;
+        this.catReactTimer <= 0 &&
+        !this.hasAllergy;
       if (canBlink) {
         if (this.blinkDuration > 0) {
           this.blinkDuration = Math.max(0, this.blinkDuration - dt);
@@ -265,6 +272,78 @@ window.PixelWorld = window.PixelWorld || {};
       return this.getActiveCharacter().state === STATES.EATING;
     }
 
+    isTakingMedicine() {
+      return this.boy.state === STATES.MEDICINE || this.girl.state === STATES.MEDICINE;
+    }
+
+    isActiveTakingMedicine() {
+      return this.getActiveCharacter().state === STATES.MEDICINE;
+    }
+
+    /** Trigger Sean's Cetirizine cure animation to remove his takoyaki allergy */
+    startTakeCetirizine() {
+      const sean = this.boy;
+      if (!sean.hasAllergy || this.isInteracting() || this.isCarrying() || this.isTakingMedicine()) {
+        return false;
+      }
+      if (sean.state === STATES.EATING) return false;
+      if (sean.state === STATES.SITTING) {
+        this.standUpFromBench(sean, false);
+      }
+
+      sean.vx = 0;
+      sean.vy = 0;
+      sean.y = sean.groundY;
+      sean.prevY = sean.groundY;
+      sean.onGround = true;
+      sean.state = STATES.MEDICINE;
+      sean.medicineTimer = CONFIG.MEDICINE_DURATION || 3.4;
+      sean.medicineElapsed = 0;
+      sean.medicineStage = 0;
+      sean.animTime = 0;
+
+      const takingMsg = this.content.allergyMessages?.taking || "Taking Cetirizine... 💊";
+      this.particles.spawnFloatingText(sean.x, sean.y - 172, takingMsg, "#9bf6ff");
+      this.audio.playOpen?.();
+      return true;
+    }
+
+    _updateMedicineChar(c, dt) {
+      c.vx = 0;
+      c.vy = 0;
+      c.medicineElapsed += dt;
+      c.medicineTimer -= dt;
+
+      if (c.medicineStage === 0 && c.medicineElapsed >= 0.85) {
+        c.medicineStage = 1;
+        this.audio.playNom?.();
+      } else if (c.medicineStage === 1 && c.medicineElapsed >= 1.72) {
+        c.medicineStage = 2;
+        this.particles.spawnSparkles(c.x, c.y - 135, 10, "#9bf6ff");
+      } else if (c.medicineStage === 2 && c.medicineElapsed >= 2.5) {
+        c.medicineStage = 3;
+        c.hasAllergy = false;
+        c.allergyElapsed = 0;
+        c.allergyBubbleTimer = 0;
+        this.audio.playCure?.();
+        this.particles.spawnSparkles(c.x, c.y - 138, 16, "#ffd166");
+        this.particles.spawnHearts(c.x, c.y - 150, 6, false);
+        const curedPool = this.content.allergyMessages?.cured || [
+          "Phew!! All better now! Thanks Cetirizine ✨♥",
+        ];
+        const msg = curedPool[Math.floor(Math.random() * curedPool.length)];
+        this.particles.spawnFloatingText(c.x, c.y - 174, msg, "#caffbf");
+      }
+
+      if (c.medicineTimer <= 0) {
+        c.medicineTimer = 0;
+        c.medicineElapsed = 0;
+        c.medicineStage = 0;
+        c.hasAllergy = false;
+        c.state = STATES.IDLE;
+      }
+    }
+
     /** Start the eating takoyaki sprite animation on whichever character interacted with the stall */
     startEatingTakoyaki(char) {
       if (!char || this.isInteracting() || this.isCarrying()) return false;
@@ -320,6 +399,20 @@ window.PixelWorld = window.PixelWorld || {};
         c.eatElapsed = 0;
         c.eatStage = 0;
         c.state = STATES.IDLE;
+
+        // Sean develops a cute takoyaki allergy right after eating! (Iza has no allergy)
+        if (c.id === "boy") {
+          c.hasAllergy = true;
+          c.allergyElapsed = 0;
+          c.allergyBubbleTimer = 6.2;
+          this.audio.playAllergy?.();
+          this.particles.spawnSparkles(c.x, c.y - 136, 10, "#ff7597");
+          const onsetPool = this.content.allergyMessages?.onset || [
+            "Oh no!! I got an allergy!! 😖",
+          ];
+          const msg = onsetPool[Math.floor(Math.random() * onsetPool.length)];
+          this.particles.spawnFloatingText(c.x, c.y - 174, msg, "#ff9ebb");
+        }
       }
     }
 
@@ -438,14 +531,14 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** Optional toggle: switch between controlling Girl and Boy */
     toggleControlledCharacter() {
-      if (this.isInteracting() || this.isCarrying() || this.isActiveEating()) return null;
+      if (this.isInteracting() || this.isCarrying() || this.isActiveEating() || this.isActiveTakingMedicine()) return null;
       this.preferredControl = this.preferredControl === "girl" ? "boy" : "girl";
       return this.preferredControl;
     }
 
     /** True when the two characters are close enough for Hug/Kiss */
     isInCoupleProximity() {
-      if (this.isInteracting() || this.isCarrying() || this.isEating()) return false;
+      if (this.isInteracting() || this.isCarrying() || this.isEating() || this.isTakingMedicine()) return false;
       if (this.boy.state === STATES.SITTING || this.girl.state === STATES.SITTING) return false;
       const dx = Math.abs(this.girl.x - this.boy.x);
       const dy = Math.abs(this.girl.y - this.boy.y);
@@ -557,7 +650,7 @@ window.PixelWorld = window.PixelWorld || {};
      * Triggers when Girl is falling from a jump onto Boy's head / upper torso.
      */
     _checkPiggybackLanding() {
-      if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying() || this.isEating()) return;
+      if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying() || this.isEating() || this.isTakingMedicine()) return;
       if (this.girl.state !== STATES.JUMPING || this.girl.vy <= 0) return;
       if (this.boy.state === STATES.JUMPING || this.boy.state === STATES.SITTING) return;
 
@@ -664,7 +757,9 @@ window.PixelWorld = window.PixelWorld || {};
       const partner = this.getPartnerCharacter();
 
       // Active character handling
-      if (active.state === STATES.EATING) {
+      if (active.state === STATES.MEDICINE) {
+        this._updateMedicineChar(active, dt);
+      } else if (active.state === STATES.EATING) {
         this._updateEatingChar(active, dt);
       } else if (active.state === STATES.SITTING) {
         active.sitTime += dt;
@@ -697,8 +792,10 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Partner handling (eating, seated, walking over to sit on bench, or idle)
-      if (partner.state === STATES.EATING) {
+      // Partner handling (medicine, eating, seated, walking over to sit on bench, or idle)
+      if (partner.state === STATES.MEDICINE) {
+        this._updateMedicineChar(partner, dt);
+      } else if (partner.state === STATES.EATING) {
         this._updateEatingChar(partner, dt);
       } else if (partner.state === STATES.SITTING) {
         partner.sitTime += dt;
@@ -742,6 +839,24 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.benchHeartTimer <= 0) {
           this.benchHeartTimer = 1.6;
           this.particles.spawnHearts((this.boy.x + this.girl.x) / 2, this.boy.groundY - 135, 2, false);
+        }
+      }
+
+      // Periodic funny itchy reminder while Sean still has his takoyaki allergy
+      if (
+        this.boy.hasAllergy &&
+        this.boy.state !== STATES.MEDICINE &&
+        this.boy.state !== STATES.EATING
+      ) {
+        this.boy.allergyElapsed += dt;
+        this.boy.allergyBubbleTimer -= dt;
+        if (this.boy.allergyBubbleTimer <= 0) {
+          this.boy.allergyBubbleTimer = 6.5;
+          const itchyPool = this.content.allergyMessages?.itchy || [
+            "So itchy... need Cetirizine pls! 😖",
+          ];
+          const msg = itchyPool[Math.floor(Math.random() * itchyPool.length)];
+          this.particles.spawnFloatingText(this.boy.x, this.boy.y - 172, msg, "#ff9ebb");
         }
       }
 

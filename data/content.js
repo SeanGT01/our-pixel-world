@@ -133,6 +133,26 @@ window.SITE_CONTENT = {
     ],
   },
 
+  // ---- Sean's Takoyaki Allergy & Cetirizine Cure Messages ----
+  allergyMessages: {
+    onset: [
+      "Oh no!! I got an allergy!! 😖",
+      "Uh oh... worth it, but my allergy kicked in!! 😵",
+      "Oh no my face is so itchy!! Need Cetirizine!! 😖",
+    ],
+    itchy: [
+      "So itchy... need Cetirizine pls! 😖",
+      "My cheeks are getting bumpy... 💊",
+      "Worth it for takoyaki... kinda... 😵",
+    ],
+    taking: "Taking Cetirizine... 💊",
+    cured: [
+      "Phew!! All better now! Thanks Cetirizine ✨♥",
+      "Cetirizine saved the day!! No more allergy ✨",
+      "Ahh~ smooth skin again! I'm okay now, Bebe ♥",
+    ],
+  },
+
   // ---- World Sections (in order from left to right along the path) ----
   sections: [
     {

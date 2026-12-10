@@ -15,6 +15,7 @@ window.PixelWorld.STATES = Object.freeze({
   CARRYING: "CARRYING",
   SITTING: "SITTING",
   EATING: "EATING",
+  MEDICINE: "MEDICINE",
 });
 
 window.PixelWorld.CONFIG = Object.freeze({
@@ -70,6 +71,7 @@ window.PixelWorld.CONFIG = Object.freeze({
   TAKOYAKI_INTERACT_RANGE: 112, // Distance to order or eat takoyaki
   TAKOYAKI_COOK_DURATION: 4.6,  // Seconds the chubby chef cooks fresh takoyaki
   TAKOYAKI_EAT_DURATION: 4.4,   // Seconds for the eating takoyaki sprite animation
+  MEDICINE_DURATION: 3.4,       // Seconds for Sean taking Cetirizine & getting cured
 
   // ---- Camera & Loop ----
   CAMERA_LERP: 6.5,             // Smooth horizontal camera follow speed

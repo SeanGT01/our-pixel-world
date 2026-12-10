@@ -313,6 +313,24 @@ window.PixelWorld = window.PixelWorld || {};
       this._playTone(580, 0.11, "sine", 0.09, 0.006, 0.065);
     }
 
+    playAllergy() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      // Funny cartoonish "uh-oh!" descending wobble when Sean's allergy kicks in
+      this._playTone(440, 0.14, "triangle", 0.12, 0.008, 0);
+      this._playTone(370, 0.15, "triangle", 0.12, 0.008, 0.11);
+      this._playTone(293.66, 0.24, "sine", 0.13, 0.01, 0.22);
+    }
+
+    playCure() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      // Refreshing sparkling RPG-style cure arpeggio when Cetirizine heals Sean!
+      [587.33, 739.99, 880.0, 1174.66, 1479.98].forEach((f, idx) => {
+        this._playTone(f, 0.36, "triangle", 0.13, 0.008, idx * 0.065);
+      });
+    }
+
     playWrong() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

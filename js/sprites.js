@@ -94,6 +94,26 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 2,
         noFlip: true,
       },
+      allergy: {
+        src: "assets/sprites/boy_allergy.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2.5,
+        noFlip: true,
+      },
+      medicine: {
+        src: "assets/sprites/boy_medicine.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2,
+        noFlip: true,
+      },
       jump: null,
     },
     girl: {
@@ -270,11 +290,17 @@ window.PixelWorld = window.PixelWorld || {};
     /** Pick best available sheet for an individual character */
     _resolveCharSheet(char) {
       const charSheets = this.sheets[char.id] || {};
+      if (char.state === STATES.MEDICINE && this._isReady(charSheets.medicine)) {
+        return { sheet: charSheets.medicine, anim: "medicine" };
+      }
       if (char.state === STATES.EATING && this._isReady(charSheets.eat)) {
         return { sheet: charSheets.eat, anim: "eat" };
       }
       if (char.state === STATES.SITTING && this._isReady(charSheets.sit)) {
         return { sheet: charSheets.sit, anim: "sit" };
+      }
+      if (char.hasAllergy && char.state === STATES.IDLE && this._isReady(charSheets.allergy)) {
+        return { sheet: charSheets.allergy, anim: "allergy" };
       }
       if (char.catReactTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.happy)) {
         return { sheet: charSheets.happy, anim: "happy" };
@@ -369,6 +395,14 @@ window.PixelWorld = window.PixelWorld || {};
         const breath = Math.sin(time * 2.4 + (char.id === "boy" ? 0 : 0.8));
         scaleY = 1 + breath * 0.012;
         offsetY = sitT < 0.2 ? -4 * (1 - sitT / 0.2) : -2;
+      } else if (char.state === STATES.MEDICINE) {
+        // Gentle relieved lift once Cetirizine kicks in (Frame 3 thumbs-up!)
+        const mt = char.medicineElapsed || 0;
+        if (mt >= 2.5) {
+          const hop = Math.abs(Math.sin((mt - 2.5) * 7.5)) * 3.5;
+          offsetY = -hop;
+          scaleY = 1 + Math.sin((mt - 2.5) * 7.5) * 0.015;
+        }
       } else if (char.state === STATES.EATING) {
         // Cozy happy bounce while chewing & savoring takoyaki
         const et = char.eatElapsed || 0;
@@ -395,6 +429,11 @@ window.PixelWorld = window.PixelWorld || {};
         offsetY -= reactBounce;
       }
 
+      // Nervous itchy shiver right when Sean's allergy starts!
+      if (anim === "allergy" && (char.allergyElapsed || 0) < 1.0) {
+        offsetX += Math.sin((char.allergyElapsed || 0) * 34) * 1.4;
+      }
+
       const sheetFacing = (sheet && sheet.defaultFacing) || char.defaultFacing;
       const flipH = sheet && sheet.noFlip ? 1 : char.facing !== sheetFacing ? -1 : 1;
       const drawW = sheet ? sheet.drawWidth : char.drawWidth;
@@ -409,7 +448,23 @@ window.PixelWorld = window.PixelWorld || {};
 
       if (sheet) {
         let frameIdx = 0;
-        if (anim === "eat") {
+        if (anim === "medicine") {
+          // Choreographed Cetirizine cure: Hold pill -> Drink water -> Healing sparkles -> Cured thumbs-up!
+          const mt = char.medicineElapsed || 0;
+          if (mt < 0.85) frameIdx = 0;
+          else if (mt < 1.70) frameIdx = 1;
+          else if (mt < 2.50) frameIdx = 2;
+          else frameIdx = 3;
+        } else if (anim === "allergy") {
+          // Shocked "Oh no!" first second, then itchy cheek-scratching & dizzy loop
+          const at = char.allergyElapsed || 0;
+          if (at < 1.0) {
+            frameIdx = 0;
+          } else {
+            const seq = [1, 2, 1, 3];
+            frameIdx = seq[Math.floor((at - 1.0) * 1.9) % seq.length];
+          }
+        } else if (anim === "eat") {
           // Choreographed 2-bite eating takoyaki cycle: Hold -> Bite -> Chew -> Blissful ^ ^ (x2)
           const et = char.eatElapsed || 0;
           if (et < 0.65) frameIdx = 0;
@@ -453,6 +508,15 @@ window.PixelWorld = window.PixelWorld || {};
         );
       } else {
         ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+      }
+
+      // Keep subtle visible allergy spots on Sean's face even while walking/jumping before he takes Cetirizine
+      if (char.hasAllergy && anim !== "allergy" && anim !== "medicine" && anim !== "eat") {
+        ctx.fillStyle = "rgba(255, 72, 98, 0.78)";
+        ctx.fillRect(-10, -drawH * 0.65, 3, 3);
+        ctx.fillRect(-4, -drawH * 0.63, 3, 2);
+        ctx.fillRect(5, -drawH * 0.65, 3, 3);
+        ctx.fillRect(10, -drawH * 0.62, 2, 2);
       }
 
       ctx.restore();

@@ -83,6 +83,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnCallPartner = document.getElementById("btn-call-partner");
       this.elBtnBenchChat = document.getElementById("btn-bench-chat");
       this.elBtnStandUp = document.getElementById("btn-stand-up");
+      this.elBtnCetirizine = document.getElementById("btn-cetirizine");
       this.elTouchActionLabel = document.getElementById("touch-action-label");
 
       this.elPause = document.getElementById("pause-overlay");
@@ -304,6 +305,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnCallPartner?.addEventListener("click", () => this.callbacks.onCallPartnerBench?.());
       this.elBtnBenchChat?.addEventListener("click", () => this.callbacks.onBenchChat?.());
       this.elBtnStandUp?.addEventListener("click", () => this.callbacks.onStandUp?.());
+      this.elBtnCetirizine?.addEventListener("click", () => this.callbacks.onTakeCetirizine?.());
       this.elCoupleMenu?.addEventListener("pointerdown", () => this._wakeCoupleMenu());
       this.elCoupleMenu?.addEventListener("mouseenter", () => this._wakeCoupleMenu());
 
@@ -429,12 +431,15 @@ window.PixelWorld = window.PixelWorld || {};
       }, 3500);
     }
 
-    /** Update visibility of the Hug / Kiss & Seated Bench floating menu */
+    /** Update visibility of the Hug / Kiss, Seated Bench & Cetirizine floating menu */
     updateCouplePrompt({
       showProximity,
       isCarrying,
       isInteracting,
       isEating,
+      isTakingMedicine,
+      seanHasAllergy,
+      activeCharId,
       nearSection,
       nearBench,
       nearTakoyaki,
@@ -450,7 +455,7 @@ window.PixelWorld = window.PixelWorld || {};
         if (el) el.style.display = show ? "inline-block" : "none";
       };
 
-      if (this.modalOpen || this.introVisible || isInteracting || isEating) {
+      if (this.modalOpen || this.introVisible || isInteracting || isEating || isTakingMedicine) {
         this.elCoupleMenu.classList.add("hidden");
         this.elCoupleMenu.classList.remove("faded");
         this.lastCoupleMenuKey = "hidden";
@@ -464,8 +469,14 @@ window.PixelWorld = window.PixelWorld || {};
       setVis(this.elBtnCallPartner, false);
       setVis(this.elBtnBenchChat, false);
       setVis(this.elBtnStandUp, false);
+      setVis(this.elBtnCetirizine, false);
 
       let nextKey = "hidden";
+      const showCureBtn = Boolean(seanHasAllergy && !isCarrying);
+      if (showCureBtn && this.elBtnCetirizine) {
+        this.elBtnCetirizine.textContent =
+          activeCharId === "girl" ? "💊 Give Cetirizine" : "💊 Take Cetirizine";
+      }
 
       if (isCarrying) {
         this.elCoupleMenu.classList.add("hidden");
@@ -473,16 +484,21 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "DOWN";
       } else if (bothSitting) {
-        nextKey = "bothSitting";
+        nextKey = showCureBtn ? "bothSitting_allergy" : "bothSitting";
         this.elCoupleMenu.classList.remove("hidden");
-        this.elCoupleLabel.textContent = "Sitting together on our bench ♥";
+        this.elCoupleLabel.textContent = showCureBtn
+          ? `${this.content.hisName || "Sean"} has an allergy! 😖`
+          : "Sitting together on our bench ♥";
         setVis(this.elBtnBenchChat, true);
         setVis(this.elBtnStandUp, true);
+        setVis(this.elBtnCetirizine, showCureBtn);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "CHAT";
       } else if (activeSitting) {
-        nextKey = partnerWalkingToBench ? "sittingCalling" : "activeSitting";
+        nextKey = `${partnerWalkingToBench ? "sittingCalling" : "activeSitting"}${showCureBtn ? "_allergy" : ""}`;
         this.elCoupleMenu.classList.remove("hidden");
-        this.elCoupleLabel.textContent = partnerWalkingToBench
+        this.elCoupleLabel.textContent = showCureBtn
+          ? `${this.content.hisName || "Sean"} got a takoyaki allergy! 😖`
+          : partnerWalkingToBench
           ? `${partnerName} is walking over ♥`
           : "Cozy bench! Call your partner over:";
         if (!partnerWalkingToBench && this.elBtnCallPartner) {
@@ -490,13 +506,23 @@ window.PixelWorld = window.PixelWorld || {};
           setVis(this.elBtnCallPartner, true);
         }
         setVis(this.elBtnStandUp, true);
+        setVis(this.elBtnCetirizine, showCureBtn);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "UP";
-      } else if (showProximity) {
-        nextKey = "prox";
+      } else if (showProximity || showCureBtn) {
+        nextKey = `${showProximity ? "prox" : ""}_${showCureBtn ? `allergy_${activeCharId}` : ""}`;
         this.elCoupleMenu.classList.remove("hidden");
-        this.elCoupleLabel.textContent = "Press E / tap ♥ to interact";
-        setVis(this.elBtnHug, true);
-        setVis(this.elBtnKiss, true);
+        if (showCureBtn && !showProximity) {
+          const his = this.content.hisName || "Sean";
+          this.elCoupleLabel.textContent =
+            activeCharId === "girl"
+              ? `Oh no, ${his} got an allergy from takoyaki! 😖`
+              : "Oh no, I got an allergy from takoyaki! 😖";
+        } else {
+          this.elCoupleLabel.textContent = "Press E / tap ♥ to interact";
+        }
+        setVis(this.elBtnHug, showProximity);
+        setVis(this.elBtnKiss, showProximity);
+        setVis(this.elBtnCetirizine, showCureBtn);
         if (this.elTouchActionLabel) {
           this.elTouchActionLabel.textContent = nearSection
             ? "OPEN"
@@ -508,7 +534,9 @@ window.PixelWorld = window.PixelWorld || {};
               : "ORDER"
             : nearBench
             ? "SIT"
-            : "LOVE";
+            : showProximity
+            ? "LOVE"
+            : "ACT";
         }
       } else {
         this.elCoupleMenu.classList.add("hidden");
@@ -527,6 +555,14 @@ window.PixelWorld = window.PixelWorld || {};
             ? "SIT"
             : "ACT";
         }
+      }
+
+      // Keep the Cetirizine button crisp and never dim it while Sean still needs medicine!
+      if (showCureBtn && nextKey !== "hidden") {
+        this.lastCoupleMenuKey = nextKey;
+        this.elCoupleMenu.classList.remove("faded");
+        if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
+        return;
       }
 
       // Whenever the menu appears or switches context, show it clearly then auto-fade after 3.5s
