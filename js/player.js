@@ -100,7 +100,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (this.throwTimer > 0) {
         this.throwElapsed += dt;
-        if (!this.throwReleased && this.throwElapsed >= 0.25) {
+        if (!this.throwReleased && this.throwElapsed >= 0.29) {
           this.throwReleased = true;
           const cb = this.throwPendingCallback;
           this.throwPendingCallback = null;
@@ -309,7 +309,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
       char.fetchCheerTimer = 0;
       char.fetchCheerElapsed = 0;
-      char.throwTimer = 0.56;
+      char.throwTimer = 0.66;
       char.throwElapsed = 0;
       char.throwReleased = false;
       char.throwPendingCallback = onRelease || null;

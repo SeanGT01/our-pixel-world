@@ -115,13 +115,13 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       throw: {
-        src: "assets/sprites/boy_throw.png?v=2",
-        frameWidth: 128,
+        src: "assets/sprites/boy_throw.png?v=3",
+        frameWidth: 144,
         frameHeight: 264,
-        drawWidth: SINGLE_DRAW_W,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
         drawHeight: STRIP_DRAW_H,
-        frames: 4,
-        fps: 7,
+        frames: 8,
+        fps: 11,
         defaultFacing: 1,
       },
       fetchCheer: {
@@ -226,13 +226,13 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       throw: {
-        src: "assets/sprites/girl_throw.png?v=2",
-        frameWidth: 128,
+        src: "assets/sprites/girl_throw.png?v=3",
+        frameWidth: 144,
         frameHeight: 264,
-        drawWidth: SINGLE_DRAW_W,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
         drawHeight: STRIP_DRAW_H,
-        frames: 4,
-        fps: 7,
+        frames: 8,
+        fps: 11,
         defaultFacing: 1,
       },
       fetchCheer: {
@@ -535,17 +535,10 @@ window.PixelWorld = window.PixelWorld || {};
           offsetY -= Math.abs(Math.sin((rt - 2.05) * 7.0)) * 3.2;
         }
       } else if (anim === "throw") {
-        // Snappy wind-up lean back -> forward release follow-through!
+        // Subtle hop accent right on the Frame 4 release beat (poses already have full athletic lean!)
         const tt = char.throwElapsed || 0;
-        if (tt < 0.15) {
-          tilt = -char.facing * 0.045;
-        } else if (tt < 0.26) {
-          tilt = char.facing * 0.025;
-        } else if (tt < 0.42) {
-          tilt = char.facing * 0.055;
-          offsetY -= 2.2;
-        } else {
-          tilt = char.facing * 0.02;
+        if (tt >= 0.29 && tt < 0.40) {
+          offsetY -= 1.8;
         }
       } else if (anim === "fetchCheer") {
         // Joyful celebratory bounce when Chope or Panda brings the ball back!
@@ -602,12 +595,15 @@ window.PixelWorld = window.PixelWorld || {};
           else if (rt < 2.05) frameIdx = 2;
           else frameIdx = 3;
         } else if (anim === "throw") {
-          // 4-frame tennis ball throw: Wind-up -> Swing -> Release! -> Follow-through
+          // Smooth 7-step throw from the 8-frame HD sheet: Hold (0) -> Big Wind-up (2) -> Swing (3) -> Release! (4) -> Follow-through (5, 6) -> Recover (7)
           const tt = char.throwElapsed || 0;
-          if (tt < 0.15) frameIdx = 0;
-          else if (tt < 0.25) frameIdx = 1;
-          else if (tt < 0.42) frameIdx = 2;
-          else frameIdx = 3;
+          if (tt < 0.10) frameIdx = 0;
+          else if (tt < 0.21) frameIdx = 2;
+          else if (tt < 0.29) frameIdx = 3;
+          else if (tt < 0.40) frameIdx = 4;
+          else if (tt < 0.49) frameIdx = 5;
+          else if (tt < 0.58) frameIdx = 6;
+          else frameIdx = 7;
         } else if (anim === "fetchCheer") {
           // Joyful "Good girl!!" celebration: Excited grin -> Happy hop -> Proud cheer -> Heart bounce!
           const ft = char.fetchCheerElapsed || 0;
