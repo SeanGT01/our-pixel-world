@@ -32,6 +32,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.canvas = document.getElementById("game-canvas");
       this.ctx = this.canvas.getContext("2d");
 
+      this.zoom = 1;
+      this.wideZoom = false;
+      try {
+        this.wideZoom = window.localStorage.getItem("pixelLoveWorld_zoom") === "wide";
+      } catch (_) {}
       this.viewW = (this.wrapper && this.wrapper.clientWidth) || window.innerWidth;
       this.viewH = (this.wrapper && this.wrapper.clientHeight) || window.innerHeight;
       this.groundHeight = this.viewH < 480 ? 74 : CONFIG.GROUND_HEIGHT;
@@ -139,6 +144,7 @@ window.PixelWorld = window.PixelWorld || {};
         onCycleWeather: () => this._handleCycleWeather(),
         onToggleFollow: () => this._handleToggleFollow(),
         onTossBall: () => this._handleTossBall(),
+        onToggleZoom: () => this._handleToggleZoom(),
         onModalToggle: (isOpen) => {
           if (isOpen) this.input.resetAll();
         },
@@ -167,6 +173,7 @@ window.PixelWorld = window.PixelWorld || {};
         this.ui.updateWeatherButton(this.skyMagic.getWeatherMeta().label);
       }
       this.ui.updateFollowButton(this.couple.followMode);
+      this.ui.updateZoomButton(this.wideZoom);
       if (this.activities) {
         const prog = this.activities.getTulipProgress();
         this.ui.updateTulipCounter(prog.found, prog.total);
@@ -181,13 +188,28 @@ window.PixelWorld = window.PixelWorld || {};
     _resizeCanvas() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const vv = window.visualViewport;
-      const rawW = (this.wrapper && this.wrapper.clientWidth) || (vv && vv.width) || window.innerWidth;
-      const rawH = (this.wrapper && this.wrapper.clientHeight) || (vv && vv.height) || window.innerHeight;
-      this.viewW = Math.max(240, Math.round(rawW));
-      this.viewH = Math.max(240, Math.round(rawH));
-      this.canvas.width = Math.floor(this.viewW * dpr);
-      this.canvas.height = Math.floor(this.viewH * dpr);
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const rawW = Math.max(
+        240,
+        Math.round((this.wrapper && this.wrapper.clientWidth) || (vv && vv.width) || window.innerWidth)
+      );
+      const rawH = Math.max(
+        240,
+        Math.round((this.wrapper && this.wrapper.clientHeight) || (vv && vv.height) || window.innerHeight)
+      );
+
+      if (this.wideZoom) {
+        // Match scenic wide framing (~1240x610 visible world units showing Bench -> Quotes -> Takoyaki -> Gallery)
+        const fitWide = Math.min(rawW / 1240, rawH / 610);
+        this.zoom = Math.max(0.52, Math.min(0.80, fitWide));
+      } else {
+        this.zoom = 1;
+      }
+
+      this.viewW = Math.max(240, Math.round(rawW / this.zoom));
+      this.viewH = Math.max(240, Math.round(rawH / this.zoom));
+      this.canvas.width = Math.floor(rawW * dpr);
+      this.canvas.height = Math.floor(rawH * dpr);
+      this.ctx.setTransform(dpr * this.zoom, 0, 0, dpr * this.zoom, 0, 0);
       this.ctx.imageSmoothingEnabled = false;
 
       this.groundHeight = this.viewH < 480 ? 74 : CONFIG.GROUND_HEIGHT;
@@ -232,8 +254,8 @@ window.PixelWorld = window.PixelWorld || {};
       this.canvas.addEventListener("pointerdown", (e) => {
         if (this.ui.introVisible || this.ui.modalOpen || this.paused) return;
         const rect = this.canvas.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
+        const sx = (e.clientX - rect.left) / (this.zoom || 1);
+        const sy = (e.clientY - rect.top) / (this.zoom || 1);
         if (this.skyMagic && this.skyMagic.tryWishOnStar(sx, sy, this.cameraX)) {
           this.audio.unlock();
           return;
@@ -384,6 +406,26 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
+    _handleToggleZoom() {
+      if (this.ui.modalOpen || this.ui.introVisible) return;
+      this.audio.unlock();
+      this.audio.playOpen?.();
+      this.wideZoom = !this.wideZoom;
+      try {
+        window.localStorage.setItem("pixelLoveWorld_zoom", this.wideZoom ? "wide" : "normal");
+      } catch (_) {}
+      this.ui.updateZoomButton(this.wideZoom);
+      this._resizeCanvas();
+      // Keep the active character comfortably framed right after zooming
+      const active = this.couple.getActiveCharacter();
+      this.cameraX = active.x - this.viewW * 0.45;
+      this._clampCamera();
+      this.ui.showBanner(
+        this.wideZoom ? "🔍 Wide Scenic View ON" : "🔍 Default View (100%)",
+        1800
+      );
+    }
+
     _openArcade() {
       if (this.ui.modalOpen || this.ui.introVisible) return;
       this.audio.unlock();
@@ -453,6 +495,9 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (this.input.ballPressed && !this.ui.modalOpen && !this.ui.introVisible) {
         this._handleTossBall();
+      }
+      if (this.input.zoomPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleToggleZoom();
       }
 
       const lockedByUI = this.ui.introVisible || this.ui.modalOpen;

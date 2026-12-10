@@ -203,19 +203,11 @@ window.PixelWorld = window.PixelWorld || {};
       const raw = this.content.relationshipStartDate || "2026-06-12";
       const parsed = new Date(`${raw}T00:00:00`);
       if (Number.isNaN(parsed.getTime())) {
-        return { days: 1, sinceLabel: "Forever Counting ♥" };
+        return { days: 1 };
       }
       const diffMs = Math.max(0, Date.now() - parsed.getTime());
       const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-      const monthNames = [
-        "Jan", "Feb", "Mar", "Apr", "May", "June",
-        "July", "Aug", "Sep", "Oct", "Nov", "Dec",
-      ];
-      const sinceLabel = `Since ${monthNames[parsed.getMonth()]} ${parsed.getDate()}`;
-      return {
-        days,
-        sinceLabel,
-      };
+      return { days };
     }
 
     /** Draw Live "Days Together" Milestone Signpost near the starting meadow */
@@ -228,7 +220,6 @@ window.PixelWorld = window.PixelWorld || {};
       const his = this.content.hisName || "Sean";
       const titleLine = `♥ ${his} & ${her} ♥`;
       const daysLine = `${info.days} Days Together`;
-      const sinceLine = info.sinceLabel;
 
       // Wooden post
       ctx.fillStyle = "#59372a";
@@ -242,12 +233,10 @@ window.PixelWorld = window.PixelWorld || {};
       const w1 = ctx.measureText(titleLine).width;
       ctx.font = '700 12px "Pixelify Sans", sans-serif';
       const w2 = ctx.measureText(daysLine).width;
-      ctx.font = '600 10px "Pixelify Sans", sans-serif';
-      const w3 = ctx.measureText(sinceLine).width;
-      const bw = Math.max(128, Math.ceil(Math.max(w1, w2, w3)) + 24);
-      const bh = 54;
+      const bw = Math.max(124, Math.ceil(Math.max(w1, w2)) + 24);
+      const bh = 42;
       const bx = Math.round(sx - bw / 2);
-      const by = groundY - 132;
+      const by = groundY - 120;
 
       ctx.fillStyle = "#2b1c36";
       ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
@@ -260,21 +249,17 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffb3c6";
       ctx.font = '700 11px "Pixelify Sans", sans-serif';
-      ctx.fillText(titleLine, sx, by + 15);
+      ctx.fillText(titleLine, sx, by + 16);
 
       ctx.fillStyle = "#ffd166";
       ctx.font = '700 12px "Pixelify Sans", sans-serif';
-      ctx.fillText(daysLine, sx, by + 32);
-
-      ctx.fillStyle = "#e8dcf5";
-      ctx.font = '600 10px "Pixelify Sans", sans-serif';
-      ctx.fillText(sinceLine, sx, by + 46);
+      ctx.fillText(daysLine, sx, by + 33);
       ctx.restore();
 
       // Tiny bobbing heart perched on top of the milestone sign
       if (PW.drawPixelHeart) {
         const bob = Math.sin(time * 3) * 2.5;
-        PW.drawPixelHeart(ctx, sx, groundY - 144 + bob, 2, "#ff7597", 0.95);
+        PW.drawPixelHeart(ctx, sx, groundY - 132 + bob, 2, "#ff7597", 0.95);
       }
     }
 

@@ -21,6 +21,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.weatherPressed = false;
       this.followPressed = false;
       this.ballPressed = false;
+      this.zoomPressed = false;
       this.mutePressed = false;
       this.escapePressed = false;
 
@@ -87,6 +88,9 @@ window.PixelWorld = window.PixelWorld || {};
           }
           if (code === "KeyB") {
             this.ballPressed = true;
+          }
+          if (code === "KeyZ") {
+            this.zoomPressed = true;
           }
           if (code === "KeyM") {
             this.mutePressed = true;
@@ -168,6 +172,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.weatherPressed = false;
       this.followPressed = false;
       this.ballPressed = false;
+      this.zoomPressed = false;
       this.mutePressed = false;
       this.escapePressed = false;
     }

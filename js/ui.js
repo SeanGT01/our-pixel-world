@@ -77,6 +77,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnWeather = document.getElementById("btn-weather");
       this.elBtnFollow = document.getElementById("btn-follow");
       this.elBtnBall = document.getElementById("btn-ball");
+      this.elBtnZoom = document.getElementById("btn-zoom");
       this.elBtnMute = document.getElementById("btn-mute");
       this.elBanner = document.getElementById("status-banner");
       this._arcadeCleanup = null;
@@ -319,6 +320,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnWeather?.addEventListener("click", () => this.callbacks.onCycleWeather?.());
       this.elBtnFollow?.addEventListener("click", () => this.callbacks.onToggleFollow?.());
       this.elBtnBall?.addEventListener("click", () => this.callbacks.onTossBall?.());
+      this.elBtnZoom?.addEventListener("click", () => this.callbacks.onToggleZoom?.());
 
       this.elBtnMute?.addEventListener("click", () => {
         const muted = this.audio.toggleMute();
@@ -372,6 +374,13 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnFollow.textContent = enabled ? "🤝 Together: ON" : "🤝 Together";
       this.elBtnFollow.classList.toggle("primary", Boolean(enabled));
       this.elBtnFollow.setAttribute("aria-pressed", enabled ? "true" : "false");
+    }
+
+    updateZoomButton(wideEnabled) {
+      if (!this.elBtnZoom) return;
+      this.elBtnZoom.textContent = wideEnabled ? "🔍 Wide" : "🔍 Zoom";
+      this.elBtnZoom.classList.toggle("primary", Boolean(wideEnabled));
+      this.elBtnZoom.setAttribute("aria-pressed", wideEnabled ? "true" : "false");
     }
 
     updateTulipCounter(found, total) {
