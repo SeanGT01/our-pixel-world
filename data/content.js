@@ -13,7 +13,7 @@ window.SITE_CONTENT = {
   herName: "Iza",                     // Shown above her character & on switch toggle
   hisName: "Sean",                    // Shown above his character & on switch toggle
   catName: "Cloud",                   // Displayed underneath the kitty!
-  relationshipStartDate: "2026-07-22", // YYYY-MM-DD — powers the live "Days Together" signpost!
+  relationshipStartDate: "2026-06-12", // YYYY-MM-DD — powers the live "Days Together" signpost!
   introHeading: "For Bebe ♥",         // Shown on intro modal heading
   hudLabel: "FOR BEBE",               // Shown in top-left HUD pill
   introTagline: "Answer 3 tiny questions to unlock something ♥",
