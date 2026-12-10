@@ -80,12 +80,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.elCoupleLabel = document.getElementById("couple-menu-label");
       this.elBtnHug = document.getElementById("btn-hug");
       this.elBtnKiss = document.getElementById("btn-kiss");
-      this.elBtnGetDown = document.getElementById("btn-get-down");
-      this.elBtnSit = document.getElementById("btn-sit");
       this.elBtnCallPartner = document.getElementById("btn-call-partner");
       this.elBtnBenchChat = document.getElementById("btn-bench-chat");
       this.elBtnStandUp = document.getElementById("btn-stand-up");
-      this.elBtnTakoyaki = document.getElementById("btn-takoyaki");
       this.elTouchActionLabel = document.getElementById("touch-action-label");
 
       this.elPause = document.getElementById("pause-overlay");
@@ -304,12 +301,9 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.elBtnHug?.addEventListener("click", () => this.callbacks.onHug?.());
       this.elBtnKiss?.addEventListener("click", () => this.callbacks.onKiss?.());
-      this.elBtnGetDown?.addEventListener("click", () => this.callbacks.onGetDown?.());
-      this.elBtnSit?.addEventListener("click", () => this.callbacks.onSitBench?.());
       this.elBtnCallPartner?.addEventListener("click", () => this.callbacks.onCallPartnerBench?.());
       this.elBtnBenchChat?.addEventListener("click", () => this.callbacks.onBenchChat?.());
       this.elBtnStandUp?.addEventListener("click", () => this.callbacks.onStandUp?.());
-      this.elBtnTakoyaki?.addEventListener("click", () => this.callbacks.onTakoyaki?.());
       this.elCoupleMenu?.addEventListener("pointerdown", () => this._wakeCoupleMenu());
       this.elCoupleMenu?.addEventListener("mouseenter", () => this._wakeCoupleMenu());
 
@@ -435,7 +429,7 @@ window.PixelWorld = window.PixelWorld || {};
       }, 3500);
     }
 
-    /** Update visibility of the Hug / Kiss / Get Down / Bench / Takoyaki floating menu */
+    /** Update visibility of the Hug / Kiss & Seated Bench floating menu */
     updateCouplePrompt({
       showProximity,
       isCarrying,
@@ -467,20 +461,16 @@ window.PixelWorld = window.PixelWorld || {};
       // Reset all buttons hidden first
       setVis(this.elBtnHug, false);
       setVis(this.elBtnKiss, false);
-      setVis(this.elBtnGetDown, false);
-      setVis(this.elBtnSit, false);
       setVis(this.elBtnCallPartner, false);
       setVis(this.elBtnBenchChat, false);
       setVis(this.elBtnStandUp, false);
-      setVis(this.elBtnTakoyaki, false);
 
       let nextKey = "hidden";
 
       if (isCarrying) {
-        nextKey = "carrying";
-        this.elCoupleMenu.classList.remove("hidden");
-        this.elCoupleLabel.textContent = "Piggyback Ride! Walk around or hop down:";
-        setVis(this.elBtnGetDown, true);
+        this.elCoupleMenu.classList.add("hidden");
+        this.elCoupleMenu.classList.remove("faded");
+        if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "DOWN";
       } else if (bothSitting) {
         nextKey = "bothSitting";
@@ -501,35 +491,12 @@ window.PixelWorld = window.PixelWorld || {};
         }
         setVis(this.elBtnStandUp, true);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "UP";
-      } else if (showProximity || nearBench || nearTakoyaki) {
-        nextKey = `${showProximity ? "prox" : ""}_${nearBench ? "bench" : ""}_${nearTakoyaki ? `tako_${takoyakiState}` : ""}`;
+      } else if (showProximity) {
+        nextKey = "prox";
         this.elCoupleMenu.classList.remove("hidden");
-        if (nearTakoyaki && !showProximity && !nearBench) {
-          if (takoyakiState === "cooking") {
-            this.elCoupleLabel.textContent = "Takoyaki is cooking, please wait! 🔥";
-          } else if (takoyakiState === "ready") {
-            this.elCoupleLabel.textContent = "Done cooking! Grab your fresh takoyaki 🐙";
-          } else {
-            this.elCoupleLabel.textContent = "Fresh hot takoyaki! Press E / tap ♥";
-          }
-        } else if (nearBench && !showProximity) {
-          this.elCoupleLabel.textContent = "Press E / tap ♥ to sit on the bench";
-        } else {
-          this.elCoupleLabel.textContent = "Press E / tap ♥ to interact";
-        }
-        setVis(this.elBtnHug, showProximity);
-        setVis(this.elBtnKiss, showProximity);
-        setVis(this.elBtnSit, nearBench);
-        if (nearTakoyaki && this.elBtnTakoyaki) {
-          if (takoyakiState === "ready") {
-            this.elBtnTakoyaki.textContent = "🐙 Eat Takoyaki";
-          } else if (takoyakiState === "cooking") {
-            this.elBtnTakoyaki.textContent = "🔥 Cooking...";
-          } else {
-            this.elBtnTakoyaki.textContent = "🐙 Order Takoyaki";
-          }
-          setVis(this.elBtnTakoyaki, true);
-        }
+        this.elCoupleLabel.textContent = "Press E / tap ♥ to interact";
+        setVis(this.elBtnHug, true);
+        setVis(this.elBtnKiss, true);
         if (this.elTouchActionLabel) {
           this.elTouchActionLabel.textContent = nearSection
             ? "OPEN"
@@ -547,7 +514,19 @@ window.PixelWorld = window.PixelWorld || {};
         this.elCoupleMenu.classList.add("hidden");
         this.elCoupleMenu.classList.remove("faded");
         if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
-        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = nearSection ? "OPEN" : "ACT";
+        if (this.elTouchActionLabel) {
+          this.elTouchActionLabel.textContent = nearSection
+            ? "OPEN"
+            : nearTakoyaki
+            ? takoyakiState === "ready"
+              ? "EAT"
+              : takoyakiState === "cooking"
+              ? "WAIT"
+              : "ORDER"
+            : nearBench
+            ? "SIT"
+            : "ACT";
+        }
       }
 
       // Whenever the menu appears or switches context, show it clearly then auto-fade after 3.5s
