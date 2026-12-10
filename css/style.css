@@ -1236,9 +1236,17 @@ body.force-touch #controls-hint {
 
 .photo-meta {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
   padding: 1px 2px 0;
+  gap: 6px;
+}
+
+.photo-date {
+  font-family: var(--font-pixel);
+  font-size: 7.5px;
+  color: #b5456c;
+  letter-spacing: 0.3px;
 }
 
 .photo-fav-btn {
@@ -1435,9 +1443,23 @@ body.force-touch #controls-hint {
   padding: 0 2px;
 }
 
-.photo-lightbox-count {
+.photo-lightbox-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.photo-lightbox-date {
   font-family: var(--font-pixel);
   font-size: 9px;
+  color: #5b3256;
+  letter-spacing: 0.4px;
+}
+
+.photo-lightbox-count {
+  font-family: var(--font-pixel);
+  font-size: 8px;
   color: #b5456c;
 }
 

@@ -663,7 +663,10 @@ window.PixelWorld = window.PixelWorld || {};
           <div class="photo-lightbox-dots" role="tablist" aria-label="Choose photo">${dotsHtml}</div>
           <div class="photo-lightbox-controls">
             <button type="button" class="pixel-btn small photo-lightbox-play" aria-label="Toggle slideshow"></button>
-            <span class="photo-lightbox-count"></span>
+            <div class="photo-lightbox-meta">
+              <span class="photo-lightbox-date"></span>
+              <span class="photo-lightbox-count"></span>
+            </div>
             <button type="button" class="photo-lightbox-fav" aria-label="Toggle favorite photo">♥</button>
           </div>
         </div>
@@ -671,6 +674,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       const stageEl = overlay.querySelector(".photo-lightbox-stage");
       const imgEl = overlay.querySelector(".photo-lightbox-img");
+      const dateEl = overlay.querySelector(".photo-lightbox-date");
       const countEl = overlay.querySelector(".photo-lightbox-count");
       const playBtn = overlay.querySelector(".photo-lightbox-play");
       const favBtn = overlay.querySelector(".photo-lightbox-fav");
@@ -732,6 +736,8 @@ window.PixelWorld = window.PixelWorld || {};
         imgEl.src = p.src;
         imgEl.alt = p.date || `Photo ${idx + 1}`;
         imgEl.classList.add("photo-fade");
+        dateEl.textContent = p.date || "";
+        dateEl.style.display = p.date ? "" : "none";
         countEl.textContent = `${idx + 1} / ${validPhotos.length}`;
         dotEls.forEach((d, i) => d.classList.toggle("active", i === idx));
         syncFavBtn();
@@ -1173,7 +1179,7 @@ window.PixelWorld = window.PixelWorld || {};
           frame.style.setProperty("--delay", `${idx * 45}ms`);
 
           const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
-          const label = `Photo ${idx + 1}`;
+          const label = photo.date || `Photo ${idx + 1}`;
           const isFav = photo.src ? this.favoritePhotos.has(photo.src) : false;
           const visualHtml = photo.src
             ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(label)}" loading="lazy" />`
@@ -1184,11 +1190,14 @@ window.PixelWorld = window.PixelWorld || {};
             <div class="photo-visual" style="background: linear-gradient(135deg, ${c1}, ${c2});">
               ${visualHtml}
             </div>
-            ${
-              photo.src
-                ? `<div class="photo-meta"><button type="button" class="photo-fav-btn ${isFav ? "active" : ""}" aria-label="Favorite ${escapeHtml(label)}" aria-pressed="${isFav}">♥</button></div>`
-                : ""
-            }
+            <div class="photo-meta">
+              ${photo.date ? `<span class="photo-date">${escapeHtml(photo.date)}</span>` : "<span></span>"}
+              ${
+                photo.src
+                  ? `<button type="button" class="photo-fav-btn ${isFav ? "active" : ""}" aria-label="Favorite ${escapeHtml(label)}" aria-pressed="${isFav}">♥</button>`
+                  : ""
+              }
+            </div>
           `;
 
           const favBtn = frame.querySelector(".photo-fav-btn");
