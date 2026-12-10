@@ -101,7 +101,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       const cx = viewW / 2;
       const cy = viewH / 2;
-      const maxReach = Math.hypot(viewW, viewH) * 0.62;
+      const maxReach = Math.hypot(viewW, viewH) * 0.72;
 
       const heartColors = ["#ff4d7d", "#ff7597", "#ffb3c6", "#ff8fab"];
       const tulipColors = [
@@ -112,26 +112,29 @@ window.PixelWorld = window.PixelWorld || {};
       ];
       const blossomColors = ["#ffc8dd", "#ffafcc", "#ffd6a5", "#fff1f5", "#e0aaff"];
 
-      // Spawn 3 concentric 360-degree circular waves from screen center
+      // Spawn 6 lush concentric 360-degree radial waves (~440 particles, ~4.6x density) to blanket the full screen
       this.particles = [];
       const waves = [
-        { count: 34, delay: 0.0, speedMin: 0.72, speedMax: 1.05, sizeMin: 18, sizeMax: 30 },
-        { count: 34, delay: 0.14, speedMin: 0.50, speedMax: 0.88, sizeMin: 15, sizeMax: 27 },
-        { count: 28, delay: 0.28, speedMin: 0.34, speedMax: 0.74, sizeMin: 12, sizeMax: 23 },
+        { count: 95, delay: 0.0, speedMin: 0.78, speedMax: 1.08, sizeMin: 20, sizeMax: 34 },
+        { count: 90, delay: 0.07, speedMin: 0.58, speedMax: 0.94, sizeMin: 17, sizeMax: 31 },
+        { count: 85, delay: 0.14, speedMin: 0.42, speedMax: 0.78, sizeMin: 16, sizeMax: 29 },
+        { count: 75, delay: 0.21, speedMin: 0.26, speedMax: 0.62, sizeMin: 14, sizeMax: 27 },
+        { count: 55, delay: 0.28, speedMin: 0.12, speedMax: 0.44, sizeMin: 14, sizeMax: 25 },
+        { count: 40, delay: 0.36, speedMin: 0.18, speedMax: 0.86, sizeMin: 12, sizeMax: 22 },
       ];
 
       waves.forEach((wave, wIdx) => {
         for (let i = 0; i < wave.count; i++) {
-          // Even circular angular spacing + tiny natural jitter so it forms a lush radial bloom
-          const baseAngle = (i / wave.count) * Math.PI * 2 + wIdx * 0.25;
-          const angle = baseAngle + (Math.random() - 0.5) * 0.14;
+          // Even circular angular spacing + natural jitter so flowers & hearts fill the whole screen smoothly
+          const baseAngle = (i / wave.count) * Math.PI * 2 + wIdx * 0.21;
+          const angle = baseAngle + (Math.random() - 0.5) * 0.22;
           const speedFactor = wave.speedMin + Math.random() * (wave.speedMax - wave.speedMin);
           const distTarget = maxReach * speedFactor;
 
-          const kindRoll = (i + wIdx) % 4;
+          const kindRoll = (i + wIdx) % 5;
           let kind = "heart";
           if (kindRoll === 0) kind = "tulip";
-          else if (kindRoll === 1) kind = "heart";
+          else if (kindRoll === 1 || kindRoll === 3) kind = "heart";
           else if (kindRoll === 2) kind = "blossom";
           else kind = "sparkle";
 
@@ -140,12 +143,12 @@ window.PixelWorld = window.PixelWorld || {};
             kind,
             angle,
             distTarget,
-            delay: wave.delay + Math.random() * 0.08,
+            delay: wave.delay + Math.random() * 0.1,
             duration: 1.85 + Math.random() * 0.55,
             size: wave.sizeMin + Math.random() * (wave.sizeMax - wave.sizeMin),
             rot: (Math.random() - 0.5) * 0.6,
             rotSpeed: (Math.random() - 0.5) * 3.4,
-            swirl: (Math.random() - 0.5) * 0.22,
+            swirl: (Math.random() - 0.5) * 0.24,
             color:
               kind === "heart"
                 ? heartColors[Math.floor(Math.random() * heartColors.length)]
@@ -160,7 +163,7 @@ window.PixelWorld = window.PixelWorld || {};
       });
 
       const startTs = performance.now();
-      const totalDuration = 2.6;
+      const totalDuration = 2.85;
       let midTriggered = false;
 
       const tick = (now) => {
@@ -178,7 +181,7 @@ window.PixelWorld = window.PixelWorld || {};
         // Soft glowing central bloom flash right at burst start
         if (elapsed < 0.75) {
           const flashProgress = elapsed / 0.75;
-          const rad = 40 + flashProgress * Math.min(viewW, viewH) * 0.45;
+          const rad = 40 + flashProgress * Math.max(viewW, viewH) * 0.58;
           const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
           grad.addColorStop(0, `rgba(255, 224, 236, ${(0.55 * (1 - flashProgress)).toFixed(3)})`);
           grad.addColorStop(0.55, `rgba(255, 117, 151, ${(0.28 * (1 - flashProgress)).toFixed(3)})`);
