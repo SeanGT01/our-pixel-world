@@ -1219,13 +1219,13 @@ body.force-touch #controls-hint {
   background: #1b1128;
   border-radius: 10px;
   overflow: hidden;
-  max-height: calc(100dvh - 155px);
+  max-height: calc(100dvh - 105px);
 }
 
 .photo-lightbox-img {
   display: block;
   width: 100%;
-  max-height: calc(100dvh - 155px);
+  max-height: calc(100dvh - 105px);
   object-fit: contain;
 }
 
@@ -1257,32 +1257,13 @@ body.force-touch #controls-hint {
 
 .photo-lightbox-info {
   padding: 2px 4px;
-}
-
-.photo-lightbox-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.photo-lightbox-title {
-  font-weight: 700;
-  font-size: 16px;
-  color: #2f1d38;
+  text-align: center;
 }
 
 .photo-lightbox-count {
   font-family: var(--font-pixel);
-  font-size: 8px;
+  font-size: 9px;
   color: #b5456c;
-}
-
-.photo-lightbox-caption {
-  margin: 0;
-  font-size: 14px;
-  color: #5b4066;
 }
 
 @media (max-width: 520px) {
@@ -1294,36 +1275,19 @@ body.force-touch #controls-hint {
     padding: 7px 7px 10px;
     gap: 5px;
   }
-  .photo-title {
-    font-size: 13px;
-  }
-  .photo-caption {
-    font-size: 11px;
-  }
 }
 
 .photo-meta {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.photo-title {
-  font-weight: 700;
-  font-size: 15px;
+  justify-content: center;
+  align-items: center;
+  padding-top: 2px;
 }
 
 .photo-date {
   font-family: var(--font-pixel);
   font-size: 7px;
   color: #b5456c;
-}
-
-.photo-caption {
-  margin: 0;
-  font-size: 13px;
-  color: #5b4066;
 }
 
 /* Love Letters */

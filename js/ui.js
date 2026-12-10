@@ -602,28 +602,20 @@ window.PixelWorld = window.PixelWorld || {};
             <button type="button" class="photo-lightbox-nav next" aria-label="Next photo">▶</button>
           </div>
           <div class="photo-lightbox-info">
-            <div class="photo-lightbox-head">
-              <span class="photo-lightbox-title"></span>
-              <span class="photo-lightbox-count"></span>
-            </div>
-            <p class="photo-lightbox-caption"></p>
+            <span class="photo-lightbox-count"></span>
           </div>
         </div>
       `;
 
       const imgEl = overlay.querySelector(".photo-lightbox-img");
-      const titleEl = overlay.querySelector(".photo-lightbox-title");
       const countEl = overlay.querySelector(".photo-lightbox-count");
-      const capEl = overlay.querySelector(".photo-lightbox-caption");
 
       const show = (nextIdx) => {
         idx = (nextIdx + validPhotos.length) % validPhotos.length;
         const p = validPhotos[idx];
         imgEl.src = p.src;
-        imgEl.alt = p.title || "Photo";
-        titleEl.textContent = p.title || "";
+        imgEl.alt = p.date || `Photo ${idx + 1}`;
         countEl.textContent = `${idx + 1} / ${validPhotos.length}`;
-        capEl.textContent = p.caption || "";
       };
 
       overlay.querySelector(".photo-lightbox-close").addEventListener("click", () => {
@@ -852,25 +844,26 @@ window.PixelWorld = window.PixelWorld || {};
         frame.style.margin = "0";
 
         const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
+        const label = photo.date || `Photo ${idx + 1}`;
         const visualHtml = photo.src
-          ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.title)}" loading="lazy" />`
+          ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(label)}" loading="lazy" />`
           : `<span aria-hidden="true">${escapeHtml(photo.placeholderEmoji || "📷")}</span>`;
+
+        const metaHtml = photo.date
+          ? `<div class="photo-meta"><span class="photo-date">${escapeHtml(photo.date)}</span></div>`
+          : "";
 
         frame.innerHTML = `
           <div class="photo-visual" style="background: linear-gradient(135deg, ${c1}, ${c2});">
             ${visualHtml}
           </div>
-          <div class="photo-meta">
-            <span class="photo-title">${escapeHtml(photo.title)}</span>
-            <span class="photo-date">${escapeHtml(photo.date)}</span>
-          </div>
-          <p class="photo-caption">${escapeHtml(photo.caption)}</p>
+          ${metaHtml}
         `;
 
         if (photo.src) {
           frame.setAttribute("role", "button");
           frame.setAttribute("tabindex", "0");
-          frame.setAttribute("aria-label", `View ${photo.title} full size`);
+          frame.setAttribute("aria-label", `View ${label} full size`);
           const open = () => {
             this.audio.playOpen();
             this._openPhotoLightbox(photos, idx);
