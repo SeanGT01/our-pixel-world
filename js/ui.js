@@ -376,11 +376,18 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnFollow.setAttribute("aria-pressed", enabled ? "true" : "false");
     }
 
-    updateZoomButton(wideEnabled) {
+    updateZoomButton(zoomMode) {
       if (!this.elBtnZoom) return;
-      this.elBtnZoom.textContent = wideEnabled ? "🔍 Wide" : "🔍 Zoom";
-      this.elBtnZoom.classList.toggle("primary", Boolean(wideEnabled));
-      this.elBtnZoom.setAttribute("aria-pressed", wideEnabled ? "true" : "false");
+      const active = zoomMode && zoomMode !== "normal";
+      if (zoomMode === "close") {
+        this.elBtnZoom.textContent = "🔍 135%";
+      } else if (zoomMode === "wide") {
+        this.elBtnZoom.textContent = "🔍 Wide";
+      } else {
+        this.elBtnZoom.textContent = "🔍 Zoom";
+      }
+      this.elBtnZoom.classList.toggle("primary", Boolean(active));
+      this.elBtnZoom.setAttribute("aria-pressed", active ? "true" : "false");
     }
 
     updateTulipCounter(found, total) {

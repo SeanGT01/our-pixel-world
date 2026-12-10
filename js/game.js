@@ -33,9 +33,12 @@ window.PixelWorld = window.PixelWorld || {};
       this.ctx = this.canvas.getContext("2d");
 
       this.zoom = 1;
-      this.wideZoom = false;
+      this.zoomMode = "normal"; // "normal" (100%) | "close" (135% on PC) | "wide" (scenic fit)
       try {
-        this.wideZoom = window.localStorage.getItem("pixelLoveWorld_zoom") === "wide";
+        const saved = window.localStorage.getItem("pixelLoveWorld_zoom_v2");
+        if (saved === "close" || saved === "wide" || saved === "normal") {
+          this.zoomMode = saved;
+        }
       } catch (_) {}
       this.viewW = (this.wrapper && this.wrapper.clientWidth) || window.innerWidth;
       this.viewH = (this.wrapper && this.wrapper.clientHeight) || window.innerHeight;
@@ -173,7 +176,7 @@ window.PixelWorld = window.PixelWorld || {};
         this.ui.updateWeatherButton(this.skyMagic.getWeatherMeta().label);
       }
       this.ui.updateFollowButton(this.couple.followMode);
-      this.ui.updateZoomButton(this.wideZoom);
+      this.ui.updateZoomButton(this.zoomMode);
       if (this.activities) {
         const prog = this.activities.getTulipProgress();
         this.ui.updateTulipCounter(prog.found, prog.total);
@@ -183,6 +186,12 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Start the animation loop
       requestAnimationFrame((ts) => this._loop(ts));
+    }
+
+    _isPCScreen(rawW) {
+      const hasCoarsePointer =
+        window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      return !hasCoarsePointer && rawW >= 960;
     }
 
     _resizeCanvas() {
@@ -197,8 +206,11 @@ window.PixelWorld = window.PixelWorld || {};
         Math.round((this.wrapper && this.wrapper.clientHeight) || (vv && vv.height) || window.innerHeight)
       );
 
-      if (this.wideZoom) {
-        // Match scenic wide framing (~1240x610 visible world units showing Bench -> Quotes -> Takoyaki -> Gallery)
+      if (this.zoomMode === "close" && this._isPCScreen(rawW)) {
+        // PC zoomed-in view: 35% closer for lush, big pixel art on desktop/laptop screens
+        this.zoom = 1.35;
+      } else if (this.zoomMode === "wide") {
+        // Scenic wide framing (~1240x610 visible world units showing Bench -> Quotes -> Takoyaki -> Gallery)
         const fitWide = Math.min(rawW / 1240, rawH / 610);
         this.zoom = Math.max(0.52, Math.min(0.80, fitWide));
       } else {
@@ -410,20 +422,40 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.ui.modalOpen || this.ui.introVisible) return;
       this.audio.unlock();
       this.audio.playOpen?.();
-      this.wideZoom = !this.wideZoom;
+
+      const rawW = Math.max(
+        240,
+        Math.round((this.wrapper && this.wrapper.clientWidth) || window.innerWidth)
+      );
+      const isPC = this._isPCScreen(rawW);
+
+      if (isPC) {
+        // PC cycle: 100% -> 135% (+35% zoomed in!) -> Wide -> 100%
+        if (this.zoomMode === "normal") this.zoomMode = "close";
+        else if (this.zoomMode === "close") this.zoomMode = "wide";
+        else this.zoomMode = "normal";
+      } else {
+        // Mobile / narrow screens: 100% <-> Wide scenic fit
+        this.zoomMode = this.zoomMode === "wide" ? "normal" : "wide";
+      }
+
       try {
-        window.localStorage.setItem("pixelLoveWorld_zoom", this.wideZoom ? "wide" : "normal");
+        window.localStorage.setItem("pixelLoveWorld_zoom_v2", this.zoomMode);
       } catch (_) {}
-      this.ui.updateZoomButton(this.wideZoom);
+      this.ui.updateZoomButton(this.zoomMode);
       this._resizeCanvas();
       // Keep the active character comfortably framed right after zooming
       const active = this.couple.getActiveCharacter();
       this.cameraX = active.x - this.viewW * 0.45;
       this._clampCamera();
-      this.ui.showBanner(
-        this.wideZoom ? "🔍 Wide Scenic View ON" : "🔍 Default View (100%)",
-        1800
-      );
+
+      const bannerMsg =
+        this.zoomMode === "close"
+          ? "🔍 Zoom 135% (PC Close-Up)"
+          : this.zoomMode === "wide"
+            ? "🔍 Wide Scenic View"
+            : "🔍 Default View (100%)";
+      this.ui.showBanner(bannerMsg, 1800);
     }
 
     _openArcade() {
