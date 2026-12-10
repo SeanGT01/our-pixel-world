@@ -185,6 +185,26 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 2,
         noFlip: true,
       },
+      worried: {
+        src: "assets/sprites/girl_worried.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2.2,
+        noFlip: true,
+      },
+      relief: {
+        src: "assets/sprites/girl_relief.png?v=1",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 2,
+        noFlip: true,
+      },
       jump: null,
     },
   };
@@ -301,6 +321,12 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (char.hasAllergy && char.state === STATES.IDLE && this._isReady(charSheets.allergy)) {
         return { sheet: charSheets.allergy, anim: "allergy" };
+      }
+      if (char.reliefTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.relief)) {
+        return { sheet: charSheets.relief, anim: "relief" };
+      }
+      if (char.worriedAboutPartner && char.state === STATES.IDLE && this._isReady(charSheets.worried)) {
+        return { sheet: charSheets.worried, anim: "worried" };
       }
       if (char.catReactTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.happy)) {
         return { sheet: charSheets.happy, anim: "happy" };
@@ -432,6 +458,18 @@ window.PixelWorld = window.PixelWorld || {};
       // Nervous itchy shiver right when Sean's allergy starts!
       if (anim === "allergy" && (char.allergyElapsed || 0) < 1.0) {
         offsetX += Math.sin((char.allergyElapsed || 0) * 34) * 1.4;
+      } else if (anim === "worried" && (char.worriedElapsed || 0) < 0.85) {
+        // Tiny worried gasp hop when Iza sees Sean's allergy
+        offsetY -= Math.sin(((char.worriedElapsed || 0) / 0.85) * Math.PI) * 3.0;
+      } else if (anim === "relief") {
+        // Gentle anime exhale shoulder drop on "phew~", then cheerful relieved bounce
+        const rt = char.reliefElapsed || 0;
+        if (rt >= 0.55 && rt < 1.35) {
+          scaleY *= 0.982;
+          offsetY += 1.2;
+        } else if (rt >= 2.05) {
+          offsetY -= Math.abs(Math.sin((rt - 2.05) * 7.0)) * 3.2;
+        }
       }
 
       const sheetFacing = (sheet && sheet.defaultFacing) || char.defaultFacing;
@@ -464,6 +502,22 @@ window.PixelWorld = window.PixelWorld || {};
             const seq = [1, 2, 1, 3];
             frameIdx = seq[Math.floor((at - 1.0) * 1.9) % seq.length];
           }
+        } else if (anim === "worried") {
+          // Concerned gasp first second, then fretting/fidgeting loop
+          const wt = char.worriedElapsed || 0;
+          if (wt < 1.0) {
+            frameIdx = 0;
+          } else {
+            const seq = [1, 2, 3, 2];
+            frameIdx = seq[Math.floor((wt - 1.0) * 1.6) % seq.length];
+          }
+        } else if (anim === "relief") {
+          // Choreographed anime "phew~" relief: hand on heart -> air puff -> dissipating -> ^ ^ happy!
+          const rt = char.reliefElapsed || 0;
+          if (rt < 0.55) frameIdx = 0;
+          else if (rt < 1.35) frameIdx = 1;
+          else if (rt < 2.05) frameIdx = 2;
+          else frameIdx = 3;
         } else if (anim === "eat") {
           // Choreographed 2-bite eating takoyaki cycle: Hold -> Bite -> Chew -> Blissful ^ ^ (x2)
           const et = char.eatElapsed || 0;

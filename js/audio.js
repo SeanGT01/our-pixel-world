@@ -331,6 +331,39 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
+    playRelief() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      // Soft anime "phew~" sigh exhale breeze + gentle warm relief chime
+      const dur = 0.42;
+      const len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.sin((i / len) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.35;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1100, now);
+      filter.frequency.exponentialRampToValueAtTime(620, now + dur);
+      filter.Q.setValueAtTime(2.0, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(now);
+
+      this._playTone(587.33, 0.24, "sine", 0.09, 0.015, 0.14);
+      this._playTone(783.99, 0.34, "sine", 0.1, 0.015, 0.24);
+    }
+
     playWrong() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

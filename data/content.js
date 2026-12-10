@@ -151,6 +151,16 @@ window.SITE_CONTENT = {
       "Cetirizine saved the day!! No more allergy ✨",
       "Ahh~ smooth skin again! I'm okay now, Bebe ♥",
     ],
+    izaWorried: [
+      "Bebi!! Are you okay?! Take Cetirizine!! 😟",
+      "Oh no Bebi, your face!! Take Cetirizine pls! 😟💊",
+      "Don't scratch it, By!! Take Cetirizine right now! 😟",
+    ],
+    izaRelief: [
+      "Phew~ thank goodness you're okay, Bebi!! 😮‍💨♥",
+      "Haaah~ you scared me, By! Glad you're better ♥",
+      "Phew~ no more allergy! Take care of yourself ♥",
+    ],
   },
 
   // ---- World Sections (in order from left to right along the path) ----

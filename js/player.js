@@ -48,6 +48,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.medicineTimer = 0;
       this.medicineElapsed = 0;
       this.medicineStage = 0;
+      this.worriedAboutPartner = false;
+      this.worriedElapsed = 0;
+      this.reliefTimer = 0;
+      this.reliefElapsed = 0;
+      this.reliefStage = 0;
 
       // Natural independent idle blinking (staggered so Sean & Iza blink separately)
       this.blinkTimer = (id === "boy" ? 1.8 : 2.9) + Math.random() * 2.2;
@@ -88,11 +93,13 @@ window.PixelWorld = window.PixelWorld || {};
         this.catReactTimer = Math.max(0, this.catReactTimer - dt);
       }
 
-      // Natural human blinking while standing still or walking (paused during cat-pet smile, allergy, jump, etc.)
+      // Natural human blinking while standing still or walking (paused during cat-pet smile, allergy, worried/relief, jump, etc.)
       const canBlink =
         (this.state === STATES.IDLE || this.state === STATES.WALKING) &&
         this.catReactTimer <= 0 &&
-        !this.hasAllergy;
+        !this.hasAllergy &&
+        !this.worriedAboutPartner &&
+        this.reliefTimer <= 0;
       if (canBlink) {
         if (this.blinkDuration > 0) {
           this.blinkDuration = Math.max(0, this.blinkDuration - dt);
@@ -236,6 +243,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.benchChatTimer = 0;
       this.benchHeartTimer = 0;
       this.benchChatIdx = 0;
+      this.izaWorriedDelay = 0;
     }
 
     setGroundY(newGroundY) {
@@ -341,6 +349,14 @@ window.PixelWorld = window.PixelWorld || {};
         c.medicineStage = 0;
         c.hasAllergy = false;
         c.state = STATES.IDLE;
+
+        // Once Sean finishes taking Cetirizine, Iza lets out an anime "phew~" sigh of relief!
+        this.izaWorriedDelay = 0;
+        this.girl.worriedAboutPartner = false;
+        this.girl.worriedElapsed = 0;
+        this.girl.reliefTimer = 2.9;
+        this.girl.reliefElapsed = 0;
+        this.girl.reliefStage = 0;
       }
     }
 
@@ -405,6 +421,10 @@ window.PixelWorld = window.PixelWorld || {};
           c.hasAllergy = true;
           c.allergyElapsed = 0;
           c.allergyBubbleTimer = 6.2;
+          this.girl.worriedAboutPartner = true;
+          this.girl.worriedElapsed = 0;
+          this.girl.reliefTimer = 0;
+          this.izaWorriedDelay = 0.7;
           this.audio.playAllergy?.();
           this.particles.spawnSparkles(c.x, c.y - 136, 10, "#ff7597");
           const onsetPool = this.content.allergyMessages?.onset || [
@@ -538,7 +558,15 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** True when the two characters are close enough for Hug/Kiss */
     isInCoupleProximity() {
-      if (this.isInteracting() || this.isCarrying() || this.isEating() || this.isTakingMedicine()) return false;
+      if (
+        this.isInteracting() ||
+        this.isCarrying() ||
+        this.isEating() ||
+        this.isTakingMedicine() ||
+        this.boy.hasAllergy
+      ) {
+        return false;
+      }
       if (this.boy.state === STATES.SITTING || this.girl.state === STATES.SITTING) return false;
       const dx = Math.abs(this.girl.x - this.boy.x);
       const dy = Math.abs(this.girl.y - this.boy.y);
@@ -547,7 +575,9 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** Trigger Hug or Kiss (locks controls for ~3 seconds) */
     startCoupleInteraction(kind) {
-      if (this.isInteracting() || this.isCarrying()) return false;
+      if (this.isInteracting() || this.isCarrying() || this.boy.hasAllergy || this.isTakingMedicine()) {
+        return false;
+      }
       if (!this.isInCoupleProximity()) return false;
 
       this.interactionKind = kind;
@@ -592,7 +622,9 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** Attach girl to boy's back (piggyback ride!) */
     startCarry() {
-      if (this.isInteracting() || this.isCarrying()) return false;
+      if (this.isInteracting() || this.isCarrying() || this.boy.hasAllergy || this.isTakingMedicine()) {
+        return false;
+      }
       this.boy.state = STATES.CARRYING;
       this.girl.state = STATES.CARRIED;
       this.girl.vx = 0;
@@ -650,7 +682,16 @@ window.PixelWorld = window.PixelWorld || {};
      * Triggers when Girl is falling from a jump onto Boy's head / upper torso.
      */
     _checkPiggybackLanding() {
-      if (this.carryCooldown > 0 || this.isInteracting() || this.isCarrying() || this.isEating() || this.isTakingMedicine()) return;
+      if (
+        this.carryCooldown > 0 ||
+        this.isInteracting() ||
+        this.isCarrying() ||
+        this.isEating() ||
+        this.isTakingMedicine() ||
+        this.boy.hasAllergy
+      ) {
+        return;
+      }
       if (this.girl.state !== STATES.JUMPING || this.girl.vy <= 0) return;
       if (this.boy.state === STATES.JUMPING || this.boy.state === STATES.SITTING) return;
 
@@ -857,6 +898,53 @@ window.PixelWorld = window.PixelWorld || {};
           ];
           const msg = itchyPool[Math.floor(Math.random() * itchyPool.length)];
           this.particles.spawnFloatingText(this.boy.x, this.boy.y - 172, msg, "#ff9ebb");
+        }
+      }
+
+      // Sync Iza's worried state while Sean has an allergy (or is still mid-medicine)
+      const shouldWorry = this.boy.hasAllergy || this.boy.state === STATES.MEDICINE;
+      this.girl.worriedAboutPartner = shouldWorry;
+      if (shouldWorry) {
+        this.girl.worriedElapsed += dt;
+        if (this.izaWorriedDelay > 0) {
+          this.izaWorriedDelay -= dt;
+          if (this.izaWorriedDelay <= 0) {
+            this.izaWorriedDelay = 0;
+            const worriedPool = this.content.allergyMessages?.izaWorried || [
+              "Bebi!! Are you okay?! Take Cetirizine!! 😟",
+            ];
+            const msg = worriedPool[Math.floor(Math.random() * worriedPool.length)];
+            this.particles.spawnFloatingText(this.girl.x, this.girl.y - 166, msg, "#ffe3ec");
+          }
+        }
+      } else {
+        this.girl.worriedElapsed = 0;
+      }
+
+      // Iza's anime "phew~" relief sequence right after Sean finishes taking Cetirizine
+      if (this.girl.reliefTimer > 0) {
+        this.girl.reliefElapsed += dt;
+        this.girl.reliefTimer = Math.max(0, this.girl.reliefTimer - dt);
+
+        if (this.girl.reliefStage === 0 && this.girl.reliefElapsed >= 0.55) {
+          this.girl.reliefStage = 1;
+          this.audio.playRelief?.();
+          this.particles.spawnDust(this.girl.x + 14, this.girl.y - 108, 2);
+          const reliefPool = this.content.allergyMessages?.izaRelief || [
+            "Phew~ thank goodness you're okay, Bebi!! 😮‍💨♥",
+          ];
+          const msg = reliefPool[Math.floor(Math.random() * reliefPool.length)];
+          this.particles.spawnFloatingText(this.girl.x, this.girl.y - 166, msg, "#e0fbff");
+        } else if (this.girl.reliefStage === 1 && this.girl.reliefElapsed >= 2.05) {
+          this.girl.reliefStage = 2;
+          this.particles.spawnHearts(this.girl.x, this.girl.y - 144, 5, false);
+          this.particles.spawnSparkles(this.girl.x, this.girl.y - 134, 8, "#ffd166");
+        }
+
+        if (this.girl.reliefTimer <= 0) {
+          this.girl.reliefTimer = 0;
+          this.girl.reliefElapsed = 0;
+          this.girl.reliefStage = 0;
         }
       }
 
