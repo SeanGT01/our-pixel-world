@@ -226,33 +226,33 @@ window.SITE_CONTENT = {
         },
         {
           date: "12/05/2026",
+          src: "assets/photos/photo10.jpg",
+          placeholderGradient: ["#ffd6a5", "#ffcad4"],
+          placeholderEmoji: "♥",
+        },
+        {
+          date: "07/22/2026",
           src: "assets/photos/photo06.jpg",
           placeholderGradient: ["#ffcad4", "#fde2e4"],
           placeholderEmoji: "🌷",
         },
         {
-          date: "12/05/2026",
+          date: "07/22/2026",
           src: "assets/photos/photo07.jpg",
           placeholderGradient: ["#e0c3fc", "#ffcad4"],
           placeholderEmoji: "📸",
         },
         {
-          date: "12/05/2026",
+          date: "07/22/2026",
           src: "assets/photos/photo08.jpg",
           placeholderGradient: ["#fff3b0", "#ffd6a5"],
           placeholderEmoji: "🧋",
         },
         {
-          date: "12/05/2026",
+          date: "07/22/2026",
           src: "assets/photos/photo09.jpg",
           placeholderGradient: ["#ffadad", "#ffc8dd"],
           placeholderEmoji: "✨",
-        },
-        {
-          date: "12/05/2026",
-          src: "assets/photos/photo10.jpg",
-          placeholderGradient: ["#ffd6a5", "#ffcad4"],
-          placeholderEmoji: "♥",
         },
         {
           date: "07/22/2026",
