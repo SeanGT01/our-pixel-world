@@ -500,6 +500,11 @@ window.PixelWorld = window.PixelWorld || {};
       return true;
     }
 
+    pauseBgmForExternal() {
+      this.bgmPausedForTrack = true;
+      if (this.customBgm) this.customBgm.pause();
+    }
+
     stopPlaylistTrack(onStateChange) {
       this.activeTrackIndex = -1;
       this.bgmPausedForTrack = false;
