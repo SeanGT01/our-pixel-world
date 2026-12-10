@@ -76,6 +76,7 @@ window.PixelWorld = window.PixelWorld || {};
         y: throwerChar.y - 72,
         vx: dir * 320,
         vy: -310,
+        angle: 0,
         state: "flying",
         carrierDog: null,
         throwerChar,
@@ -161,6 +162,7 @@ window.PixelWorld = window.PixelWorld || {};
           this.ball.vy += 980 * dt;
           this.ball.x += this.ball.vx * dt;
           this.ball.y += this.ball.vy * dt;
+          this.ball.angle = (this.ball.angle || 0) + this.ball.vx * dt * 0.075;
 
           // Keep inside world edges
           const minX = CONFIG.WORLD_PADDING_LEFT + 16;
@@ -403,28 +405,80 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.restore();
       }
 
-      // Active bouncy tennis ball
+      // Active round pixel-art tennis ball (with stepped circular outline, shading & spinning white seam)
       if (this.ball) {
         const bx = Math.round(this.ball.x - cameraX);
         const by = Math.round(this.ball.y);
         if (bx >= -20 && bx <= viewW + 20) {
-          // Ground shadow under flying ball
+          // Elliptical ground shadow scaled by height above ground
           if (this.ball.state === "flying") {
+            const lift = Math.max(0, groundY - 7 - by);
+            const shScale = Math.max(0.45, 1 - lift / 220);
             ctx.save();
-            ctx.fillStyle = "rgba(16, 10, 28, 0.32)";
-            ctx.fillRect(bx - 5, groundY - 1, 10, 3);
+            ctx.fillStyle = "rgba(16, 10, 28, 0.34)";
+            ctx.beginPath();
+            ctx.ellipse(bx, groundY - 1, 7 * shScale, 2.5 * shScale, 0, 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
           }
-          // Crisp bright yellow-green pixel tennis ball with white seam
-          ctx.fillStyle = "#2b1c36";
-          ctx.fillRect(bx - 6, by - 6, 12, 12);
-          ctx.fillStyle = "#d9ff52";
-          ctx.fillRect(bx - 5, by - 5, 10, 10);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(bx - 4, by - 2, 3, 2);
-          ctx.fillRect(bx + 1, by, 3, 2);
+
+          this._drawPixelTennisBall(ctx, bx, by, this.ball.angle || 0);
         }
       }
+    }
+
+    _drawPixelTennisBall(ctx, cx, cy, angle) {
+      // Crisp 12x12 stepped circular pixel-art tennis ball (no harsh square corners!)
+      // Palette: o=dark outline, y=lime-yellow, h=bright highlight, s=shade, w=white seam
+      const spinFrame = ((Math.floor(angle * 1.4) % 4) + 4) % 4;
+      const rows = [
+        "....oooo....",
+        "..oohhyyoo..",
+        ".ohhyyyyyyo.",
+        ".ohyyyyyyso.",
+        "ooyyyyyyyyso",
+        "ooyyyyyyyyso",
+        "ooyyyyyyyyso",
+        "ooyyyyyyssso",
+        ".oyyyyyysso.",
+        ".oyysssssso.",
+        "..oossssoo..",
+        "....oooo....",
+      ];
+      // Rotating curved white tennis seam coordinates across 4 spin orientations
+      const seams = [
+        [[3, 2], [4, 3], [5, 4], [5, 5], [5, 6], [4, 7], [3, 8], [8, 3], [7, 4], [7, 5], [7, 6], [8, 7]],
+        [[2, 4], [3, 4], [4, 5], [5, 5], [6, 5], [7, 4], [8, 4], [4, 8], [5, 8], [6, 8], [7, 8]],
+        [[4, 2], [5, 3], [6, 4], [6, 5], [6, 6], [5, 7], [4, 8], [9, 4], [8, 5], [8, 6], [9, 7]],
+        [[3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [3, 7], [4, 6], [5, 6], [6, 6], [7, 7], [8, 7]],
+      ][spinFrame];
+
+      const pal = {
+        o: "#241630",
+        y: "#d9ff4d",
+        h: "#f4ffa8",
+        s: "#9cd624",
+      };
+
+      const ox = Math.round(cx - 6);
+      const oy = Math.round(cy - 6);
+      ctx.save();
+      for (let r = 0; r < rows.length; r++) {
+        const line = rows[r];
+        for (let c = 0; c < line.length; c++) {
+          const ch = line[c];
+          if (ch !== ".") {
+            ctx.fillStyle = pal[ch];
+            ctx.fillRect(ox + c, oy + r, 1, 1);
+          }
+        }
+      }
+      ctx.fillStyle = "#ffffff";
+      for (let i = 0; i < seams.length; i++) {
+        const [sc, sr] = seams[i];
+        ctx.fillRect(ox + sc, oy + sr, 1, 1);
+      }
+      ctx.restore();
     }
   }
 

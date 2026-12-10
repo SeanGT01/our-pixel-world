@@ -888,26 +888,27 @@ window.PixelWorld = window.PixelWorld || {};
           partner.state = STATES.WALKING;
         }
       } else if (this.followMode && active.state !== STATES.SITTING) {
-        // Explore Together: partner gently walks side-by-side / right behind the active character!
-        const desiredX = active.x - active.facing * 56;
+        // Explore Together: partner walks snugly side-by-side holding hands!
+        const handHoldGap = 42;
+        const desiredX = active.x - active.facing * handHoldGap;
         const dx = desiredX - partner.x;
         const absDx = Math.abs(dx);
-        if (absDx > 18) {
+        if (absDx > 8) {
           const dir = Math.sign(dx);
-          const speedMult = absDx > 220 ? 1.15 : 0.94;
+          const speedMult = absDx > 160 ? 1.18 : absDx > 36 ? 1.04 : 0.96;
           partner.applyMovement(dt, dir, speedMult);
           partner.state = partner.onGround ? STATES.WALKING : STATES.JUMPING;
           this.followHeartTimer -= dt;
-          if (this.followHeartTimer <= 0 && absDx < 120) {
+          if (this.followHeartTimer <= 0 && absDx < 75 && !this.boy.hasAllergy) {
             this.followHeartTimer = 3.8;
             this.particles.spawnHearts((active.x + partner.x) / 2, active.y - 138, 2, false);
           }
         } else {
-          partner.applyMovement(dt, 0, 1.0);
-          partner.state = partner.onGround ? (Math.abs(partner.vx) > 10 ? STATES.WALKING : STATES.IDLE) : STATES.JUMPING;
-          if (Math.abs(active.x - partner.x) > 12) {
-            partner.facing = active.x > partner.x ? 1 : -1;
-          }
+          partner.x += dx * Math.min(1, dt * 10);
+          partner.vx = 0;
+          partner.applyPhysics(dt);
+          partner.state = partner.onGround ? STATES.IDLE : STATES.JUMPING;
+          partner.facing = active.facing;
         }
       } else {
         partner.applyMovement(dt, 0, 1.0);
@@ -1089,6 +1090,49 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
 
+      // 2b. Holding Hands Idle (Together mode): use crisp HD holding-hands sprite (couple_hug frame 1)!
+      const pairDist = Math.abs(this.boy.x - this.girl.x);
+      const canHoldHands =
+        this.followMode &&
+        !this.boy.hasAllergy &&
+        !this.isEating() &&
+        !this.isTakingMedicine() &&
+        this.boy.onGround &&
+        this.girl.onGround &&
+        this.boy.state !== STATES.SITTING &&
+        this.girl.state !== STATES.SITTING &&
+        pairDist <= 64;
+
+      const bothIdleHolding =
+        canHoldHands &&
+        this.boy.state === STATES.IDLE &&
+        this.girl.state === STATES.IDLE &&
+        this.boy.catReactTimer <= 0 &&
+        this.girl.catReactTimer <= 0 &&
+        this.girl.reliefTimer <= 0 &&
+        sprites.hasCoupleSheet("hug");
+
+      if (bothIdleHolding) {
+        const midX = (boyScreenX + girlScreenX) / 2;
+        const boyOnLeft = this.boy.x <= this.girl.x;
+        const breath = Math.sin(time * 2.4);
+        sprites.drawCoupleSheet(ctx, {
+          sheetKey: "hug",
+          screenX: midX,
+          groundY: this.boy.groundY,
+          facing: boyOnLeft ? 1 : -1,
+          frameIdx: 1, // Official HD Sean & Iza standing together holding hands!
+          scaleX: 1 - breath * 0.006,
+          scaleY: 1 + breath * 0.01,
+          showBlush: false,
+        });
+        const label = boyOnLeft
+          ? `${this.boy.name} ♥ ${this.girl.name}`
+          : `${this.girl.name} ♥ ${this.boy.name}`;
+        sprites.drawNameTag(ctx, label, midX, this.boy.groundY - 156);
+        return;
+      }
+
       // 3. Normal free-roam individual rendering + floating white name tags
       if (this.isCarrying()) {
         sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
@@ -1103,12 +1147,78 @@ window.PixelWorld = window.PixelWorld || {};
           sprites.drawCharacter(ctx, this.girl, girlScreenX, this.girl.groundY, time);
           sprites.drawCharacter(ctx, this.boy, boyScreenX, this.boy.groundY, time);
         }
+
+        // Draw crisp pixel-art linked holding hands while walking side-by-side in Together mode!
+        if (canHoldHands) {
+          this._drawWalkingHeldHands(ctx, boyScreenX, girlScreenX, this.boy.groundY, time);
+        }
+
         // Float crisp white name tags right above each character's head
         const boyTagOffset = this.boy.state === STATES.SITTING ? 146 : 156;
         const girlTagOffset = this.girl.state === STATES.SITTING ? 136 : 144;
         sprites.drawNameTag(ctx, this.boy.name, boyScreenX, this.boy.y - boyTagOffset);
         sprites.drawNameTag(ctx, this.girl.name, girlScreenX, this.girl.y - girlTagOffset);
       }
+    }
+
+    /** Draw crisp pixel-art linked arms & clasped hands while walking together */
+    _drawWalkingHeldHands(ctx, boyScreenX, girlScreenX, groundY, time) {
+      const leftX = Math.min(boyScreenX, girlScreenX);
+      const rightX = Math.max(boyScreenX, girlScreenX);
+      const midX = Math.round((leftX + rightX) / 2);
+      const strideSwing = Math.sin(time * 10) * 2.2;
+      const handY = Math.round(groundY - 56 + Math.abs(Math.sin(time * 10)) * -1.8);
+
+      // Anchor from inner shoulder/elbow of each character to the shared clasped hands at midX
+      const leftAnchorX = Math.round(leftX + 10);
+      const rightAnchorX = Math.round(rightX - 10);
+      const shoulderY = Math.round(groundY - 68);
+      const claspX = Math.round(midX + strideSwing * 0.6);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+
+      // Helper to draw a stepped pixel arm segment with dark outline & warm skin fill
+      const drawPixelArm = (x0, y0, x1, y1) => {
+        const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3));
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const px = Math.round(x0 + (x1 - x0) * u);
+          const py = Math.round(y0 + (y1 - y0) * u);
+          ctx.fillStyle = "#2b1620";
+          ctx.fillRect(px - 3, py - 3, 7, 7);
+        }
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const px = Math.round(x0 + (x1 - x0) * u);
+          const py = Math.round(y0 + (y1 - y0) * u);
+          ctx.fillStyle = "#f2b892";
+          ctx.fillRect(px - 2, py - 2, 5, 4);
+          ctx.fillStyle = "#ffe0c4";
+          ctx.fillRect(px - 1, py - 2, 3, 2);
+        }
+      };
+
+      drawPixelArm(leftAnchorX, shoulderY, claspX - 2, handY);
+      drawPixelArm(rightAnchorX, shoulderY + 2, claspX + 2, handY);
+
+      // Clasped interlaced pixel hands in the middle
+      ctx.fillStyle = "#2b1620";
+      ctx.fillRect(claspX - 5, handY - 3, 10, 8);
+      ctx.fillStyle = "#f7c49e";
+      ctx.fillRect(claspX - 4, handY - 2, 8, 6);
+      ctx.fillStyle = "#e39f78";
+      ctx.fillRect(claspX - 2, handY + 1, 5, 2);
+      ctx.fillStyle = "#ffe5cc";
+      ctx.fillRect(claspX - 3, handY - 2, 4, 2);
+
+      // Tiny warm floating pink pixel heart right above their held hands
+      if (PW.drawPixelHeart) {
+        const heartBob = Math.sin(time * 4.2) * 2;
+        PW.drawPixelHeart(ctx, claspX, handY - 14 + heartBob, 1.3, "#ff7597", 0.9);
+      }
+
+      ctx.restore();
     }
   }
 
