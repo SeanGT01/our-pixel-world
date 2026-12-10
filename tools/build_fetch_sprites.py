@@ -1,7 +1,7 @@
 """
-build_fetch_sprites.py - Build crisp HD 4-frame pixel-art sprite strips for
-                         Sean & Iza throwing the tennis ball and celebrating
-                         when Chope or Panda brings it back:
+build_fetch_sprites.py - Finalize crisp, hole-free HD 4-frame pixel-art sprite strips
+                         for Sean & Iza throwing the tennis ball and celebrating when
+                         Chope or Panda brings it back:
                            - assets/sprites/boy_throw.png        (4x 128x264)
                            - assets/sprites/girl_throw.png       (4x 128x264)
                            - assets/sprites/boy_fetch_cheer.png  (4x 128x264)
@@ -12,6 +12,7 @@ Run from project root:
 """
 
 import math
+from collections import deque
 from pathlib import Path
 from PIL import Image
 
@@ -116,7 +117,7 @@ def draw_pixel_arm(
 
     acc = 0.0
     for i, l in enumerate(seg_lens):
-        steps = max(5, int(l / 1.4))
+        steps = max(6, int(l / 1.2))
         x0, y0 = pts[i]
         x1, y1 = pts[i + 1]
         for s in range(steps + 1):
@@ -155,7 +156,8 @@ def draw_pixel_arm(
     for gx, gy in skin_cells:
         for nx, ny in ((gx - 1, gy), (gx + 1, gy), (gx, gy - 1), (gx, gy + 1)):
             if (nx, ny) not in skin_cells:
-                if math.hypot(nx * PX - sx0, ny * PX - sy0) <= radius + 2.5 and sleeve_color is not None:
+                # Keep shoulder seam smooth where sleeve attaches into shirt
+                if math.hypot(nx * PX - sx0, ny * PX - sy0) <= radius + 3.0 and sleeve_color is not None:
                     continue
                 outline_cells.add((nx, ny))
 
@@ -182,156 +184,265 @@ def draw_motion_swoosh(img: Image.Image, pts: list[tuple[int, int]], color=(224,
         put_block(px, snap(x), snap(y), color)
 
 
-def is_skin_pixel(r: int, g: int, b: int) -> bool:
-    return r >= 165 and g >= 100 and b >= 75 and (r - b) >= 18
+def fill_small_interior_holes(img: Image.Image, max_hole_pixels: int = 80):
+    """Detect and seamlessly fill any unintended transparent pinholes enclosed inside the sprite body."""
+    px = img.load()
+    # Flood-fill exterior transparent background starting from borders
+    exterior = [[False] * FRAME_W for _ in range(FRAME_H)]
+    q = deque()
+    for x in range(FRAME_W):
+        for y in (0, FRAME_H - 1):
+            if px[x, y][3] < 128 and not exterior[y][x]:
+                exterior[y][x] = True
+                q.append((x, y))
+    for y in range(FRAME_H):
+        for x in (0, FRAME_W - 1):
+            if px[x, y][3] < 128 and not exterior[y][x]:
+                exterior[y][x] = True
+                q.append((x, y))
+    while q:
+        cx, cy = q.popleft()
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < FRAME_W and 0 <= ny < FRAME_H and not exterior[ny][nx] and px[nx, ny][3] < 128:
+                exterior[ny][nx] = True
+                q.append((nx, ny))
+
+    # Find connected components of interior transparent pixels
+    visited = [[False] * FRAME_W for _ in range(FRAME_H)]
+    filled = 0
+    for y in range(1, FRAME_H - 1):
+        for x in range(1, FRAME_W - 1):
+            if px[x, y][3] < 128 and not exterior[y][x] and not visited[y][x]:
+                comp = []
+                border_colors = []
+                cq = deque([(x, y)])
+                visited[y][x] = True
+                while cq:
+                    cx, cy = cq.popleft()
+                    comp.append((cx, cy))
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < FRAME_W and 0 <= ny < FRAME_H:
+                            if px[nx, ny][3] < 128 and not exterior[ny][nx] and not visited[ny][nx]:
+                                visited[ny][nx] = True
+                                cq.append((nx, ny))
+                            elif px[nx, ny][3] >= 200:
+                                border_colors.append(px[nx, ny])
+                if len(comp) <= max_hole_pixels and border_colors:
+                    # Fill using median-like darkest opaque neighbor (cleanly matches shirt/trousers)
+                    border_colors.sort(key=lambda c: c[0] + c[1] + c[2])
+                    fill_col = border_colors[len(border_colors) // 2]
+                    for hx, hy in comp:
+                        px[hx, hy] = fill_col
+                    filled += len(comp)
+    return filled
 
 
-def clean_near_arm_boy(frame: Image.Image):
+def remove_floating_specks(img: Image.Image, max_speck_pixels: int = 24):
+    """Remove any tiny disconnected leftover outline/bag specks outside the main character silhouette."""
+    px = img.load()
+    visited = [[False] * FRAME_W for _ in range(FRAME_H)]
+    comps = []
+    for y in range(FRAME_H):
+        for x in range(FRAME_W):
+            if px[x, y][3] > 0 and not visited[y][x]:
+                comp = []
+                q = deque([(x, y)])
+                visited[y][x] = True
+                while q:
+                    cx, cy = q.popleft()
+                    comp.append((cx, cy))
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < FRAME_W and 0 <= ny < FRAME_H and not visited[ny][nx] and px[nx, ny][3] > 0:
+                            visited[ny][nx] = True
+                            q.append((nx, ny))
+                comps.append(comp)
+    if len(comps) <= 1:
+        return 0
+    comps.sort(key=len, reverse=True)
+    removed = 0
+    for comp in comps[1:]:
+        if len(comp) <= max_speck_pixels:
+            for cx, cy in comp:
+                px[cx, cy] = (0, 0, 0, 0)
+            removed += len(comp)
+    return removed
+
+
+def is_skin_or_arm_shadow(r: int, g: int, b: int) -> bool:
+    """Detect skin and warm-brown forearm shadow pixels without touching black shirt or strap badge."""
+    if r >= 160 and g >= 96 and b >= 72 and (r - b) >= 16:
+        return True
+    if r >= 82 and r > b + 15 and g < 135 and (r - g) >= 10:
+        return True
+    return False
+
+
+def rebuild_clean_torso_boy(frame: Image.Image):
     """
-    Completely remove Sean's hanging near-side arm (skin + dark-brown arm shadow + its outline)
-    and seamlessly fill the torso shirt/trousers so there are zero holes or stray hands.
+    Completely remove Sean's hanging near-side arm and rebuild a 100% solid, hole-free
+    black t-shirt, waistband, and dark cargo-trouser left edge (zero missing pixels!).
     """
     px = frame.load()
     shirt = (41, 30, 34, 255)
     shirt_sh = (31, 22, 26, 255)
-    pants = (36, 26, 30, 255)
-    outline = (24, 16, 20, 255)
+    pants = (34, 25, 29, 255)
+    pants_sh = (26, 18, 22, 255)
+    outline = (22, 15, 19, 255)
 
-    # First: locate any skin/warm-brown pixels belonging to the hanging near arm (x=14..64, y=138..194)
-    # Note: Sean's strap has tiny red/white pixels on diagonal x=50..74, y=126..162; avoid touching strap pixels
-    for y in range(138, 196):
-        for x in range(14, 62):
-            r, g, b, a = px[x, y]
-            if a < 128:
-                continue
-            # Preserve white/red badge on sling strap (x >= 48 and y <= 158)
-            if x >= 48 and y <= 160 and (r > 180 and b > 170):
-                continue
-            is_warm_arm = is_skin_pixel(r, g, b) or (r > 105 and r > b + 20 and g < 135)
-            if is_warm_arm:
-                if x >= 39 and y <= 176:
-                    px[x, y] = shirt
-                elif x >= 39 and y > 176:
-                    px[x, y] = pants
-                else:
-                    px[x, y] = (0, 0, 0, 0)
-
-    # Fill clean continuous left torso edge & erase old forearm outline completely
-    for y in range(140, 176):
-        if px[56, y][3] > 128:
-            px[37, y] = outline
-            px[38, y] = outline
-            for x in range(39, 55):
-                r, g, b, a = px[x, y]
-                # Preserve the diagonal crossbody strap (grey/white/red pixels)
-                if r > 120 and b > 105:
-                    continue
-                if a < 128 or is_skin_pixel(r, g, b) or (r > 70 and r > b + 12):
-                    px[x, y] = shirt_sh if x <= 41 else shirt
-
-    # Clean stray arm outline pixels left floating outside the shirt (x=14..36, y=138..162)
-    for y in range(138, 162):
-        for x in range(14, 37):
+    # 1. Clear everything to the left of Sean's clean torso edge (x < 37, y=136..196)
+    #    so no half-cut bag fragment or dangling arm outline survives.
+    for y in range(136, 198):
+        for x in range(8, 37):
             px[x, y] = (0, 0, 0, 0)
 
-    # Clean any stray hand/forearm brown outline below y=174 on x=32..58
-    for y in range(174, 194):
-        for x in range(32, 58):
+    # 2. Inside Sean's torso & upper hip (x=37..64, y=136..194): replace EVERY skin/brown-arm pixel
+    #    AND any transparent hole with solid shirt / trousers, keeping his diagonal strap intact!
+    for y in range(136, 176):
+        if px[62, y][3] < 128:
+            continue
+        # Crisp 2px dark left outline on shirt
+        px[37, y] = outline
+        px[38, y] = outline
+        for x in range(39, 70):
             r, g, b, a = px[x, y]
-            if a < 128:
+            # Preserve ONLY the neutral grey/white or red badge on the crossbody strap (never warm peach skin!)
+            is_strap_badge = (
+                x >= 46
+                and y <= 158
+                and a >= 128
+                and ((r > 135 and abs(r - b) <= 26) or (r > 135 and g < 72 and b < 82))
+            )
+            if is_strap_badge:
                 continue
-            if is_skin_pixel(r, g, b) or (r > 65 and r > b + 12):
-                px[x, y] = pants if x >= 40 else (0, 0, 0, 0)
+            if a < 128 or is_skin_or_arm_shadow(r, g, b):
+                px[x, y] = shirt_sh if x <= 42 else shirt
+
+    # 3. Upper trouser left edge (y=176..196): ensure solid, unbroken pants with crisp outline
+    for y in range(176, 196):
+        if px[60, y][3] < 128:
+            continue
+        px[39, y] = outline
+        px[40, y] = outline
+        for x in range(41, 70):
+            r, g, b, a = px[x, y]
+            if a < 128 or is_skin_or_arm_shadow(r, g, b):
+                px[x, y] = pants_sh if x <= 43 else pants
+
+    # 4. Add a neat, solid-connected black sling pouch tucked flush on Sean's left hip (zero gap!)
+    for y in range(160, 184):
+        left_x = 31 if 163 <= y <= 180 else 33
+        px[left_x, y] = outline
+        px[left_x + 1, y] = outline
+        for x in range(left_x + 2, 39):
+            px[x, y] = (34, 24, 28, 255) if y < 176 else (26, 18, 22, 255)
+    for x in range(32, 39):
+        px[x, 159] = outline
+        px[x, 184] = outline
+
+    fill_small_interior_holes(frame)
+    remove_floating_specks(frame)
 
 
-def clean_near_arm_girl(frame: Image.Image):
+def rebuild_clean_torso_girl(frame: Image.Image):
     """
-    Completely remove Iza's hanging near-side arm and restore a clean grey polo + dark trousers edge
-    so there is never a third arm or cutout hole.
+    Completely remove Iza's hanging near-side arm and rebuild a 100% solid, hole-free
+    grey polo shirt, crisp blue shoulder bag tucked flush at hip, and dark trousers edge.
     """
     px = frame.load()
     shirt = (149, 131, 133, 255)
     shirt_sh = (122, 106, 112, 255)
-    pants = (42, 30, 34, 255)
+    pants = (40, 28, 33, 255)
+    pants_sh = (29, 20, 24, 255)
     outline = (20, 10, 16, 255)
+    bag_mid = (52, 84, 162, 255)
+    bag_hi = (78, 116, 196, 255)
+    bag_sh = (34, 54, 118, 255)
 
-    for y in range(142, 192):
-        for x in range(10, 68):
+    # 1. Clear everything to the left of Iza's clean torso edge (x < 40, y=140..194)
+    #    so no chopped arm or disconnected blue sliver survives.
+    for y in range(140, 194):
+        for x in range(6, 40):
+            px[x, y] = (0, 0, 0, 0)
+
+    # 2. Rebuild solid grey polo left side (x=40..58, y=142..170) preserving blue lanyard & white ID badge
+    for y in range(142, 171):
+        if px[62, y][3] < 128:
+            continue
+        px[40, y] = outline
+        px[41, y] = outline
+        for x in range(42, 58):
             r, g, b, a = px[x, y]
-            if a < 128:
+            # Preserve blue lanyard / white badge
+            if a >= 128 and (b > r + 14 or (x >= 54 and r > 195 and g > 195 and b > 195)):
                 continue
-            # Keep blue shoulder bag (left side) and blue lanyard/white ID badge (center x=58..78)
-            if b > r + 14:
-                continue
-            if x >= 58 and r > 195 and g > 195 and b > 195:
-                continue
-            is_warm_arm = is_skin_pixel(r, g, b) or (r > 125 and r > b + 22 and g < 150)
-            if is_warm_arm:
-                if x >= 40 and y <= 170:
-                    px[x, y] = shirt
-                elif x >= 40 and y > 170:
-                    px[x, y] = pants
-                else:
-                    px[x, y] = (0, 0, 0, 0)
+            if a < 128 or is_skin_or_arm_shadow(r, g, b):
+                px[x, y] = shirt_sh if x <= 44 else shirt
 
-    # Fill clean continuous left shirt edge (x=38..46, y=144..170)
-    for y in range(144, 171):
-        if px[52, y][3] > 128:
-            px[38, y] = outline
-            px[39, y] = outline
-            for x in range(40, 47):
-                r, g, b, a = px[x, y]
-                if a < 128 or is_skin_pixel(r, g, b):
-                    px[x, y] = shirt_sh if x <= 41 else shirt
+    # Clean dark waistband seam at y=170..172
+    for x in range(41, 60):
+        r, g, b, a = px[x, 171]
+        if not (r > 195 and g > 195 and b > 195) and not (b > r + 14):
+            px[x, 171] = outline
 
-    # Clean stray arm outline pixels left floating to the left of the shirt/bag (x=10..37, y=142..162)
-    for y in range(142, 160):
-        for x in range(10, 38):
+    # 3. Rebuild solid dark trouser left side (x=42..60, y=172..194)
+    for y in range(172, 194):
+        if px[60, y][3] < 128:
+            continue
+        px[41, y] = outline
+        px[42, y] = outline
+        for x in range(43, 60):
             r, g, b, a = px[x, y]
-            if a > 0 and not (b > r + 14):
-                px[x, y] = (0, 0, 0, 0)
+            if a < 128 or is_skin_or_arm_shadow(r, g, b):
+                px[x, y] = pants_sh if x <= 45 else pants
 
-    # Clean any stray hand/arm silhouette left sticking out left of trousers (x=32..42, y=166..186)
-    for y in range(166, 186):
-        for x in range(32, 42):
-            r, g, b, a = px[x, y]
-            if a > 0 and not (b > r + 14):
-                px[x, y] = (0, 0, 0, 0)
-        if px[45, y][3] > 128 and px[42, y][3] == 0:
-            px[42, y] = outline
-            px[43, y] = outline
+    # 4. Draw a neat, solid-connected pixel blue shoulder bag tucked flush against her left hip (zero gap!)
+    for y in range(160, 182):
+        left_x = 32 if 163 <= y <= 178 else 34
+        px[left_x, y] = outline
+        px[left_x + 1, y] = outline
+        for x in range(left_x + 2, 41):
+            if y <= 165:
+                px[x, y] = bag_hi
+            elif y >= 176:
+                px[x, y] = bag_sh
+            else:
+                px[x, y] = bag_mid
+    for x in range(33, 41):
+        px[x, 159] = outline
+        px[x, 182] = outline
 
-    # Clean any stray arm outline below y=171 in front of trousers
-    for y in range(171, 190):
-        for x in range(42, 62):
-            r, g, b, a = px[x, y]
-            if a < 128:
-                continue
-            if is_skin_pixel(r, g, b) or (r > 100 and r > b + 18):
-                px[x, y] = pants
+    fill_small_interior_holes(frame)
+    remove_floating_specks(frame)
 
 
-def draw_smile_on_face(frame: Image.Image, cx: int, cy: int, open_grin: bool = False):
-    """Draw a crisp cute pixel smile & soft rosy cheeks right on the character's mouth."""
+def apply_subtle_throw_smile(frame: Image.Image, mx: int, my: int, excited: bool = False):
+    """
+    Subtly curve ONLY the character's existing neutral mouth into a natural smile,
+    sampling the exact adjacent skin pixel so zero mismatched flat patches or cheek artifacts appear!
+    """
     px = frame.load()
-    line_col = (146, 76, 64, 255)
-    mouth_fill = (218, 114, 108, 255)
-    blush = (246, 164, 150, 255)
-    skin = (255, 206, 174, 255)
+    # Sample genuine surrounding skin directly above the mouth
+    skin_sample = px[mx, my - 3]
+    mouth_col = (146, 78, 66, 255)
+    mouth_open = (212, 112, 108, 255)
 
-    # Gently clear existing neutral line mouth
-    put_block(px, cx - 4, cy - 1, skin, 10, 5)
-    # Soft rosy cheeks
-    put_block(px, cx - 13, cy - 3, blush, 6, 3)
-    put_block(px, cx + 10, cy - 3, blush, 6, 3)
+    # Gently clear only the 7x3 neutral mouth pixels using sampled face skin
+    for dy in range(-1, 3):
+        for dx in range(-3, 5):
+            r, g, b, a = px[mx + dx, my + dy]
+            # Only replace mouth-line pixels (darker than sampled skin), never overwrite outline/eyes
+            if a >= 128 and r > 110 and g < skin_sample[1] - 18:
+                px[mx + dx, my + dy] = skin_sample
 
-    if open_grin:
-        put_block(px, cx - 3, cy - 1, line_col, 9, 2)
-        put_block(px, cx - 2, cy + 1, mouth_fill, 7, 3)
-        put_block(px, cx, cy + 4, line_col, 3, 2)
+    if excited:
+        # Cute small open smile (6x4) strictly inside the mouth region
+        put_block(px, mx - 2, my - 1, mouth_col, 7, 2)
+        put_block(px, mx - 1, my + 1, mouth_open, 5, 2)
+        put_block(px, mx, my + 3, mouth_col, 3, 1)
     else:
-        put_block(px, cx - 3, cy + 1, line_col, 6, 2)
-        put_block(px, cx + 3, cy, line_col, 3, 2)
+        # Subtle warm curved grin (6x3)
+        put_block(px, mx - 2, my + 1, mouth_col, 5, 2)
+        put_block(px, mx + 3, my, mouth_col, 2, 2)
 
 
 def build_boy_throw(sprites_dir: Path):
@@ -341,15 +452,14 @@ def build_boy_throw(sprites_dir: Path):
     skin_hi = (255, 214, 182, 255)
     skin_mid = (255, 202, 166, 255)
     skin_sh = (236, 168, 148, 255)
-    outline = (26, 18, 22, 255)
+    outline = (24, 16, 20, 255)
     sleeve = (41, 30, 34, 255)
     sleeve_sh = (28, 20, 24, 255)
 
-    # Use clean stride/stance bases (frames 6, 7, 0, 1) where near arm is neatly on the left side
-    # Frame 0: Wind-up — arm pulled back & up behind shoulder holding bright pixel tennis ball
+    # Frame 0: Wind-up
     f0 = walk.crop((6 * FRAME_W, 0, 7 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_boy(f0)
-    draw_smile_on_face(f0, 68, 97, open_grin=False)
+    rebuild_clean_torso_boy(f0)
+    apply_subtle_throw_smile(f0, 70, 97, excited=False)
     draw_pixel_arm(
         f0, [(45, 130), (26, 128), (17, 104)],
         skin_hi, skin_mid, skin_sh, outline,
@@ -358,10 +468,10 @@ def build_boy_throw(sprites_dir: Path):
     draw_tennis_ball(f0, 15, 95)
     strip.paste(f0, (0, 0), f0)
 
-    # Frame 1: Sidearm/Underhand Whip Swing — arm swinging swiftly forward across waist (face 100% clear!)
+    # Frame 1: Sidearm/Underhand Whip Swing (face 100% clear)
     f1 = walk.crop((7 * FRAME_W, 0, 8 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_boy(f1)
-    draw_smile_on_face(f1, 68, 97, open_grin=False)
+    rebuild_clean_torso_boy(f1)
+    apply_subtle_throw_smile(f1, 70, 97, excited=False)
     draw_motion_swoosh(f1, [(22, 142), (32, 152), (46, 156)], (236, 255, 182, 220))
     draw_pixel_arm(
         f1, [(46, 132), (52, 150), (76, 146)],
@@ -371,10 +481,10 @@ def build_boy_throw(sprites_dir: Path):
     draw_tennis_ball(f1, 86, 144)
     strip.paste(f1, (FRAME_W, 0), f1)
 
-    # Frame 2: Release! — athletic stride, arm outstretched forward-up cleanly below/right of face, open hand + burst
+    # Frame 2: Release!
     f2 = walk.crop((0 * FRAME_W, 0, 1 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_boy(f2)
-    draw_smile_on_face(f2, 68, 97, open_grin=True)
+    rebuild_clean_torso_boy(f2)
+    apply_subtle_throw_smile(f2, 70, 97, excited=True)
     draw_pixel_arm(
         f2, [(47, 132), (76, 126), (104, 114)],
         skin_hi, skin_mid, skin_sh, outline,
@@ -384,10 +494,10 @@ def build_boy_throw(sprites_dir: Path):
     draw_motion_swoosh(f2, [(113, 106), (119, 110), (115, 118)], (220, 255, 125, 240))
     strip.paste(f2, (2 * FRAME_W, 0), f2)
 
-    # Frame 3: Follow-through — arm relaxed forward-down, proud smile watching the ball fly
+    # Frame 3: Follow-through
     f3 = walk.crop((1 * FRAME_W, 0, 2 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_boy(f3)
-    draw_smile_on_face(f3, 68, 97, open_grin=False)
+    rebuild_clean_torso_boy(f3)
+    apply_subtle_throw_smile(f3, 70, 97, excited=False)
     draw_pixel_arm(
         f3, [(47, 134), (70, 146), (86, 154)],
         skin_hi, skin_mid, skin_sh, outline,
@@ -411,11 +521,10 @@ def build_girl_throw(sprites_dir: Path):
     sleeve = (149, 131, 133, 255)
     sleeve_sh = (120, 104, 110, 255)
 
-    # Use frames 3, 2, 0, 1 where near arm is neatly on the left side (never overlapping front leg!)
     # Frame 0: Wind-up
     f0 = walk.crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_girl(f0)
-    draw_smile_on_face(f0, 72, 108, open_grin=False)
+    rebuild_clean_torso_girl(f0)
+    apply_subtle_throw_smile(f0, 73, 107, excited=False)
     draw_pixel_arm(
         f0, [(46, 144), (24, 140), (16, 118)],
         skin_hi, skin_mid, skin_sh, outline,
@@ -424,10 +533,10 @@ def build_girl_throw(sprites_dir: Path):
     draw_tennis_ball(f0, 14, 109)
     strip.paste(f0, (0, 0), f0)
 
-    # Frame 1: Sidearm/Underhand Whip Swing (face 100% clear!)
+    # Frame 1: Sidearm/Underhand Whip Swing
     f1 = walk.crop((2 * FRAME_W, 0, 3 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_girl(f1)
-    draw_smile_on_face(f1, 72, 108, open_grin=False)
+    rebuild_clean_torso_girl(f1)
+    apply_subtle_throw_smile(f1, 73, 107, excited=False)
     draw_motion_swoosh(f1, [(22, 152), (32, 162), (46, 166)], (236, 255, 182, 220))
     draw_pixel_arm(
         f1, [(47, 144), (54, 160), (78, 156)],
@@ -439,8 +548,8 @@ def build_girl_throw(sprites_dir: Path):
 
     # Frame 2: Release!
     f2 = walk.crop((0 * FRAME_W, 0, 1 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_girl(f2)
-    draw_smile_on_face(f2, 72, 108, open_grin=True)
+    rebuild_clean_torso_girl(f2)
+    apply_subtle_throw_smile(f2, 73, 107, excited=True)
     draw_pixel_arm(
         f2, [(47, 144), (76, 138), (104, 128)],
         skin_hi, skin_mid, skin_sh, outline,
@@ -452,8 +561,8 @@ def build_girl_throw(sprites_dir: Path):
 
     # Frame 3: Follow-through
     f3 = walk.crop((1 * FRAME_W, 0, 2 * FRAME_W, FRAME_H)).copy()
-    clean_near_arm_girl(f3)
-    draw_smile_on_face(f3, 72, 108, open_grin=False)
+    rebuild_clean_torso_girl(f3)
+    apply_subtle_throw_smile(f3, 73, 107, excited=False)
     draw_pixel_arm(
         f3, [(47, 146), (70, 158), (86, 166)],
         skin_hi, skin_mid, skin_sh, outline,
@@ -467,32 +576,36 @@ def build_girl_throw(sprites_dir: Path):
 
 
 def build_boy_fetch_cheer(sprites_dir: Path):
-    """4-frame joyful 'Good girl!!' celebration strip for Sean built from genuine HD sprites."""
+    """4-frame joyful 'Good girl!!' celebration strip for Sean using 100% native artist-drawn HD faces!"""
     idle = Image.open(sprites_dir / "boy_idle.png").convert("RGBA").crop((0, 0, FRAME_W, FRAME_H))
-    eat0 = Image.open(sprites_dir / "boy_eat.png").convert("RGBA").crop((0, 0, FRAME_W, FRAME_H))
+    med = Image.open(sprites_dir / "boy_medicine.png").convert("RGBA")
+    med2 = med.crop((2 * FRAME_W, 0, 3 * FRAME_W, FRAME_H))
+    med3 = med.crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H))
     happy = Image.open(sprites_dir / "boy_happy.png").convert("RGBA").crop((0, 0, FRAME_W, FRAME_H))
-    med3 = Image.open(sprites_dir / "boy_medicine.png").convert("RGBA").crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H))
 
     strip = Image.new("RGBA", (FRAME_W * 4, FRAME_H), (0, 0, 0, 0))
 
-    # Frame 0: Excited open-mouth grin directly on boy_idle (glasses stay 100% razor-sharp!)
+    # Frame 0: 100% genuine HD warm smiling head from boy_medicine[2] cleanly aligned (+3px) on boy_idle body!
     f0 = idle.copy()
-    draw_smile_on_face(f0, 64, 96, open_grin=True)
-    draw_pixel_sparkle(f0, 104, 62, (255, 224, 102, 255))
+    head = med2.crop((0, 0, FRAME_W, 114))
+    # Clear idle head top & paste genuine smiling head cleanly aligned on neck
+    for y in range(0, 114):
+        for x in range(0, FRAME_W):
+            f0.putpixel((x, y), (0, 0, 0, 0))
+    f0.paste(head, (3, 0), head)
     strip.paste(f0, (0, 0), f0)
 
-    # Frame 1: Beaming ^ ^ smile hop + sparkles
+    # Frame 1: Official HD beaming ^ ^ smile hop + sparkles
     f1 = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
     f1.paste(happy, (0, -3), happy)
     draw_pixel_sparkle(f1, 18, 74, (255, 182, 210, 255))
     draw_pixel_sparkle(f1, 108, 56, (255, 224, 102, 255))
     strip.paste(f1, (FRAME_W, 0), f1)
 
-    # Frame 2: Official HD beaming ^ ^ THUMBS-UP from boy_medicine frame 3!
-    f2 = med3.copy()
-    strip.paste(f2, (2 * FRAME_W, 0), f2)
+    # Frame 2: Official HD beaming ^ ^ THUMBS-UP from boy_medicine[3] (100% native art!)
+    strip.paste(med3, (2 * FRAME_W, 0), med3)
 
-    # Frame 3: Beaming ^ ^ THUMBS-UP joyful bounce + cute pink pixel heart!
+    # Frame 3: Official HD beaming ^ ^ THUMBS-UP joyful bounce + cute pink pixel heart!
     f3 = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
     f3.paste(med3, (0, -3), med3)
     draw_pixel_heart(f3, 102, 42, scale=2)
@@ -505,32 +618,30 @@ def build_boy_fetch_cheer(sprites_dir: Path):
 
 
 def build_girl_fetch_cheer(sprites_dir: Path):
-    """4-frame joyful 'Good girl!!' celebration strip for Iza built from genuine HD sprites."""
-    idle = Image.open(sprites_dir / "girl_idle.png").convert("RGBA").crop((0, 0, FRAME_W, FRAME_H))
-    eat0 = Image.open(sprites_dir / "girl_eat.png").convert("RGBA").crop((0, 0, FRAME_W, FRAME_H))
+    """4-frame joyful 'Good girl!!' celebration strip for Iza using 100% native artist-drawn HD frames!"""
+    rel = Image.open(sprites_dir / "girl_relief.png").convert("RGBA")
+    rel0 = rel.crop((0, 0, FRAME_W, FRAME_H))
+    rel3 = rel.crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H))
     happy = Image.open(sprites_dir / "girl_happy.png").convert("RGBA").crop((0, 0, FRAME_W, FRAME_H))
-    rel3 = Image.open(sprites_dir / "girl_relief.png").convert("RGBA").crop((3 * FRAME_W, 0, 4 * FRAME_W, FRAME_H))
 
     strip = Image.new("RGBA", (FRAME_W * 4, FRAME_H), (0, 0, 0, 0))
 
-    # Frame 0: Delighted open smile directly on girl_idle (eyes stay 100% razor-sharp!)
-    f0 = idle.copy()
-    draw_smile_on_face(f0, 64, 106, open_grin=True)
+    # Frame 0: Official HD delighted warm smile with hand on heart from girl_relief[0] (100% native art!)
+    f0 = rel0.copy()
     draw_pixel_sparkle(f0, 106, 72, (255, 224, 102, 255))
     strip.paste(f0, (0, 0), f0)
 
-    # Frame 1: Beaming ^ ^ happy hop + sparkles
+    # Frame 1: Official HD beaming ^ ^ happy hop + sparkles
     f1 = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
     f1.paste(happy, (0, -3), happy)
     draw_pixel_sparkle(f1, 16, 84, (255, 182, 210, 255))
     draw_pixel_sparkle(f1, 108, 68, (255, 224, 102, 255))
     strip.paste(f1, (FRAME_W, 0), f1)
 
-    # Frame 2: Official HD beaming ^ ^ double-hand happy cheer from girl_relief frame 3!
-    f2 = rel3.copy()
-    strip.paste(f2, (2 * FRAME_W, 0), f2)
+    # Frame 2: Official HD beaming ^ ^ double-hand happy cheer from girl_relief[3] (100% native art!)
+    strip.paste(rel3, (2 * FRAME_W, 0), rel3)
 
-    # Frame 3: Beaming ^ ^ double-hand cheer joyful bounce + cute pink pixel heart!
+    # Frame 3: Official HD beaming ^ ^ double-hand cheer joyful bounce + cute pink pixel heart!
     f3 = Image.new("RGBA", (FRAME_W, FRAME_H), (0, 0, 0, 0))
     f3.paste(rel3, (0, -3), rel3)
     draw_pixel_heart(f3, 100, 52, scale=2)

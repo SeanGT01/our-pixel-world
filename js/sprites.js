@@ -115,7 +115,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       throw: {
-        src: "assets/sprites/boy_throw.png?v=1",
+        src: "assets/sprites/boy_throw.png?v=2",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -125,7 +125,7 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       fetchCheer: {
-        src: "assets/sprites/boy_fetch_cheer.png?v=1",
+        src: "assets/sprites/boy_fetch_cheer.png?v=2",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -226,7 +226,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       throw: {
-        src: "assets/sprites/girl_throw.png?v=1",
+        src: "assets/sprites/girl_throw.png?v=2",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -236,7 +236,7 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       fetchCheer: {
-        src: "assets/sprites/girl_fetch_cheer.png?v=1",
+        src: "assets/sprites/girl_fetch_cheer.png?v=2",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
