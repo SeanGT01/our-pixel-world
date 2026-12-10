@@ -827,6 +827,7 @@ window.PixelWorld = window.PixelWorld || {};
     _checkPiggybackLanding() {
       if (
         this.carryCooldown > 0 ||
+        this.followMode ||
         this.isInteracting() ||
         this.isCarrying() ||
         this.isEating() ||
@@ -958,6 +959,22 @@ window.PixelWorld = window.PixelWorld || {};
           if (active.jump()) {
             this.audio.playJump();
             this.particles.spawnDust(active.x, active.y, 5);
+            // Synchronized holding-hands jump when Together mode is active!
+            const canSyncJump =
+              this.followMode &&
+              !this.boy.hasAllergy &&
+              partner.onGround &&
+              partner.state !== STATES.SITTING &&
+              partner.state !== STATES.EATING &&
+              partner.state !== STATES.MEDICINE &&
+              Math.abs(active.x - partner.x) <= 58;
+            if (canSyncJump) {
+              partner.vy = active.vy;
+              partner.onGround = false;
+              partner.state = STATES.JUMPING;
+              this.particles.spawnDust(partner.x, partner.y, 4);
+              this.particles.spawnHearts((active.x + partner.x) / 2, active.y - 140, 2, false);
+            }
           }
         }
 
@@ -1016,25 +1033,30 @@ window.PixelWorld = window.PixelWorld || {};
         const absDx = Math.abs(dx);
         const closeEnoughToHold =
           !this.boy.hasAllergy &&
-          active.onGround &&
-          partner.onGround &&
-          Math.abs(active.x - partner.x) <= 58;
+          Math.abs(active.x - partner.x) <= 58 &&
+          (active.onGround === partner.onGround || Math.abs(active.y - partner.y) <= 28);
 
         if (closeEnoughToHold) {
-          // Lockstep hand-holding: move & stop in crisp sync with active character
+          // Lockstep hand-holding: move, jump, & land in crisp sync with active character!
           const step = dx * Math.min(1, dt * 18);
           partner.x = Math.max(
             CONFIG.WORLD_PADDING_LEFT,
             Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT, partner.x + step)
           );
           partner.vx = active.vx;
-          partner.y = partner.groundY;
-          partner.vy = 0;
-          partner.onGround = true;
+          partner.prevY = partner.y;
+          partner.y = active.y;
+          partner.vy = active.vy;
+          partner.onGround = active.onGround;
+          partner.landingSquash = active.landingSquash;
           partner.facing = active.facing;
-          partner.state = isMoving || absDx > 10 ? STATES.WALKING : STATES.IDLE;
+          partner.state = !active.onGround
+            ? STATES.JUMPING
+            : isMoving || absDx > 10
+              ? STATES.WALKING
+              : STATES.IDLE;
 
-          if (isMoving) {
+          if (active.onGround && isMoving) {
             const speedRatio = Math.max(0.55, Math.abs(active.vx) / CONFIG.MOVE_SPEED);
             this.holdWalkTime += dt * speedRatio;
             this.lastHoldFacing = active.vx > 0 ? 1 : -1;
@@ -1239,16 +1261,16 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
 
-      // 2b. Holding Hands (Together mode): dedicated HD sprites for BOTH walking (Sean-lead & Iza-lead) & idle!
+      // 2b. Holding Hands (Together mode): dedicated HD sprites for jumping, walking (Sean-lead & Iza-lead) & idle!
       const pairDist = Math.abs(this.boy.x - this.girl.x);
       const activeChar = this.getActiveCharacter();
+      const syncedHeight = Math.abs(this.boy.y - this.girl.y) <= 24;
       const canHoldHands =
         this.followMode &&
         !this.boy.hasAllergy &&
         !this.isEating() &&
         !this.isTakingMedicine() &&
-        this.boy.onGround &&
-        this.girl.onGround &&
+        syncedHeight &&
         this.boy.state !== STATES.SITTING &&
         this.girl.state !== STATES.SITTING &&
         this.boy.catReactTimer <= 0 &&
@@ -1260,10 +1282,64 @@ window.PixelWorld = window.PixelWorld || {};
         this.girl.reliefTimer <= 0 &&
         pairDist <= 56;
 
-      const isWalkingHolding = canHoldHands && Math.abs(activeChar.vx) > 10;
       const boyLeads = activeChar === this.boy;
       const walkSheetKey =
         boyLeads && sprites.hasCoupleSheet("holdWalkBoy") ? "holdWalkBoy" : "holdWalk";
+      const jumpLift = Math.max(0, this.boy.groundY - activeChar.y);
+      const landSquash = activeChar.landingSquash > 0 ? activeChar.landingSquash / 0.14 : 0;
+
+      // Synchronized mid-air jump while STILL holding hands!
+      const isAirborneHolding = canHoldHands && (!this.boy.onGround || !this.girl.onGround);
+      if (isAirborneHolding) {
+        const midX = (boyScreenX + girlScreenX) / 2;
+        const vyRatio = Math.max(-1, Math.min(1, activeChar.vy / 680));
+        const scaleY = 1 - vyRatio * 0.065;
+        const scaleX = 1 + vyRatio * 0.045;
+        const movingHoriz = Math.abs(activeChar.vx) > 10;
+
+        if (movingHoriz && sprites.hasCoupleSheet(walkSheetKey)) {
+          const holdFacing = activeChar.vx > 0 ? 1 : -1;
+          const jumpFrame = activeChar.vy < 0 ? 0 : 2;
+          sprites.drawCoupleSheet(ctx, {
+            sheetKey: walkSheetKey,
+            screenX: midX,
+            groundY: this.boy.groundY,
+            facing: holdFacing,
+            frameIdx: jumpFrame,
+            jumpLift,
+            scaleX,
+            scaleY,
+            tilt: holdFacing * 0.035,
+            showBlush: false,
+          });
+          const boyOnLeft = walkSheetKey === "holdWalkBoy" ? holdFacing === -1 : holdFacing === 1;
+          const label = boyOnLeft
+            ? `${this.boy.name} ♥ ${this.girl.name}`
+            : `${this.girl.name} ♥ ${this.boy.name}`;
+          sprites.drawNameTag(ctx, label, midX, this.boy.groundY - jumpLift - 156);
+          return;
+        } else if (sprites.hasCoupleSheet("hug")) {
+          const boyOnLeft = this.boy.x <= this.girl.x;
+          sprites.drawCoupleSheet(ctx, {
+            sheetKey: "hug",
+            screenX: midX,
+            groundY: this.boy.groundY,
+            facing: boyOnLeft ? 1 : -1,
+            frameIdx: 1,
+            jumpLift,
+            scaleX,
+            scaleY,
+            showBlush: false,
+          });
+          const label = boyOnLeft
+            ? `${this.boy.name} ♥ ${this.girl.name}`
+            : `${this.girl.name} ♥ ${this.boy.name}`;
+          sprites.drawNameTag(ctx, label, midX, this.boy.groundY - jumpLift - 156);
+          return;
+        }
+      }
+
+      const isWalkingHolding = canHoldHands && this.boy.onGround && Math.abs(activeChar.vx) > 10;
 
       if (isWalkingHolding && sprites.hasCoupleSheet(walkSheetKey)) {
         const midX = (boyScreenX + girlScreenX) / 2;
@@ -1276,6 +1352,8 @@ window.PixelWorld = window.PixelWorld || {};
           groundY: this.boy.groundY,
           facing: holdFacing,
           frameIdx,
+          scaleX: 1 + landSquash * 0.06,
+          scaleY: 1 - landSquash * 0.07,
           offsetY: walkBob,
           showBlush: false,
         });
@@ -1290,6 +1368,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       const bothIdleHolding =
         canHoldHands &&
+        this.boy.onGround &&
         Math.abs(activeChar.vx) <= 10 &&
         this.boy.state === STATES.IDLE &&
         this.girl.state === STATES.IDLE &&
@@ -1306,8 +1385,8 @@ window.PixelWorld = window.PixelWorld || {};
           groundY: this.boy.groundY,
           facing: holdFacing,
           frameIdx: 1, // Official HD Sean & Iza standing together holding hands!
-          scaleX: 1 - breath * 0.006,
-          scaleY: 1 + breath * 0.01,
+          scaleX: (1 - breath * 0.006) * (1 + landSquash * 0.06),
+          scaleY: (1 + breath * 0.01) * (1 - landSquash * 0.07),
           showBlush: false,
         });
         const label = boyOnLeft

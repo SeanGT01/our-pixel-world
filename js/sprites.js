@@ -692,16 +692,19 @@ window.PixelWorld = window.PixelWorld || {};
       const scaleX = opts.scaleX || 1;
       const scaleY = opts.scaleY || 1;
       const offsetY = opts.offsetY || 0;
+      const jumpLift = Math.max(0, opts.jumpLift || 0);
+      const tilt = opts.tilt || 0;
+      const shadowScale = Math.max(0.45, 1 - jumpLift / 220);
 
-      // Ground shadow beneath couple
+      // Ground shadow beneath couple (shrinks naturally when jumping together!)
       ctx.save();
       ctx.fillStyle = "rgba(18, 10, 32, 0.36)";
       ctx.beginPath();
       ctx.ellipse(
         Math.round(opts.screenX),
         Math.round(opts.groundY + 2),
-        opts.sheetKey === "hug" ? 32 : 25,
-        6.5,
+        (opts.sheetKey === "hug" ? 32 : 28) * shadowScale,
+        6.5 * shadowScale,
         0,
         0,
         Math.PI * 2
@@ -711,7 +714,8 @@ window.PixelWorld = window.PixelWorld || {};
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(opts.screenX), Math.round(opts.groundY + offsetY));
+      ctx.translate(Math.round(opts.screenX), Math.round(opts.groundY - jumpLift + offsetY));
+      if (tilt) ctx.rotate(tilt);
       ctx.scale(flipH * scaleX, scaleY);
 
       ctx.drawImage(

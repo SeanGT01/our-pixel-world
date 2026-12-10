@@ -113,9 +113,9 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     update(dt, groundY, couple, dogs, callbacks = {}) {
-      // 1. Check Hidden Pixel Tulip pickups against active character (and carried girl!)
+      // 1. Check Hidden Pixel Tulip pickups against active character (and partner when carrying or holding hands!)
       const active = couple.getActiveCharacter();
-      const checkChars = couple.isCarrying() ? [couple.boy, couple.girl] : [active];
+      const checkChars = couple.isCarrying() || couple.followMode ? [couple.boy, couple.girl] : [active];
 
       for (let i = 0; i < this.tulips.length; i++) {
         const t = this.tulips[i];
