@@ -21,6 +21,18 @@ window.PixelWorld = window.PixelWorld || {};
       // Preload crisp pixel jar sprite for the Quotes world landmark
       this.jarImg = new Image();
       this.jarImg.src = "assets/sprites/quote_jar.png?v=16";
+
+      // Preload up to 3 real gallery photos for tiny pixel Polaroid previews on the in-world trellis
+      const gallerySec = this.sections.find((s) => s.id === "gallery" || s.theme === "gallery");
+      const previewSources = (gallerySec?.photos || [])
+        .map((p) => p && p.src)
+        .filter(Boolean)
+        .slice(0, 3);
+      this.photoWallThumbs = previewSources.map((src) => {
+        const img = new Image();
+        img.src = src;
+        return img;
+      });
     }
 
     getNearestSection(playerX) {
@@ -240,12 +252,29 @@ window.PixelWorld = window.PixelWorld || {};
       ];
       frames.forEach((f, idx) => {
         const sway = Math.round(Math.sin(time * 2 + idx) * 1.5);
+        const fx = x + f.ox + sway;
+        const fy = groundY + f.oy;
         ctx.fillStyle = "#fff8fa";
-        ctx.fillRect(x + f.ox + sway, groundY + f.oy, 22, 28);
-        ctx.fillStyle = f.bg;
-        ctx.fillRect(x + f.ox + 3 + sway, groundY + f.oy + 3, 16, 16);
-        ctx.fillStyle = "#ff4d7d";
-        ctx.fillRect(x + f.ox + 9 + sway, groundY + f.oy + 9, 4, 4);
+        ctx.fillRect(fx, fy, 22, 28);
+
+        const thumb = this.photoWallThumbs && this.photoWallThumbs[idx];
+        if (thumb && thumb.complete && thumb.naturalWidth > 0) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          // Center-top square crop matching gallery framing
+          const sw = thumb.naturalWidth;
+          const sh = thumb.naturalHeight;
+          const side = Math.min(sw, sh);
+          const sx0 = Math.floor((sw - side) / 2);
+          const sy0 = Math.floor((sh - side) * 0.22);
+          ctx.drawImage(thumb, sx0, sy0, side, side, fx + 3, fy + 3, 16, 18);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = f.bg;
+          ctx.fillRect(fx + 3, fy + 3, 16, 16);
+          ctx.fillStyle = "#ff4d7d";
+          ctx.fillRect(fx + 9, fy + 9, 4, 4);
+        }
       });
 
       // String lights across top

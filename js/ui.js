@@ -33,6 +33,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.quoteDeck = [];
       this.quoteLastIndex = -1;
       this.quoteAnimating = false;
+      this._photoLightbox = null;
+      this._lightboxCleanup = null;
+      this._galleryFilter = "all";
+      this.favoritePhotos = this._loadFavoritePhotos();
 
       // 3-Step Intro Quiz state
       this.quizConfig = content.introQuiz || { steps: [] };
@@ -575,23 +579,76 @@ window.PixelWorld = window.PixelWorld || {};
       this.callbacks.onModalToggle?.(false);
     }
 
+    _loadFavoritePhotos() {
+      try {
+        const raw = window.localStorage.getItem("pixelWorldFavPhotos");
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (_) {
+        return new Set();
+      }
+    }
+
+    _saveFavoritePhotos() {
+      try {
+        window.localStorage.setItem("pixelWorldFavPhotos", JSON.stringify([...this.favoritePhotos]));
+      } catch (_) {
+        // Ignore storage errors in private mode / file://
+      }
+    }
+
+    _spawnHeartBurst(anchorEl, count = 6) {
+      if (!anchorEl) return;
+      const rect = anchorEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      for (let i = 0; i < count; i++) {
+        const h = document.createElement("span");
+        h.className = "mini-heart-burst";
+        h.textContent = "♥";
+        const angle = (-Math.PI / 2) + (Math.random() - 0.5) * 1.9;
+        const dist = 28 + Math.random() * 34;
+        h.style.left = `${cx}px`;
+        h.style.top = `${cy}px`;
+        h.style.setProperty("--hx", `${Math.round(Math.cos(angle) * dist)}px`);
+        h.style.setProperty("--hy", `${Math.round(Math.sin(angle) * dist - 14)}px`);
+        h.style.animationDelay = `${i * 25}ms`;
+        document.body.appendChild(h);
+        window.setTimeout(() => h.remove(), 750);
+      }
+    }
+
     _closePhotoLightbox() {
+      if (this._lightboxCleanup) {
+        this._lightboxCleanup();
+        this._lightboxCleanup = null;
+      }
       if (this._photoLightbox) {
         this._photoLightbox.remove();
         this._photoLightbox = null;
       }
     }
 
-    _openPhotoLightbox(photos, startIdx) {
+    _openPhotoLightbox(photos, startIdx, opts = {}) {
       this._closePhotoLightbox();
       const validPhotos = (photos || []).filter((p) => p && p.src);
       if (!validPhotos.length) return;
       let idx = Math.max(0, Math.min(validPhotos.length - 1, startIdx));
+      let playing = Boolean(opts.autoPlay && validPhotos.length > 1);
+      let slideTimer = null;
+      const SLIDE_MS = 3500;
 
       const overlay = document.createElement("div");
       overlay.className = "photo-lightbox";
       overlay.setAttribute("role", "dialog");
       overlay.setAttribute("aria-modal", "true");
+
+      const dotsHtml = validPhotos
+        .map(
+          (_, i) =>
+            `<button type="button" class="photo-lightbox-dot" data-idx="${i}" aria-label="Go to photo ${i + 1}"></button>`
+        )
+        .join("");
 
       overlay.innerHTML = `
         <div class="photo-lightbox-card">
@@ -600,22 +657,105 @@ window.PixelWorld = window.PixelWorld || {};
             <button type="button" class="photo-lightbox-nav prev" aria-label="Previous photo">◀</button>
             <img class="photo-lightbox-img" src="" alt="" />
             <button type="button" class="photo-lightbox-nav next" aria-label="Next photo">▶</button>
+            <div class="photo-lightbox-heart-pop" aria-hidden="true">♥</div>
+            <div class="photo-lightbox-progress"><span class="photo-lightbox-progress-bar"></span></div>
           </div>
-          <div class="photo-lightbox-info">
+          <div class="photo-lightbox-dots" role="tablist" aria-label="Choose photo">${dotsHtml}</div>
+          <div class="photo-lightbox-controls">
+            <button type="button" class="pixel-btn small photo-lightbox-play" aria-label="Toggle slideshow"></button>
             <span class="photo-lightbox-count"></span>
+            <button type="button" class="photo-lightbox-fav" aria-label="Toggle favorite photo">♥</button>
           </div>
         </div>
       `;
 
+      const stageEl = overlay.querySelector(".photo-lightbox-stage");
       const imgEl = overlay.querySelector(".photo-lightbox-img");
       const countEl = overlay.querySelector(".photo-lightbox-count");
+      const playBtn = overlay.querySelector(".photo-lightbox-play");
+      const favBtn = overlay.querySelector(".photo-lightbox-fav");
+      const heartPopEl = overlay.querySelector(".photo-lightbox-heart-pop");
+      const progressBar = overlay.querySelector(".photo-lightbox-progress-bar");
+      const dotEls = Array.from(overlay.querySelectorAll(".photo-lightbox-dot"));
 
-      const show = (nextIdx) => {
+      const syncFavBtn = () => {
+        const p = validPhotos[idx];
+        const isFav = this.favoritePhotos.has(p.src);
+        favBtn.classList.toggle("active", isFav);
+        favBtn.setAttribute("aria-pressed", String(isFav));
+      };
+
+      const resetProgressAnim = () => {
+        progressBar.classList.remove("running");
+        void progressBar.offsetWidth;
+        if (playing) {
+          progressBar.style.setProperty("--slide-ms", `${SLIDE_MS}ms`);
+          progressBar.classList.add("running");
+        }
+      };
+
+      const syncPlayBtn = () => {
+        if (validPhotos.length <= 1) {
+          playBtn.style.visibility = "hidden";
+          return;
+        }
+        playBtn.textContent = playing ? "⏸ Pause" : "▶ Slideshow";
+        playBtn.classList.toggle("primary", playing);
+      };
+
+      const stopSlideshow = () => {
+        if (slideTimer) {
+          window.clearInterval(slideTimer);
+          slideTimer = null;
+        }
+        playing = false;
+        syncPlayBtn();
+        resetProgressAnim();
+      };
+
+      const startSlideshow = () => {
+        if (validPhotos.length <= 1) return;
+        if (slideTimer) window.clearInterval(slideTimer);
+        playing = true;
+        syncPlayBtn();
+        resetProgressAnim();
+        slideTimer = window.setInterval(() => {
+          show(idx + 1, { silent: false, fromSlide: true });
+        }, SLIDE_MS);
+      };
+
+      const show = (nextIdx, showOpts = {}) => {
         idx = (nextIdx + validPhotos.length) % validPhotos.length;
         const p = validPhotos[idx];
+        imgEl.classList.remove("photo-fade");
+        void imgEl.offsetWidth;
         imgEl.src = p.src;
         imgEl.alt = p.date || `Photo ${idx + 1}`;
+        imgEl.classList.add("photo-fade");
         countEl.textContent = `${idx + 1} / ${validPhotos.length}`;
+        dotEls.forEach((d, i) => d.classList.toggle("active", i === idx));
+        syncFavBtn();
+        if (playing) {
+          resetProgressAnim();
+        }
+        if (!showOpts.silent && !showOpts.fromSlide) {
+          this.audio.playShutter();
+        }
+      };
+
+      const triggerBigHeart = () => {
+        const p = validPhotos[idx];
+        if (!this.favoritePhotos.has(p.src)) {
+          this.favoritePhotos.add(p.src);
+          this._saveFavoritePhotos();
+          syncFavBtn();
+          opts.onFavoriteChange?.();
+        }
+        this.audio.playHeart();
+        heartPopEl.classList.remove("pop");
+        void heartPopEl.offsetWidth;
+        heartPopEl.classList.add("pop");
+        this._spawnHeartBurst(favBtn, 7);
       };
 
       overlay.querySelector(".photo-lightbox-close").addEventListener("click", () => {
@@ -624,14 +764,123 @@ window.PixelWorld = window.PixelWorld || {};
       });
       overlay.querySelector(".photo-lightbox-nav.prev").addEventListener("click", (e) => {
         e.stopPropagation();
-        this.audio.playOpen();
+        stopSlideshow();
         show(idx - 1);
       });
       overlay.querySelector(".photo-lightbox-nav.next").addEventListener("click", (e) => {
         e.stopPropagation();
-        this.audio.playOpen();
+        stopSlideshow();
         show(idx + 1);
       });
+      dotEls.forEach((dot) => {
+        dot.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const targetIdx = Number(dot.dataset.idx);
+          if (targetIdx !== idx) {
+            stopSlideshow();
+            show(targetIdx);
+          }
+        });
+      });
+      playBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.audio.playOpen();
+        if (playing) {
+          stopSlideshow();
+        } else {
+          startSlideshow();
+        }
+      });
+      favBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const p = validPhotos[idx];
+        if (this.favoritePhotos.has(p.src)) {
+          this.favoritePhotos.delete(p.src);
+          this.audio.playOpen();
+        } else {
+          this.favoritePhotos.add(p.src);
+          this.audio.playHeart();
+          this._spawnHeartBurst(favBtn, 7);
+        }
+        this._saveFavoritePhotos();
+        syncFavBtn();
+        opts.onFavoriteChange?.();
+      });
+
+      // Double-click (desktop) & double-tap (mobile) on image to heart!
+      let lastTapTime = 0;
+      imgEl.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        triggerBigHeart();
+      });
+
+      // Touch swipe navigation + double-tap heart
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchMoved = false;
+      stageEl.addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length !== 1) return;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          touchMoved = false;
+        },
+        { passive: true }
+      );
+      stageEl.addEventListener(
+        "touchmove",
+        (e) => {
+          if (e.touches.length !== 1) return;
+          if (Math.abs(e.touches[0].clientX - touchStartX) > 12) {
+            touchMoved = true;
+          }
+        },
+        { passive: true }
+      );
+      stageEl.addEventListener(
+        "touchend",
+        (e) => {
+          if (!e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            stopSlideshow();
+            show(dx < 0 ? idx + 1 : idx - 1);
+            return;
+          }
+          if (!touchMoved && e.target === imgEl) {
+            const now = Date.now();
+            if (now - lastTapTime < 300) {
+              lastTapTime = 0;
+              triggerBigHeart();
+            } else {
+              lastTapTime = now;
+            }
+          }
+        },
+        { passive: true }
+      );
+
+      // Keyboard navigation: Left/Right (or A/D) to browse, Space to toggle slideshow
+      const onKeyDown = (e) => {
+        if (!this._photoLightbox) return;
+        if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          e.preventDefault();
+          stopSlideshow();
+          show(idx - 1);
+        } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+          e.preventDefault();
+          stopSlideshow();
+          show(idx + 1);
+        } else if (e.code === "Space") {
+          e.preventDefault();
+          if (playing) stopSlideshow();
+          else startSlideshow();
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) {
           this.audio.playOpen();
@@ -639,7 +888,17 @@ window.PixelWorld = window.PixelWorld || {};
         }
       });
 
-      show(idx);
+      this._lightboxCleanup = () => {
+        if (slideTimer) window.clearInterval(slideTimer);
+        window.removeEventListener("keydown", onKeyDown);
+      };
+
+      syncPlayBtn();
+      show(idx, { silent: true });
+      this.audio.playShutter();
+      if (playing) {
+        startSlideshow();
+      }
       document.body.appendChild(overlay);
       this._photoLightbox = overlay;
     }
@@ -835,51 +1094,149 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _renderGallery(section) {
-      const photos = section.photos || [];
+      const allPhotos = section.photos || [];
+      const tilts = [-1.6, 1.3, -1.1, 1.7, -0.9, 1.4, -1.5, 1.1, -1.3, 1.5];
+      const tapeColors = [
+        "rgba(255, 179, 198, 0.78)",
+        "rgba(255, 224, 150, 0.78)",
+        "rgba(205, 180, 219, 0.78)",
+        "rgba(168, 230, 207, 0.78)",
+        "rgba(255, 202, 168, 0.78)",
+      ];
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "gallery-wrapper";
+
+      const toolbar = document.createElement("div");
+      toolbar.className = "gallery-toolbar";
       const grid = document.createElement("div");
       grid.className = "gallery-grid";
-      photos.forEach((photo, idx) => {
-        const frame = document.createElement("figure");
-        frame.className = photo.src ? "photo-frame has-photo" : "photo-frame";
-        frame.style.margin = "0";
 
-        const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
-        const label = photo.date || `Photo ${idx + 1}`;
-        const visualHtml = photo.src
-          ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(label)}" loading="lazy" />`
-          : `<span aria-hidden="true">${escapeHtml(photo.placeholderEmoji || "📷")}</span>`;
+      const renderContents = (animateDevelop = false) => {
+        const favCount = allPhotos.filter((p) => p && p.src && this.favoritePhotos.has(p.src)).length;
+        const visiblePhotos =
+          this._galleryFilter === "favorites"
+            ? allPhotos.filter((p) => p && p.src && this.favoritePhotos.has(p.src))
+            : allPhotos;
 
-        const metaHtml = photo.date
-          ? `<div class="photo-meta"><span class="photo-date">${escapeHtml(photo.date)}</span></div>`
-          : "";
-
-        frame.innerHTML = `
-          <div class="photo-visual" style="background: linear-gradient(135deg, ${c1}, ${c2});">
-            ${visualHtml}
+        toolbar.innerHTML = `
+          <div class="gallery-filter-group" role="tablist" aria-label="Filter photos">
+            <button type="button" class="pixel-btn small gallery-filter-btn ${this._galleryFilter === "all" ? "primary" : ""}" data-filter="all">
+              All (${allPhotos.length})
+            </button>
+            <button type="button" class="pixel-btn small gallery-filter-btn ${this._galleryFilter === "favorites" ? "primary" : ""}" data-filter="favorites">
+              ♥ Favorites (${favCount})
+            </button>
           </div>
-          ${metaHtml}
+          <button type="button" class="pixel-btn gold small gallery-slideshow-btn" ${visiblePhotos.length ? "" : "disabled"}>
+            ▶ Slideshow
+          </button>
         `;
 
-        if (photo.src) {
-          frame.setAttribute("role", "button");
-          frame.setAttribute("tabindex", "0");
-          frame.setAttribute("aria-label", `View ${label} full size`);
-          const open = () => {
-            this.audio.playOpen();
-            this._openPhotoLightbox(photos, idx);
-          };
-          frame.addEventListener("click", open);
-          frame.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              open();
+        toolbar.querySelectorAll(".gallery-filter-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const next = btn.dataset.filter;
+            if (next !== this._galleryFilter) {
+              this._galleryFilter = next;
+              this.audio.playOpen();
+              renderContents(true);
             }
           });
+        });
+
+        const slideBtn = toolbar.querySelector(".gallery-slideshow-btn");
+        slideBtn?.addEventListener("click", () => {
+          if (!visiblePhotos.length) return;
+          this._openPhotoLightbox(visiblePhotos, 0, {
+            autoPlay: true,
+            onFavoriteChange: () => renderContents(false),
+          });
+        });
+
+        grid.innerHTML = "";
+
+        if (!visiblePhotos.length) {
+          const empty = document.createElement("div");
+          empty.className = "gallery-empty";
+          empty.textContent = "Tap ♥ on any Polaroid (or double-tap a photo) to save your favorites ♥";
+          grid.appendChild(empty);
+          return;
         }
 
-        grid.appendChild(frame);
-      });
-      this.elModalBody.appendChild(grid);
+        visiblePhotos.forEach((photo, idx) => {
+          const frame = document.createElement("figure");
+          frame.className = photo.src
+            ? `photo-frame has-photo${animateDevelop ? " photo-develop" : ""}`
+            : "photo-frame";
+          frame.style.margin = "0";
+          frame.style.setProperty("--tilt", `${tilts[idx % tilts.length]}deg`);
+          frame.style.setProperty("--delay", `${idx * 45}ms`);
+
+          const [c1, c2] = photo.placeholderGradient || ["#ffcad4", "#f4acb7"];
+          const label = photo.date || `Photo ${idx + 1}`;
+          const isFav = photo.src ? this.favoritePhotos.has(photo.src) : false;
+          const visualHtml = photo.src
+            ? `<img src="${escapeHtml(photo.src)}" alt="${escapeHtml(label)}" loading="lazy" />`
+            : `<span aria-hidden="true">${escapeHtml(photo.placeholderEmoji || "📷")}</span>`;
+
+          frame.innerHTML = `
+            <span class="photo-tape" aria-hidden="true" style="--tape-color: ${tapeColors[idx % tapeColors.length]};"></span>
+            <div class="photo-visual" style="background: linear-gradient(135deg, ${c1}, ${c2});">
+              ${visualHtml}
+            </div>
+            <div class="photo-meta">
+              <span class="photo-date">${escapeHtml(label)}</span>
+              ${
+                photo.src
+                  ? `<button type="button" class="photo-fav-btn ${isFav ? "active" : ""}" aria-label="Favorite ${escapeHtml(label)}" aria-pressed="${isFav}">♥</button>`
+                  : ""
+              }
+            </div>
+          `;
+
+          const favBtn = frame.querySelector(".photo-fav-btn");
+          if (favBtn && photo.src) {
+            favBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              if (this.favoritePhotos.has(photo.src)) {
+                this.favoritePhotos.delete(photo.src);
+                this.audio.playOpen();
+              } else {
+                this.favoritePhotos.add(photo.src);
+                this.audio.playHeart();
+                this._spawnHeartBurst(favBtn, 6);
+              }
+              this._saveFavoritePhotos();
+              renderContents(false);
+            });
+          }
+
+          if (photo.src) {
+            frame.setAttribute("role", "button");
+            frame.setAttribute("tabindex", "0");
+            frame.setAttribute("aria-label", `View ${label} full size`);
+            const open = () => {
+              this._openPhotoLightbox(visiblePhotos, idx, {
+                onFavoriteChange: () => renderContents(false),
+              });
+            };
+            frame.addEventListener("click", open);
+            frame.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                open();
+              }
+            });
+          }
+
+          grid.appendChild(frame);
+        });
+      };
+
+      wrapper.appendChild(toolbar);
+      wrapper.appendChild(grid);
+      this.elModalBody.appendChild(wrapper);
+      renderContents(true);
     }
 
     _renderLetters(section) {

@@ -1123,23 +1123,83 @@ body.force-touch #controls-hint {
 }
 
 /* Photo Gallery Wall */
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+.gallery-wrapper {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 
+.gallery-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gallery-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gallery-slideshow-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gallery-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 16px;
+  border-radius: 12px;
+  border: 2px dashed rgba(255, 179, 198, 0.45);
+  background: rgba(255, 248, 250, 0.06);
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 18px 15px;
+  padding-top: 8px;
+}
+
 .photo-frame {
+  position: relative;
   background: #fff8fa;
   color: #2f1d38;
   border-radius: 10px;
-  padding: 9px 9px 12px;
+  padding: 9px 9px 10px;
   box-shadow: 0 5px 0 rgba(14, 8, 24, 0.55);
   border: 2px solid #ffe0ea;
   display: flex;
   flex-direction: column;
   gap: 7px;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.photo-frame.photo-develop {
+  animation: polaroidDevelop 0.55s ease-out both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.photo-tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 48px;
+  height: 15px;
+  transform: translateX(-50%) rotate(calc(var(--tilt, 0deg) * -1.4));
+  background: var(--tape-color, rgba(255, 179, 198, 0.78));
+  border-left: 2px dashed rgba(255, 255, 255, 0.45);
+  border-right: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(24, 12, 36, 0.25);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .photo-frame.has-photo {
@@ -1148,9 +1208,10 @@ body.force-touch #controls-hint {
 
 .photo-frame.has-photo:hover,
 .photo-frame.has-photo:focus-visible {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 0 rgba(14, 8, 24, 0.62), 0 0 14px rgba(255, 179, 198, 0.4);
+  transform: translateY(-4px) rotate(0deg) scale(1.015);
+  box-shadow: 0 9px 0 rgba(14, 8, 24, 0.62), 0 0 16px rgba(255, 179, 198, 0.45);
   outline: none;
+  z-index: 3;
 }
 
 .photo-visual {
@@ -1171,6 +1232,53 @@ body.force-touch #controls-hint {
   object-fit: cover;
   object-position: center 22%;
   display: block;
+}
+
+.photo-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1px 2px 0;
+  gap: 6px;
+}
+
+.photo-date {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: #b5456c;
+}
+
+.photo-fav-btn {
+  border: none;
+  background: transparent;
+  color: #d7b2c3;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+  cursor: pointer;
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+.photo-fav-btn:hover {
+  transform: scale(1.22);
+  color: #ff6b94;
+}
+
+.photo-fav-btn.active {
+  color: #ff3b73;
+  text-shadow: 0 0 8px rgba(255, 77, 125, 0.45);
+  animation: heartPopBtn 0.28s ease-out;
+}
+
+/* Floating mini hearts burst on favorite */
+.mini-heart-burst {
+  position: fixed;
+  z-index: 120;
+  pointer-events: none;
+  color: #ff4d7d;
+  font-size: 14px;
+  text-shadow: 0 2px 6px rgba(255, 77, 125, 0.5);
+  animation: miniHeartFloat 0.68s ease-out forwards;
 }
 
 /* Photo Lightbox Full-Size Viewer */
@@ -1200,14 +1308,14 @@ body.force-touch #controls-hint {
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .photo-lightbox-close {
   position: absolute;
   top: 8px;
   right: 8px;
-  z-index: 3;
+  z-index: 4;
   padding: 6px 9px !important;
 }
 
@@ -1219,14 +1327,59 @@ body.force-touch #controls-hint {
   background: #1b1128;
   border-radius: 10px;
   overflow: hidden;
-  max-height: calc(100dvh - 105px);
+  max-height: calc(100dvh - 140px);
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .photo-lightbox-img {
   display: block;
   width: 100%;
-  max-height: calc(100dvh - 105px);
+  max-height: calc(100dvh - 140px);
   object-fit: contain;
+}
+
+.photo-lightbox-img.photo-fade {
+  animation: lightboxFade 0.24s ease-out;
+}
+
+.photo-lightbox-heart-pop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 76px;
+  color: #ff4d7d;
+  text-shadow: 0 0 22px rgba(255, 77, 125, 0.8), 0 4px 0 rgba(31, 20, 48, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.photo-lightbox-heart-pop.pop {
+  animation: lightboxHeartPop 0.72s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.photo-lightbox-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.photo-lightbox-progress-bar {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff7597, #ffd166);
+}
+
+.photo-lightbox-progress-bar.running {
+  animation: slideshowProgress var(--slide-ms, 3500ms) linear forwards;
 }
 
 .photo-lightbox-nav {
@@ -1244,6 +1397,7 @@ body.force-touch #controls-hint {
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 2;
   transition: transform 0.12s ease, background 0.12s ease;
 }
 
@@ -1255,9 +1409,37 @@ body.force-touch #controls-hint {
 .photo-lightbox-nav.prev { left: 8px; }
 .photo-lightbox-nav.next { right: 8px; }
 
-.photo-lightbox-info {
-  padding: 2px 4px;
-  text-align: center;
+.photo-lightbox-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 1px;
+}
+
+.photo-lightbox-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #e4c2d1;
+  cursor: pointer;
+  transition: width 0.18s ease, background 0.18s ease;
+}
+
+.photo-lightbox-dot.active {
+  width: 20px;
+  background: #ff4d7d;
+}
+
+.photo-lightbox-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
 }
 
 .photo-lightbox-count {
@@ -1266,28 +1448,114 @@ body.force-touch #controls-hint {
   color: #b5456c;
 }
 
+.photo-lightbox-fav {
+  width: 36px;
+  height: 32px;
+  border-radius: 8px;
+  border: 2px solid #f5c6d6;
+  background: #fff0f5;
+  color: #cfa5b8;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.photo-lightbox-fav:hover {
+  transform: scale(1.08);
+  color: #ff6b94;
+  border-color: #ff8fab;
+}
+
+.photo-lightbox-fav.active {
+  background: #ffe0ea;
+  border-color: #ff4d7d;
+  color: #ff3b73;
+  animation: heartPopBtn 0.28s ease-out;
+}
+
+@keyframes polaroidDevelop {
+  0% {
+    opacity: 0;
+    filter: brightness(0.45) sepia(0.35) saturate(0.6);
+    transform: translateY(10px) rotate(var(--tilt, 0deg)) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1) sepia(0) saturate(1);
+    transform: translateY(0) rotate(var(--tilt, 0deg)) scale(1);
+  }
+}
+
+@keyframes lightboxFade {
+  from {
+    opacity: 0.25;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes lightboxHeartPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-16px);
+  }
+}
+
+@keyframes slideshowProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+@keyframes heartPopBtn {
+  0% { transform: scale(0.85); }
+  50% { transform: scale(1.32); }
+  100% { transform: scale(1); }
+}
+
+@keyframes miniHeartFloat {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--hx, 0px)), calc(-50% + var(--hy, -36px))) scale(1.15);
+  }
+}
+
 @media (max-width: 520px) {
   .gallery-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 15px 10px;
   }
   .photo-frame {
-    padding: 7px 7px 10px;
+    padding: 7px 7px 9px;
     gap: 5px;
   }
-}
-
-.photo-meta {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding-top: 2px;
-}
-
-.photo-date {
-  font-family: var(--font-pixel);
-  font-size: 7px;
-  color: #b5456c;
+  .photo-tape {
+    width: 38px;
+    height: 12px;
+    top: -6px;
+  }
 }
 
 /* Love Letters */

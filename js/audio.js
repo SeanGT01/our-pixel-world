@@ -230,6 +230,43 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
+    playShutter() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      // Soft retro Polaroid mechanical shutter click (gentle filtered noise + crisp double tap)
+      const len = Math.floor(this.ctx.sampleRate * 0.045);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1600, now);
+      filter.Q.setValueAtTime(1.4, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(now);
+
+      this._playTone(980, 0.035, "triangle", 0.05, 0.003, 0);
+      this._playTone(620, 0.04, "triangle", 0.04, 0.003, 0.03);
+    }
+
+    playHeart() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      this._playTone(880.0, 0.14, "triangle", 0.11, 0.008, 0);
+      this._playTone(1318.5, 0.22, "sine", 0.12, 0.01, 0.055);
+    }
+
     playWrong() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();
