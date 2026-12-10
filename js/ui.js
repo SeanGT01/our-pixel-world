@@ -687,7 +687,7 @@ window.PixelWorld = window.PixelWorld || {};
       let idx = Math.max(0, Math.min(validPhotos.length - 1, startIdx));
       let playing = Boolean(opts.autoPlay && validPhotos.length > 1);
       let slideTimer = null;
-      const SLIDE_MS = 3500;
+      const SLIDE_MS = 4500;
 
       const overlay = document.createElement("div");
       overlay.className = "photo-lightbox";
@@ -707,8 +707,7 @@ window.PixelWorld = window.PixelWorld || {};
           <div class="photo-lightbox-stage">
             <button type="button" class="photo-lightbox-nav prev" aria-label="Previous photo">◀</button>
             <img class="photo-lightbox-img" src="" alt="" />
-            <img class="photo-lightbox-pixel-overlay" src="" alt="" aria-hidden="true" />
-            <div class="photo-lightbox-shimmer" aria-hidden="true"></div>
+            <canvas class="photo-lightbox-snap-canvas" aria-hidden="true"></canvas>
             <button type="button" class="photo-lightbox-nav next" aria-label="Next photo">▶</button>
             <div class="photo-lightbox-heart-pop" aria-hidden="true">♥</div>
             <div class="photo-lightbox-progress"><span class="photo-lightbox-progress-bar"></span></div>
@@ -727,8 +726,8 @@ window.PixelWorld = window.PixelWorld || {};
 
       const stageEl = overlay.querySelector(".photo-lightbox-stage");
       const imgEl = overlay.querySelector(".photo-lightbox-img");
-      const pixelOverlayEl = overlay.querySelector(".photo-lightbox-pixel-overlay");
-      const shimmerEl = overlay.querySelector(".photo-lightbox-shimmer");
+      const snapCanvas = overlay.querySelector(".photo-lightbox-snap-canvas");
+      const snapCtx = snapCanvas ? snapCanvas.getContext("2d") : null;
       const dateEl = overlay.querySelector(".photo-lightbox-date");
       const countEl = overlay.querySelector(".photo-lightbox-count");
       const playBtn = overlay.querySelector(".photo-lightbox-play");
@@ -736,7 +735,7 @@ window.PixelWorld = window.PixelWorld || {};
       const heartPopEl = overlay.querySelector(".photo-lightbox-heart-pop");
       const progressBar = overlay.querySelector(".photo-lightbox-progress-bar");
       const dotEls = Array.from(overlay.querySelectorAll(".photo-lightbox-dot"));
-      let revealTimer = null;
+      let snapRafId = null;
       let showSeq = 0;
 
       const syncFavBtn = () => {
@@ -785,14 +784,139 @@ window.PixelWorld = window.PixelWorld || {};
         }, SLIDE_MS);
       };
 
-      const startRevealAnim = () => {
-        pixelOverlayEl.classList.remove("revealing", "hidden-overlay");
-        shimmerEl.classList.remove("sweeping");
-        imgEl.classList.remove("photo-reveal-bloom");
-        void pixelOverlayEl.offsetWidth;
-        pixelOverlayEl.classList.add("revealing");
-        shimmerEl.classList.add("sweeping");
-        imgEl.classList.add("photo-reveal-bloom");
+      const stopSnapAnim = () => {
+        if (snapRafId) {
+          cancelAnimationFrame(snapRafId);
+          snapRafId = null;
+        }
+        if (snapCtx && snapCanvas) {
+          snapCtx.clearRect(0, 0, snapCanvas.width, snapCanvas.height);
+          snapCanvas.style.display = "none";
+        }
+      };
+
+      const startThanosPixelSnap = (pixelImg, mySeq) => {
+        stopSnapAnim();
+        if (!snapCanvas || !snapCtx || !pixelImg || !pixelImg.naturalWidth) return;
+
+        // Wait one frame so imgEl's rendered box inside stageEl is settled
+        snapRafId = requestAnimationFrame(() => {
+          if (mySeq !== showSeq || !this._photoLightbox) return;
+
+          const stageW = stageEl.clientWidth;
+          const stageH = stageEl.clientHeight;
+          if (stageW < 10 || stageH < 10) return;
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          snapCanvas.width = Math.round(stageW * dpr);
+          snapCanvas.height = Math.round(stageH * dpr);
+          snapCanvas.style.display = "block";
+          snapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          snapCtx.imageSmoothingEnabled = false;
+
+          // Exact painted rectangle of imgEl inside stageEl (object-fit: contain)
+          const natW = imgEl.naturalWidth || pixelImg.naturalWidth;
+          const natH = imgEl.naturalHeight || pixelImg.naturalHeight;
+          const fitScale = Math.min(stageW / natW, stageH / natH);
+          const drawW = natW * fitScale;
+          const drawH = natH * fitScale;
+          const drawX = (stageW - drawW) / 2;
+          const drawY = (stageH - drawH) / 2;
+
+          // Break the pixel portrait into crisp chunky tiles that drift & vanish like a Thanos snap
+          const cols = stageW < 360 ? 24 : 30;
+          const rows = Math.max(16, Math.round(cols * (drawH / drawW)));
+          const tileW = drawW / cols;
+          const tileH = drawH / rows;
+          const srcTileW = pixelImg.naturalWidth / cols;
+          const srcTileH = pixelImg.naturalHeight / rows;
+
+          const holdSec = 0.28;
+          const waveSec = 1.28;
+          const tiles = [];
+          let maxEnd = holdSec + waveSec;
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              // Diagonal wind wave sweeping from top-right to bottom-left + organic scatter
+              const nx = 1 - c / Math.max(1, cols - 1); // 0 on right -> 1 on left
+              const ny = r / Math.max(1, rows - 1);     // 0 on top -> 1 on bottom
+              const wavePos = nx * 0.62 + ny * 0.28 + Math.random() * 0.42;
+              const delay = holdSec + Math.max(0, Math.min(1.22, wavePos)) * (waveSec / 1.22);
+              const dur = 0.78 + Math.random() * 0.42;
+              if (delay + dur > maxEnd) maxEnd = delay + dur;
+
+              tiles.push({
+                sx: c * srcTileW,
+                sy: r * srcTileH,
+                sw: srcTileW,
+                sh: srcTileH,
+                x: drawX + c * tileW,
+                y: drawY + r * tileH,
+                w: tileW + 0.5,
+                h: tileH + 0.5,
+                delay,
+                dur,
+                // Gentle breeze drifting up and to the right like vanishing dust
+                vx: 36 + Math.random() * 68,
+                vy: -(24 + Math.random() * 58),
+                rot: (Math.random() - 0.5) * 2.4,
+                flutter: Math.random() * Math.PI * 2,
+              });
+            }
+          }
+
+          const startTs = performance.now();
+          let revealedUnder = false;
+          const tick = (now) => {
+            if (mySeq !== showSeq || !this._photoLightbox) return;
+            const elapsed = (now - startTs) / 1000;
+
+            snapCtx.clearRect(0, 0, stageW, stageH);
+
+            let anyAlive = false;
+            for (let i = 0; i < tiles.length; i++) {
+              const t = tiles[i];
+              if (elapsed < t.delay) {
+                // Still intact pixel-art block
+                anyAlive = true;
+                snapCtx.drawImage(pixelImg, t.sx, t.sy, t.sw, t.sh, t.x, t.y, t.w, t.h);
+              } else {
+                const u = (elapsed - t.delay) / t.dur;
+                if (u >= 1) continue;
+                anyAlive = true;
+
+                // Accelerating wind drift + gradual dissolve & shrink
+                const ease = u * u;
+                const alpha = Math.max(0, 1 - Math.pow(u, 1.35));
+                const scale = Math.max(0.25, 1 - u * 0.55);
+                const dx = t.x + t.vx * ease + Math.sin(u * 6 + t.flutter) * 4.5 * u;
+                const dy = t.y + t.vy * ease + Math.cos(u * 5 + t.flutter) * 2.5 * u;
+
+                snapCtx.save();
+                snapCtx.globalAlpha = alpha;
+                snapCtx.translate(dx + t.w * 0.5, dy + t.h * 0.5);
+                snapCtx.rotate(t.rot * u);
+                snapCtx.scale(scale, scale);
+                snapCtx.drawImage(pixelImg, t.sx, t.sy, t.sw, t.sh, -t.w * 0.5, -t.h * 0.5, t.w, t.h);
+                snapCtx.restore();
+              }
+            }
+
+            if (!revealedUnder) {
+              revealedUnder = true;
+              imgEl.style.opacity = "1";
+            }
+
+            if (anyAlive && elapsed < maxEnd + 0.1) {
+              snapRafId = requestAnimationFrame(tick);
+            } else {
+              stopSnapAnim();
+            }
+          };
+
+          snapRafId = requestAnimationFrame(tick);
+        });
       };
 
       const show = (nextIdx, showOpts = {}) => {
@@ -800,41 +924,53 @@ window.PixelWorld = window.PixelWorld || {};
         const p = validPhotos[idx];
         showSeq += 1;
         const mySeq = showSeq;
-        if (revealTimer) {
-          window.clearTimeout(revealTimer);
-          revealTimer = null;
-        }
+        stopSnapAnim();
 
-        imgEl.classList.remove("photo-fade", "photo-reveal-bloom");
-        pixelOverlayEl.classList.remove("revealing", "hidden-overlay");
-        shimmerEl.classList.remove("sweeping");
+        imgEl.classList.remove("photo-fade");
+        imgEl.style.opacity = p.pixelSrc ? "0" : "1";
 
-        if (p.pixelSrc) {
-          pixelOverlayEl.src = p.pixelSrc;
-          pixelOverlayEl.style.display = "block";
-        } else {
-          pixelOverlayEl.style.display = "none";
-        }
+        let realLoaded = false;
+        let pixelLoaded = !p.pixelSrc;
+        let pixelImg = null;
 
-        const triggerWhenReady = () => {
+        const maybeStartSnap = () => {
           if (mySeq !== showSeq || !this._photoLightbox) return;
-          if (p.pixelSrc) {
-            // Brief beat on the crisp pixel-art photo, then sweep-reveal into the real photo!
-            revealTimer = window.setTimeout(() => {
-              if (mySeq !== showSeq || !this._photoLightbox) return;
-              startRevealAnim();
-            }, 190);
+          if (!realLoaded || !pixelLoaded) return;
+          if (pixelImg) {
+            startThanosPixelSnap(pixelImg, mySeq);
           } else {
+            imgEl.style.opacity = "1";
             imgEl.classList.add("photo-fade");
           }
         };
 
-        imgEl.onload = triggerWhenReady;
+        if (p.pixelSrc) {
+          pixelImg = new Image();
+          pixelImg.onload = () => {
+            pixelLoaded = true;
+            maybeStartSnap();
+          };
+          pixelImg.onerror = () => {
+            pixelImg = null;
+            pixelLoaded = true;
+            maybeStartSnap();
+          };
+          pixelImg.src = p.pixelSrc;
+          if (pixelImg.complete && pixelImg.naturalWidth > 0) {
+            pixelLoaded = true;
+          }
+        }
+
+        imgEl.onload = () => {
+          realLoaded = true;
+          maybeStartSnap();
+        };
         imgEl.src = p.src;
         imgEl.alt = p.date || `Photo ${idx + 1}`;
         if (imgEl.complete && imgEl.naturalWidth > 0) {
           imgEl.onload = null;
-          triggerWhenReady();
+          realLoaded = true;
+          maybeStartSnap();
         }
 
         dateEl.textContent = p.date || "";
@@ -997,18 +1133,18 @@ window.PixelWorld = window.PixelWorld || {};
 
       this._lightboxCleanup = () => {
         if (slideTimer) window.clearInterval(slideTimer);
-        if (revealTimer) window.clearTimeout(revealTimer);
+        stopSnapAnim();
         window.removeEventListener("keydown", onKeyDown);
       };
 
+      document.body.appendChild(overlay);
+      this._photoLightbox = overlay;
       syncPlayBtn();
       show(idx, { silent: true });
       this.audio.playShutter();
       if (playing) {
         startSlideshow();
       }
-      document.body.appendChild(overlay);
-      this._photoLightbox = overlay;
     }
 
     _clearQuoteTimers() {
