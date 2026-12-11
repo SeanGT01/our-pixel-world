@@ -206,7 +206,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    draw(ctx, cameraX, viewW, groundY, time, showPrompt) {
+    draw(ctx, cameraX, viewW, groundY, time, showPrompt, hideOverlays = false) {
       const sx = Math.round(this.worldX - cameraX);
       if (sx < -240 || sx > viewW + 240) return;
 
@@ -278,7 +278,8 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.restore();
       }
 
-      // Live status badge or prompt bubble above the roof
+      // Live status badge or prompt bubble above the roof (hidden during Polaroid snapshots!)
+      if (hideOverlays) return;
       const bubbleY = groundY - this.drawH - 22;
       if (this.state === "cooking") {
         this._drawCookingBadge(ctx, sx, bubbleY, viewW);

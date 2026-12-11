@@ -504,7 +504,8 @@ window.PixelWorld = window.PixelWorld || {};
     _handleSnapPhoto() {
       if (this.ui.modalOpen || this.ui.introVisible || this.paused) return;
       this.audio.unlock();
-      this._render();
+      // Render a clean photo-only frame (zero instructions, zero prompts, zero floating dialogues!)
+      this._render(true);
       const active = this.couple.getActiveCharacter();
       const zoneName = this.sections.getCurrentZoneName(active.x);
       this.ui.openPolaroidSnapModal(this.canvas, zoneName);
@@ -797,7 +798,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.input.endFrame();
     }
 
-    _render() {
+    _render(photoMode = false) {
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
 
@@ -816,6 +817,7 @@ window.PixelWorld = window.PixelWorld || {};
       // 4. World landmarks, milestone sign, bench, takoyaki stall, arcade & lantern pier
       const active = this.couple.getActiveCharacter();
       const canInteractProps =
+        !photoMode &&
         !this.ui.introVisible &&
         !this.ui.modalOpen &&
         !this.couple.isInteracting() &&
@@ -826,6 +828,7 @@ window.PixelWorld = window.PixelWorld || {};
         active.state !== PW.STATES.SWINGING;
 
       const nearSection =
+        !photoMode &&
         !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting() &&
         active.state !== PW.STATES.SWINGING
           ? this.sections.getNearestSection(active.x)
@@ -834,7 +837,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.activities?.drawMilestoneSign(ctx, this.cameraX, this.viewW, this.groundY, this.time);
       this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.bench.isNear(active.x));
-      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x));
+      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x), photoMode);
       this.activities?.drawTreatStand(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearTreatStand(active.x));
       this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
       this.skyMagic?.drawLanternPier(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.skyMagic.isNearLanternPier(active.x));
@@ -851,7 +854,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       // 6. Foreground weather (cozy rain + ripples or sakura wind), hearts, sparkles & messages
       this.skyMagic?.drawForegroundWeather(ctx);
-      this.particles.drawEffects(ctx, this.cameraX, this.viewW);
+      this.particles.drawEffects(ctx, this.cameraX, this.viewW, { skipText: photoMode });
     }
 
     _loop(ts) {

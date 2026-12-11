@@ -214,7 +214,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    drawEffects(ctx, cameraX, viewWidth) {
+    drawEffects(ctx, cameraX, viewWidth, opts = {}) {
       for (let i = 0; i < this.particles.length; i++) {
         const p = this.particles[i];
         const sx = p.x - cameraX;
@@ -240,6 +240,8 @@ window.PixelWorld = window.PixelWorld || {};
           ctx.restore();
         }
       }
+
+      if (opts && opts.skipText) return;
 
       // Draw floating love messages above characters (clamped inside viewport & below HUD for mobile screens)
       for (let i = 0; i < this.floatingTexts.length; i++) {
