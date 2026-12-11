@@ -2918,3 +2918,559 @@ body.force-touch #controls-hint {
   justify-content: center;
   flex-wrap: wrap;
 }
+
+
+/* ============================================================================
+ *  MAGIC SCISSORS SIDE SLOT, OBTAIN OVERLAY & FULLSCREEN SURPRISE CUTSCENE
+ * ============================================================================ */
+
+/* Docked Side Item Slot (no backpack — sits cleanly on right edge on PC & Phone!) */
+.scissors-slot {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  width: 62px;
+  padding: 7px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: rgba(25, 17, 38, 0.90);
+  border: 2.5px solid rgba(255, 179, 198, 0.72);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  z-index: 32;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.25s ease;
+  touch-action: manipulation;
+}
+
+.scissors-slot.hidden {
+  display: none;
+}
+
+.scissors-slot:hover {
+  transform: translateY(-50%) scale(1.06);
+  border-color: #ffd166;
+}
+
+.scissors-slot img {
+  width: 38px;
+  height: 38px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+
+.scissors-slot-label {
+  font-family: var(--font-pixel);
+  font-size: 6.5px;
+  color: #ffe5ec;
+  letter-spacing: 0.4px;
+}
+
+.scissors-slot.equipped {
+  border-color: #ffd166;
+  background: linear-gradient(180deg, rgba(64, 34, 86, 0.96), rgba(40, 20, 62, 0.96));
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.55), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.scissors-slot.equipped .scissors-slot-label {
+  color: #ffd166;
+}
+
+@keyframes scissorsHintPulse {
+  0%, 100% { transform: translateY(-50%) scale(1); box-shadow: 0 0 0 rgba(255, 209, 102, 0); }
+  50% { transform: translateY(-50%) scale(1.14); box-shadow: 0 0 24px rgba(255, 209, 102, 0.9); border-color: #ffd166; }
+}
+
+.scissors-slot.hint-pulse {
+  animation: scissorsHintPulse 0.55s ease-in-out 3;
+}
+
+/* Center-Screen Magic Scissors Obtain Celebration Overlay */
+.scissors-obtain-overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(56, 28, 86, 0.72), rgba(12, 6, 24, 0.82));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 88;
+  transition: opacity 0.45s ease;
+}
+
+.scissors-obtain-overlay.hidden {
+  display: none;
+}
+
+.scissors-obtain-overlay.fading-bg {
+  background: transparent;
+  pointer-events: none;
+}
+
+.scissors-obtain-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.scissors-obtain-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 170px;
+  height: 170px;
+  margin-left: -85px;
+  margin-top: -110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 234, 150, 0.75) 0%, rgba(255, 143, 171, 0.35) 48%, rgba(255, 143, 171, 0) 72%);
+  animation: obtainPulse 1.3s ease-in-out infinite;
+  transition: opacity 0.35s ease;
+}
+
+.scissors-obtain-overlay.flying .scissors-obtain-glow,
+.scissors-obtain-overlay.flying .scissors-obtain-text {
+  opacity: 0;
+}
+
+@keyframes obtainPulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.82; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+.scissors-obtain-img {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 18px rgba(255, 214, 102, 0.85));
+  z-index: 2;
+  transition: transform 0.78s cubic-bezier(0.22, 0.88, 0.32, 1), opacity 0.25s ease;
+  will-change: transform;
+}
+
+.scissors-obtain-text {
+  text-align: center;
+  z-index: 2;
+  transition: opacity 0.3s ease;
+}
+
+.scissors-obtain-title {
+  font-family: var(--font-pixel);
+  font-size: clamp(11px, 3vw, 15px);
+  color: #ffd166;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+  margin-bottom: 8px;
+}
+
+.scissors-obtain-sub {
+  font-family: var(--font-body);
+  font-size: clamp(13px, 3.2vw, 16px);
+  font-weight: 700;
+  color: #fff5f8;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+/* Fullscreen Fireworks & Multilingual "I Love You" Cutscene */
+.cutscene-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: #08061a;
+  z-index: 95;
+  overflow: hidden;
+}
+
+.cutscene-overlay.hidden {
+  display: none;
+}
+
+#cutscene-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.cutscene-letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cutscene-letterbox.top {
+  top: 0;
+  height: clamp(38px, 7vh, 62px);
+  background: linear-gradient(180deg, rgba(8, 5, 18, 0.94), rgba(12, 7, 24, 0.84));
+  border-bottom: 1px solid rgba(255, 179, 198, 0.18);
+  transform: translateY(-100%);
+}
+
+.cutscene-letterbox.bottom {
+  bottom: 0;
+  height: clamp(82px, 14.5vh, 122px);
+  background: linear-gradient(0deg, rgba(8, 5, 18, 0.96), rgba(12, 7, 24, 0.86));
+  border-top: 1px solid rgba(255, 179, 198, 0.18);
+  transform: translateY(100%);
+}
+
+.cutscene-overlay.bars-in .cutscene-letterbox.top,
+.cutscene-overlay.bars-in .cutscene-letterbox.bottom {
+  transform: translateY(0);
+}
+
+.cutscene-bottom-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, calc(10px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.cutscene-caption {
+  min-height: 1.4em;
+  font-family: var(--font-body);
+  font-size: clamp(15px, 3.6vw, 21px);
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: 0.2px;
+  color: #fff8fa;
+  text-align: center;
+  text-shadow:
+    0 2px 6px rgba(8, 4, 20, 0.96),
+    0 0 16px rgba(8, 4, 20, 0.9),
+    0 1px 0 #140826;
+}
+
+.cutscene-caption.hidden {
+  display: none;
+}
+
+.cutscene-caption.fade-in {
+  animation: introLineFade 0.35s ease-out;
+}
+
+.cutscene-speaker {
+  color: #ffd166;
+  margin-right: 4px;
+}
+
+.cutscene-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  pointer-events: auto;
+  animation: modalPop 0.42s ease-out;
+}
+
+.cutscene-actions.hidden {
+  display: none;
+}
+
+.cutscene-action-btn {
+  padding: 9px 18px !important;
+  font-size: 10px !important;
+}
+
+/* Middle-Bottom Cinematic Subtitles during Gift Box White-Light Explosion (No Dialogue Box!) */
+.explosion-subtitle {
+  position: fixed;
+  left: 50%;
+  bottom: max(30px, calc(24px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  width: min(700px, calc(100vw - 32px));
+  text-align: center;
+  pointer-events: none;
+  z-index: 92;
+  font-family: var(--font-body);
+  font-size: clamp(16px, 3.8vw, 23px);
+  font-weight: 700;
+  line-height: 1.38;
+  letter-spacing: 0.2px;
+  color: #fff8fa;
+  text-shadow:
+    0 2px 6px rgba(10, 4, 22, 0.96),
+    0 0 16px rgba(10, 4, 22, 0.88),
+    0 1px 0 #140826;
+  transition: color 0.55s ease, text-shadow 0.55s ease, opacity 0.35s ease;
+}
+
+.explosion-subtitle.hidden {
+  display: none;
+}
+
+.explosion-subtitle.fade-in {
+  animation: explosionSubFade 0.36s ease-out;
+}
+
+.explosion-speaker {
+  font-family: var(--font-pixel);
+  font-size: 0.72em;
+  margin-right: 6px;
+  letter-spacing: 0.4px;
+}
+
+.explosion-speaker.iza {
+  color: #ffb3c6;
+}
+
+.explosion-speaker.sean {
+  color: #ffd166;
+}
+
+/* Smooth contrast adaptation once the white explosion fills the whole screen */
+.explosion-subtitle.on-light {
+  color: #2b1440;
+  text-shadow:
+    0 1px 10px rgba(255, 250, 240, 0.96),
+    0 0 20px rgba(255, 255, 255, 0.92);
+}
+
+.explosion-subtitle.on-light .explosion-speaker.iza {
+  color: #c92a63;
+}
+
+.explosion-subtitle.on-light .explosion-speaker.sean {
+  color: #8f4e00;
+}
+
+@keyframes explosionSubFade {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Hide HUD cleanly during gift-box light transition, intro welcome cutscene & finale cutscene */
+body.cutscene-active #hud-top,
+body.cutscene-active #couple-menu,
+body.cutscene-active #touch-controls,
+body.cutscene-active #controls-hint,
+body.cutscene-active #status-banner,
+body.cutscene-active #scissors-slot,
+body.cutscene-active #yt-mini-player,
+body.intro-cutscene-active #hud-top,
+body.intro-cutscene-active #couple-menu,
+body.intro-cutscene-active #touch-controls,
+body.intro-cutscene-active #controls-hint,
+body.intro-cutscene-active #status-banner,
+body.intro-cutscene-active #scissors-slot,
+body.intro-cutscene-active #rotate-hint {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* In-World Intro Welcome Cutscene UI (Letterbox Bars + Skip top-right + Subtitle & Explore middle-bottom) */
+.intro-cutscene-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 65;
+}
+
+.intro-cutscene-ui.hidden {
+  display: none;
+}
+
+.intro-letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, rgba(10, 6, 20, 0.94), rgba(14, 8, 26, 0.88));
+  pointer-events: none;
+  z-index: 66;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-letterbox.top {
+  top: 0;
+  height: clamp(46px, 8.5vh, 72px);
+  border-bottom: 1px solid rgba(255, 179, 198, 0.2);
+  transform: translateY(-100%);
+}
+
+.intro-letterbox.bottom {
+  bottom: 0;
+  height: clamp(78px, 14vh, 118px);
+  background: linear-gradient(0deg, rgba(10, 6, 20, 0.96), rgba(14, 8, 26, 0.86));
+  border-top: 1px solid rgba(255, 179, 198, 0.2);
+  transform: translateY(100%);
+}
+
+.intro-cutscene-ui.bars-in .intro-letterbox.top,
+.intro-cutscene-ui.bars-in .intro-letterbox.bottom {
+  transform: translateY(0);
+}
+
+.intro-skip-btn {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  pointer-events: auto;
+  z-index: 68;
+  opacity: 0.92;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.intro-skip-btn:hover {
+  opacity: 1;
+}
+
+.intro-cutscene-bottom {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, calc(12px + env(safe-area-inset-bottom)));
+  transform: translateX(-50%);
+  width: min(700px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 68;
+}
+
+.intro-cutscene-text {
+  min-height: 1.45em;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: clamp(15px, 3.6vw, 21px);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.2px;
+  color: #fff8fa;
+  text-shadow:
+    0 2px 6px rgba(10, 4, 22, 0.96),
+    0 0 16px rgba(10, 4, 22, 0.9),
+    0 1px 0 #140826;
+}
+
+.intro-cutscene-text.fade-in {
+  animation: introLineFade 0.35s ease-out;
+}
+
+.intro-explore-btn {
+  pointer-events: auto;
+  padding: 10px 24px !important;
+  font-size: 11px !important;
+  box-shadow: 0 0 20px rgba(255, 117, 151, 0.55), 0 4px 0 rgba(20, 8, 34, 0.85);
+  animation: modalPop 0.42s ease-out;
+}
+
+.intro-explore-btn.hidden {
+  display: none;
+}
+
+@keyframes introLineFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Phone responsiveness for Magic Scissors Side Slot & Cutscene */
+@media (max-width: 760px) {
+  .scissors-slot {
+    right: max(8px, env(safe-area-inset-right));
+    top: 46%;
+    width: 52px;
+    padding: 5px 4px;
+    border-radius: 11px;
+  }
+  .scissors-slot img {
+    width: 30px;
+    height: 30px;
+  }
+  .scissors-slot-label {
+    font-size: 5.5px;
+  }
+  .scissors-obtain-img {
+    width: 78px;
+    height: 78px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .scissors-slot {
+    right: max(10px, env(safe-area-inset-right));
+    top: 42%;
+    width: 48px;
+    padding: 4px 4px;
+  }
+  .scissors-slot img {
+    width: 26px;
+    height: 26px;
+  }
+  .scissors-slot-label {
+    font-size: 5px;
+  }
+  .explosion-subtitle {
+    bottom: 14px;
+    font-size: 15px;
+  }
+  .intro-letterbox.top {
+    height: 36px;
+  }
+  .intro-letterbox.bottom {
+    height: 66px;
+  }
+  .intro-skip-btn {
+    top: 4px;
+    right: 10px;
+    padding: 5px 10px !important;
+    font-size: 8px !important;
+  }
+  .intro-cutscene-bottom {
+    bottom: 8px;
+    gap: 6px;
+  }
+  .intro-cutscene-text {
+    font-size: 14px;
+  }
+  .intro-explore-btn {
+    padding: 7px 16px !important;
+    font-size: 9px !important;
+  }
+  .cutscene-letterbox.top {
+    height: 30px;
+  }
+  .cutscene-letterbox.bottom {
+    height: 68px;
+  }
+  .cutscene-bottom-bar {
+    bottom: 6px;
+    gap: 6px;
+  }
+  .cutscene-caption {
+    font-size: 13.5px;
+  }
+  .cutscene-action-btn {
+    padding: 6px 12px !important;
+    font-size: 8.5px !important;
+  }
+}

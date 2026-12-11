@@ -85,6 +85,15 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnMute = document.getElementById("btn-mute");
       this.elCameraFlash = document.getElementById("camera-flash");
       this.elBanner = document.getElementById("status-banner");
+      this.elIntroCutscene = document.getElementById("intro-cutscene-ui");
+      this.elIntroCutsceneText = document.getElementById("intro-cutscene-text");
+      this.elBtnIntroSkip = document.getElementById("btn-intro-skip");
+      this.elBtnIntroExplore = document.getElementById("btn-intro-explore");
+      this.elScissorsSlot = document.getElementById("scissors-slot");
+      this.elScissorsSlotLabel = document.getElementById("scissors-slot-label");
+      this.elScissorsObtain = document.getElementById("scissors-obtain-overlay");
+      this.elScissorsObtainImg = document.getElementById("scissors-obtain-img");
+      this._scissorsObtainTimers = [];
       this._arcadeCleanup = null;
 
       this.elCoupleMenu = document.getElementById("couple-menu");
@@ -329,37 +338,49 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.elIntro?.classList.add("celebrating");
 
-      let worldEntered = false;
-      const enterWorldNow = () => {
-        if (worldEntered) return;
-        worldEntered = true;
+      let worldRevealed = false;
+      let cutsceneStarted = false;
+      const revealStageNow = () => {
+        if (worldRevealed) return;
+        worldRevealed = true;
+        this.callbacks.onIntroWorldReveal?.();
+      };
+      const startWelcomeCutscene = () => {
+        if (cutsceneStarted) return;
+        cutsceneStarted = true;
         this.introVisible = false;
-        this.callbacks.onStart?.();
+        this.callbacks.onIntroCutsceneStart?.();
       };
 
       if (this.celebration) {
         this.celebration.play({
           onMidFade: () => {
-            // Unlock controls IMMEDIATELY as the intro fades so you can move right away while flowers drift out!
+            // Reveal Starting Meadow & immediately start Sean's welcome cutscene as petals/hearts drift away
+            // (eliminates any dead pause where characters stand frozen after the quiz card disappears!)
+            revealStageNow();
+            startWelcomeCutscene();
             this.elIntro?.classList.add("fading-card");
-            enterWorldNow();
             window.setTimeout(() => {
               this.elIntro?.classList.add("hidden");
             }, 350);
           },
           onComplete: () => {
             this.hideIntro();
-            enterWorldNow();
+            revealStageNow();
+            startWelcomeCutscene();
           },
         });
       } else {
         this.hideIntro();
-        enterWorldNow();
+        revealStageNow();
+        startWelcomeCutscene();
       }
     }
 
     _bindEvents() {
       this.elBtnIntroOkay?.addEventListener("click", () => this._proceedFromIntroGate());
+      this.elBtnIntroSkip?.addEventListener("click", () => this.callbacks.onIntroCutsceneEnd?.(true));
+      this.elBtnIntroExplore?.addEventListener("click", () => this.callbacks.onIntroCutsceneEnd?.(false));
       this.elQuizForm?.addEventListener("submit", (e) => this._handleQuizSubmit(e));
       this.elQuizInput?.addEventListener("input", () => {
         if (this.elQuizError && this.elQuizError.textContent) {
@@ -389,6 +410,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnBall?.addEventListener("click", () => this.callbacks.onTossBall?.());
       this.elBtnSnap?.addEventListener("click", () => this.callbacks.onSnapPhoto?.());
       this.elBtnZoom?.addEventListener("click", () => this.callbacks.onToggleZoom?.());
+      this.elScissorsSlot?.addEventListener("click", () => this.callbacks.onToggleScissors?.());
 
       this.elBtnMute?.addEventListener("click", () => {
         const muted = this.audio.toggleMute();
@@ -568,6 +590,81 @@ window.PixelWorld = window.PixelWorld || {};
       this.elIntro?.classList.add("hidden");
     }
 
+    showIntroCutscene() {
+      if (!this.elIntroCutscene) return;
+      this._cancelIntroTypewriter();
+      if (this.elIntroCutsceneText) {
+        this.elIntroCutsceneText.innerHTML = "";
+        this.elIntroCutsceneText.classList.remove("fade-in");
+      }
+      this.elBtnIntroExplore?.classList.add("hidden");
+      this.elIntroCutscene.classList.remove("hidden", "bars-in");
+      window.requestAnimationFrame(() => {
+        this.elIntroCutscene?.classList.add("bars-in");
+      });
+    }
+
+    _cancelIntroTypewriter() {
+      if (this._introTypeTimer) {
+        window.clearInterval(this._introTypeTimer);
+        this._introTypeTimer = null;
+      }
+    }
+
+    setIntroCutsceneLine(speaker, text, speakerCls = "sean") {
+      if (!this.elIntroCutsceneText) return;
+      this._cancelIntroTypewriter();
+
+      const safeSpeaker = escapeHtml(speaker);
+      const fullText = String(text || "");
+      const isGirl = speakerCls === "iza";
+
+      this.elIntroCutsceneText.innerHTML = `<span class="explosion-speaker ${speakerCls}">${safeSpeaker}:</span> "<span class="intro-typed"></span>"`;
+      const typedEl = this.elIntroCutsceneText.querySelector(".intro-typed");
+      this.elIntroCutsceneText.classList.remove("fade-in");
+      void this.elIntroCutsceneText.offsetWidth;
+      this.elIntroCutsceneText.classList.add("fade-in");
+
+      let idx = 0;
+      let nonSpaceCount = 0;
+      this._introTypeTimer = window.setInterval(() => {
+        idx += 1;
+        if (typedEl) {
+          typedEl.textContent = fullText.slice(0, idx);
+        }
+        const ch = fullText[idx - 1];
+        if (ch && ch !== " ") {
+          nonSpaceCount += 1;
+          if (nonSpaceCount % 3 === 1) {
+            this.audio?.playTypeBlip?.(isGirl);
+          }
+        }
+        if (idx >= fullText.length) {
+          this._cancelIntroTypewriter();
+        }
+      }, 32);
+    }
+
+    showIntroExploreButton() {
+      this.elBtnIntroExplore?.classList.remove("hidden");
+    }
+
+    hideIntroCutscene() {
+      this._cancelIntroTypewriter();
+      this.elBtnIntroExplore?.classList.add("hidden");
+      if (this.elIntroCutsceneText) {
+        this.elIntroCutsceneText.innerHTML = "";
+        this.elIntroCutsceneText.classList.remove("fade-in");
+      }
+      if (!this.elIntroCutscene) return;
+      this.elIntroCutscene.classList.remove("bars-in");
+      window.setTimeout(() => {
+        if (!this.elIntroCutscene?.classList.contains("bars-in")) {
+          this.elIntroCutscene?.classList.add("hidden");
+        }
+      }, 380);
+    }
+
     setPaused(paused) {
       if (!this.elPause) return;
       if (paused && !this.introVisible) {
@@ -618,6 +715,84 @@ window.PixelWorld = window.PixelWorld || {};
       if (!this.elTulipCounter) return;
       this.elTulipCounter.textContent = `🌷 ${found}/${total}`;
       this.elTulipCounter.classList.toggle("complete", found >= total && total > 0);
+    }
+
+    updateTulipVisibility(isIza) {
+      if (!this.elTulipCounter) return;
+      this.elTulipCounter.style.display = isIza ? "" : "none";
+    }
+
+    updateScissorsSlot({ owned, equipped, isIza }) {
+      if (!this.elScissorsSlot) return;
+      const shouldShow = Boolean(owned && isIza);
+      this.elScissorsSlot.classList.toggle("hidden", !shouldShow);
+      this.elScissorsSlot.classList.toggle("equipped", Boolean(equipped && shouldShow));
+      this.elScissorsSlot.setAttribute("aria-pressed", equipped && shouldShow ? "true" : "false");
+      if (this.elScissorsSlotLabel) {
+        this.elScissorsSlotLabel.textContent = equipped ? "EQUIPPED" : "EQUIP";
+      }
+    }
+
+    pulseScissorsSlot() {
+      if (!this.elScissorsSlot || this.elScissorsSlot.classList.contains("hidden")) return;
+      this.elScissorsSlot.classList.remove("hint-pulse");
+      void this.elScissorsSlot.offsetWidth;
+      this.elScissorsSlot.classList.add("hint-pulse");
+    }
+
+    playScissorsObtainAnimation(onDone) {
+      // Clear any previous timers
+      this._scissorsObtainTimers.forEach((id) => window.clearTimeout(id));
+      this._scissorsObtainTimers = [];
+
+      const overlay = this.elScissorsObtain;
+      const img = this.elScissorsObtainImg;
+      const slot = this.elScissorsSlot;
+      if (!overlay || !img || !slot) {
+        onDone?.();
+        return;
+      }
+
+      // 1. Show centered celebration with glowing Magic Scissors
+      overlay.classList.remove("hidden", "flying", "fading-bg");
+      img.style.transition = "none";
+      img.style.transform = "scale(0.35)";
+      img.style.opacity = "0";
+      void img.offsetWidth;
+      img.style.transition = "";
+      img.style.transform = "scale(1)";
+      img.style.opacity = "1";
+
+      // 2. After holding at center, smoothly fly the Magic Scissors into the docked side slot
+      const flyTimer = window.setTimeout(() => {
+        // Temporarily unhide the side slot invisibly so we get its exact responsive viewport rect
+        const wasHidden = slot.classList.contains("hidden");
+        slot.style.visibility = "hidden";
+        slot.classList.remove("hidden");
+
+        const imgRect = img.getBoundingClientRect();
+        const slotRect = slot.getBoundingClientRect();
+        const dx = slotRect.left + slotRect.width / 2 - (imgRect.left + imgRect.width / 2);
+        const dy = slotRect.top + slotRect.height / 2 - (imgRect.top + imgRect.height / 2);
+        const targetScale = Math.max(0.32, Math.min(0.55, (slotRect.width * 0.62) / Math.max(1, imgRect.width)));
+
+        overlay.classList.add("flying", "fading-bg");
+        img.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${targetScale.toFixed(3)})`;
+
+        // 3. Dock cleanly into the side slot once the fly animation lands
+        const dockTimer = window.setTimeout(() => {
+          overlay.classList.add("hidden");
+          overlay.classList.remove("flying", "fading-bg");
+          img.style.transform = "";
+          img.style.opacity = "";
+          slot.style.visibility = "";
+          if (wasHidden) slot.classList.add("hidden");
+          onDone?.();
+        }, 820);
+        this._scissorsObtainTimers.push(dockTimer);
+      }, 2100);
+
+      this._scissorsObtainTimers.push(flyTimer);
     }
 
     updateSwitchButton(activeId, isCarrying) {

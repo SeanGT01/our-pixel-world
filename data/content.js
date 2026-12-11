@@ -468,28 +468,14 @@ window.SITE_CONTENT = {
     },
     {
       id: "surprise",
-      title: "Future Plans & Surprise",
+      title: "Surprise",
       shortTitle: "Surprise",
       icon: "🎁",
-      signSubtitle: "Something Special Awaits",
+      signSubtitle: "A Special Gift ♥",
       accentColor: "#c77dff",
-      promptText: "Open the Surprise",
+      promptText: "Open Surprise Gift",
       worldX: 3900,
       theme: "surprise",
-      intro: "You made it all the way to the end of the trail! Here is our bucket list — plus one secret gift box waiting below.",
-      futurePlans: [
-        { icon: "✈️", text: "A spontaneous weekend getaway somewhere cozy" },
-        { icon: "🍜", text: "Late-night food trip trying every stall we see" },
-        { icon: "🌌", text: "Stargazing on a quiet blanket with hot chocolate" },
-        { icon: "🏡", text: "A lifetime of ordinary, happy days side by side" },
-      ],
-      surpriseBox: {
-        buttonLabel: "Tap to Open Your Surprise 🎁",
-        revealedTitle: "A Real-Life Date Voucher! 🎟️💖",
-        revealedMessage:
-          "Redeemable anytime for: dinner at your favorite spot, your favorite dessert, endless piggyback rides (if you dare), and a whole day planned 100% around you. I love you so much!",
-        couponCode: "FOREVER-YOU-&-ME",
-      },
     },
   ],
 };

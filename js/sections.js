@@ -18,6 +18,7 @@ window.PixelWorld = window.PixelWorld || {};
         ...s,
         visited: false,
       }));
+      this.surpriseOpened = false;
       // Preload & pre-decode crisp pixel jar sprite for the Quotes world landmark
       this.jarImg = new Image();
       this.jarImg.decoding = "async";
@@ -44,6 +45,7 @@ window.PixelWorld = window.PixelWorld || {};
       let bestDist = Infinity;
       for (let i = 0; i < this.sections.length; i++) {
         const s = this.sections[i];
+        if (s.id === "surprise" && this.surpriseOpened) continue;
         const d = Math.abs(playerX - s.worldX);
         if (d <= CONFIG.SECTION_INTERACT_RANGE && d < bestDist) {
           best = s;
@@ -95,13 +97,20 @@ window.PixelWorld = window.PixelWorld || {};
       return this.sections.filter((s) => s.visited).length;
     }
 
+    setSurpriseOpened(opened) {
+      this.surpriseOpened = Boolean(opened);
+    }
+
     draw(ctx, cameraX, viewW, groundY, time, nearestSection) {
       for (let i = 0; i < this.sections.length; i++) {
         const sec = this.sections[i];
         const sx = Math.round(sec.worldX - cameraX);
         if (sx < -220 || sx > viewW + 220) continue;
 
-        const isNear = nearestSection && nearestSection.id === sec.id;
+        const isNear =
+          nearestSection &&
+          nearestSection.id === sec.id &&
+          !(sec.id === "surprise" && this.surpriseOpened);
         this._drawLandmark(ctx, sec, sx, groundY, time, isNear);
         this._drawSignpost(ctx, sec, sx, groundY, isNear);
 
@@ -373,7 +382,49 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.fillStyle = "#ffd166";
       ctx.fillRect(x - 42, groundY - 152, 84, 10);
 
-      // Gift box / treasure chest with ribbon
+      if (this.surpriseOpened) {
+        // Already opened gift box: lid resting beside box, soft golden glow & ribbon unfurled!
+        const glowPulse = 0.24 + Math.sin(time * 2.8) * 0.08;
+        ctx.save();
+        const grad = ctx.createRadialGradient(x, groundY - 46, 4, x, groundY - 46, 46);
+        grad.addColorStop(0, `rgba(255, 224, 130, ${glowPulse.toFixed(3)})`);
+        grad.addColorStop(1, "rgba(255, 179, 198, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, groundY - 46, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Open box base with dark hollow top rim
+        ctx.fillStyle = "#ff4d7d";
+        ctx.fillRect(x - 24, groundY - 42, 48, 42);
+        ctx.fillStyle = "#2b1636";
+        ctx.fillRect(x - 20, groundY - 42, 40, 8);
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(x - 5, groundY - 34, 10, 34);
+
+        // Lid resting tilted beside the box on the right + unraveled golden ribbon
+        ctx.save();
+        ctx.translate(x + 30, groundY - 8);
+        ctx.rotate(0.28);
+        ctx.fillStyle = "#ff7597";
+        ctx.fillRect(-20, -10, 40, 11);
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(-4, -10, 8, 11);
+        ctx.fillRect(-10, -16, 8, 6);
+        ctx.fillRect(2, -16, 8, 6);
+        ctx.restore();
+
+        // Soft floating golden sparkles rising gently from the opened gift
+        const rise = (time * 18) % 28;
+        ctx.fillStyle = "#fff8d6";
+        ctx.fillRect(x - 8, Math.round(groundY - 48 - rise), 3, 3);
+        ctx.fillStyle = "#ffb3c6";
+        ctx.fillRect(x + 6, Math.round(groundY - 58 - ((rise + 14) % 28)), 3, 3);
+        return;
+      }
+
+      // Closed wrapped gift box with golden ribbon & bow
       const bob = Math.round(Math.abs(Math.sin(time * 3)) * 3);
       ctx.fillStyle = "#ff4d7d";
       ctx.fillRect(x - 24, groundY - 46 - bob, 48, 46);
@@ -385,7 +436,7 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.fillRect(x - 16, groundY - 66 - bob, 12, 10);
       ctx.fillRect(x + 4, groundY - 66 - bob, 12, 10);
 
-      // Twinkling sparkles around chest
+      // Twinkling sparkles around closed gift box
       const sp = Math.sin(time * 6) > 0;
       ctx.fillStyle = sp ? "#fff8d6" : "#ffd166";
       ctx.fillRect(x - 36, groundY - 72, 6, 2);

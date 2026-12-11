@@ -291,6 +291,89 @@ window.PixelWorld = window.PixelWorld || {};
       this._playTone(1318.5, 0.22, "sine", 0.12, 0.01, 0.055);
     }
 
+    /** Ultra-gentle warm RPG typewriter speech pip */
+    playTypeBlip(isGirl = false) {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      const base = isGirl ? 660 : 510;
+      const jitter = (Math.random() - 0.5) * 44;
+      this._playTone(base + jitter, 0.045, "sine", 0.032, 0.004, 0);
+    }
+
+    /** Dramatic glowing light-swell & magical white explosion sound for the Surprise gift box */
+    playLightExplosion(durationSec = 8.6) {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      const total = Math.max(3.0, durationSec);
+      const peakT = total * 0.78;
+
+      // 1. Sustained low cinematic tremor rumble synced with escalating screen shake
+      const rumbleOsc = this.ctx.createOscillator();
+      const rumbleGain = this.ctx.createGain();
+      rumbleOsc.type = "triangle";
+      rumbleOsc.frequency.setValueAtTime(48, now);
+      rumbleOsc.frequency.exponentialRampToValueAtTime(112, now + peakT);
+      rumbleOsc.frequency.exponentialRampToValueAtTime(62, now + total);
+      rumbleGain.gain.setValueAtTime(0.001, now);
+      rumbleGain.gain.linearRampToValueAtTime(0.11, now + total * 0.25);
+      rumbleGain.gain.linearRampToValueAtTime(0.24, now + peakT);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + total + 0.1);
+      rumbleOsc.connect(rumbleGain);
+      rumbleGain.connect(this.masterGain);
+      rumbleOsc.start(now);
+      rumbleOsc.stop(now + total + 0.15);
+
+      // 2. Long rising filtered white-noise energy whoosh & blinding burst peak
+      const dur = total + 0.15;
+      const len = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const p = i / len;
+        const env = p < 0.78 ? Math.pow(p / 0.78, 2.3) : Math.pow(1 - (p - 0.78) / 0.22, 1.3);
+        data[i] = (Math.random() * 2 - 1) * env * 0.72;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const sweepFilter = this.ctx.createBiquadFilter();
+      sweepFilter.type = "bandpass";
+      sweepFilter.Q.setValueAtTime(1.15, now);
+      sweepFilter.frequency.setValueAtTime(220, now);
+      sweepFilter.frequency.exponentialRampToValueAtTime(3400, now + peakT);
+      sweepFilter.frequency.exponentialRampToValueAtTime(1200, now + total);
+      const noiseGain = this.ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.24, now);
+      noise.connect(sweepFilter);
+      sweepFilter.connect(noiseGain);
+      noiseGain.connect(this.masterGain);
+      noise.start(now);
+
+      // 3. Long ascending ethereal synth shimmer sweep
+      [261.63, 392.0, 523.25].forEach((baseFreq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx === 2 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.0, now + peakT);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.055, now + total * 0.35);
+        g.gain.linearRampToValueAtTime(0.105, now + peakT);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + total + 0.1);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + total + 0.15);
+      });
+
+      // 4. Sparkling white-light flash burst chime right as the blinding light fills the screen
+      const burstStart = Math.max(0.5, peakT - 0.35);
+      [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+        this._playTone(f, 1.35, "sine", 0.085, 0.03, burstStart + idx * 0.065);
+      });
+    }
+
     playSizzle() {
       if (this.muted) return;
       if (!this.unlocked) this.unlock();

@@ -335,6 +335,15 @@ window.PixelWorld = window.PixelWorld || {};
       frames: 4,
       fps: 4,
     },
+    backFireworks: {
+      src: "assets/sprites/couple_back_fireworks.png?v=1",
+      frameWidth: 256,
+      frameHeight: 264,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 2,
+      fps: 2,
+    },
   };
 
   class SpriteManager {
@@ -343,6 +352,7 @@ window.PixelWorld = window.PixelWorld || {};
         boy: this._loadImage("assets/boy.png"),
         girl: this._loadImage("assets/girl.png"),
       };
+      this.magicScissorsImg = this._loadImage("assets/sprites/magic_scissors.png?v=1");
 
       // Preload individual character sheets
       this.sheets = { boy: {}, girl: {} };
@@ -602,8 +612,8 @@ window.PixelWorld = window.PixelWorld || {};
       ctx.rotate(tilt);
       ctx.scale(flipH * scaleX, scaleY);
 
+      let frameIdx = 0;
       if (sheet) {
-        let frameIdx = 0;
         if (anim === "medicine") {
           // Choreographed Cetirizine cure: Hold pill -> Drink water -> Healing sparkles -> Cured thumbs-up!
           const mt = char.medicineElapsed || 0;
@@ -764,6 +774,71 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.fillRect(-4, -drawH * 0.63, 3, 2);
         ctx.fillRect(5, -drawH * 0.65, 3, 3);
         ctx.fillRect(10, -drawH * 0.62, 2, 2);
+      }
+
+      // Draw equipped Magic Scissors firmly held inside Iza's hand (tracking exact idle/walk/jump hand sockets!)
+      if (
+        char.id === "girl" &&
+        char.scissorsEquipped &&
+        !char.worriedAboutPartner &&
+        (char.state === STATES.IDLE || char.state === STATES.WALKING || char.state === STATES.JUMPING) &&
+        this.magicScissorsImg &&
+        this.magicScissorsImg.complete &&
+        this.magicScissorsImg.naturalWidth > 0
+      ) {
+        let handX = 15.5;
+        let handY = -49.5;
+        let handRot = 0.06;
+
+        if (anim === "walk" || anim === "jump_stride") {
+          // Exact per-frame measured hand sockets for girl_walk.png (8 frames) so scissors swing naturally with her arm
+          const walkSockets = [
+            { x: 21.0, y: -54.5, r: 0.18 },
+            { x: 16.0, y: -54.5, r: 0.11 },
+            { x: 15.5, y: -54.5, r: 0.09 },
+            { x: 13.0, y: -54.5, r: 0.03 },
+            { x: 0.5,  y: -54.0, r: -0.14 },
+            { x: 3.0,  y: -53.5, r: -0.09 },
+            { x: 1.5,  y: -53.5, r: -0.12 },
+            { x: -4.5, y: -53.5, r: -0.22 },
+          ];
+          const wIdx = Math.max(0, frameIdx) % walkSockets.length;
+          const sock = walkSockets[wIdx];
+          handX = sock.x;
+          handY = sock.y;
+          handRot = sock.r;
+        } else if (char.state === STATES.JUMPING) {
+          handX = 17.5;
+          handY = -54.0;
+          handRot = -0.12;
+        } else {
+          // Subtle natural hand breathing micro-motion (staying solidly attached to her hand!)
+          handY = -49.5 + Math.sin(time * 2.6 + 1.3) * 0.6;
+          handRot = 0.08 + Math.sin(time * 2.6 + 1.3) * 0.025;
+        }
+
+        const scSize = 27;
+        ctx.save();
+        ctx.translate(handX, handY);
+        ctx.rotate(handRot);
+        // Anchor the scissors' pink finger-ring handle directly inside her palm
+        ctx.drawImage(this.magicScissorsImg, -scSize * 0.27, -scSize * 0.73, scSize, scSize);
+
+        // Crisp pixel-art fingers wrapped over the scissors handle in Iza's exact skin tone (#f9c4aa)
+        ctx.fillStyle = "#3a1e1a";
+        ctx.fillRect(-3, -2, 7, 5);
+        ctx.fillStyle = "#f9c4aa";
+        ctx.fillRect(-2, -1, 5, 3);
+        ctx.fillStyle = "#d99b82";
+        ctx.fillRect(-2, 1, 5, 1);
+
+        // Subtle enchanted glint near the golden blade tips
+        if (Math.sin(time * 7.5) > 0.45) {
+          ctx.fillStyle = "#fff8d6";
+          ctx.fillRect(12, -16, 4, 2);
+          ctx.fillRect(13, -17, 2, 4);
+        }
+        ctx.restore();
       }
 
       ctx.restore();

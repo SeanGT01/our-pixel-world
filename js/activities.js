@@ -10,14 +10,15 @@ window.PixelWorld = window.PixelWorld || {};
 (function (PW) {
   const { CONFIG } = PW;
 
-  // 7 Hidden Pixel Tulips along the trail (some floating high for jumps / piggyback!)
+  // 8 Hidden Pixel Tulips scattered across the trail (ONLY visible & collectible by Iza!)
   const TULIP_SPOTS = [
     { x: 455, yOff: 22, color: "#ff7597", hi: "#ffd6e5" },
-    { x: 1065, yOff: 142, color: "#c77dff", hi: "#f3d5ff" },
-    { x: 1860, yOff: 24, color: "#ff4d7d", hi: "#ffb3c6" },
-    { x: 2170, yOff: 152, color: "#ffd166", hi: "#fff8d6" },
+    { x: 1065, yOff: 132, color: "#c77dff", hi: "#f3d5ff" },
+    { x: 1455, yOff: 22, color: "#ffd166", hi: "#fff8d6" },
+    { x: 1905, yOff: 24, color: "#ff4d7d", hi: "#ffb3c6" },
+    { x: 2265, yOff: 136, color: "#ffd166", hi: "#fff8d6" },
     { x: 2945, yOff: 22, color: "#ff8fab", hi: "#ffe5ec" },
-    { x: 3490, yOff: 146, color: "#c77dff", hi: "#f3d5ff" },
+    { x: 3440, yOff: 134, color: "#c77dff", hi: "#f3d5ff" },
     { x: 4135, yOff: 24, color: "#ff4d7d", hi: "#ffd6e5" },
   ];
 
@@ -239,22 +240,19 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     update(dt, groundY, couple, dogs, callbacks = {}) {
-      // 1. Check Hidden Pixel Tulip pickups against active character (and partner when carrying or holding hands!)
+      // 1. Check Hidden Pixel Tulip pickups — ONLY Iza can see and collect the 8 tulips!
       const active = couple.getActiveCharacter();
-      const checkChars = couple.isCarrying() || couple.followMode ? [couple.boy, couple.girl] : [active];
-
-      for (let i = 0; i < this.tulips.length; i++) {
-        const t = this.tulips[i];
-        if (t.collected) continue;
-        const ty = groundY - t.yOff - 14;
-
-        for (let c = 0; c < checkChars.length; c++) {
-          const ch = checkChars[c];
-          const charCx = ch.x;
-          const charCy = ch.y - ch.hitboxH * 0.5;
+      if (active && active.id === "girl") {
+        const ch = couple.girl;
+        const charCx = ch.x;
+        const charCy = ch.y - ch.hitboxH * 0.5;
+        for (let i = 0; i < this.tulips.length; i++) {
+          const t = this.tulips[i];
+          if (t.collected) continue;
+          const ty = groundY - t.yOff - 14;
           const dx = Math.abs(charCx - t.x);
           const dy = Math.abs(charCy - ty);
-          if (dx <= 38 && dy <= ch.hitboxH * 0.55 + 20) {
+          if (dx <= 40 && dy <= ch.hitboxH * 0.55 + 22) {
             t.collected = true;
             const prog = this.getTulipProgress();
             this.audio?.playTulipCollect?.();
@@ -272,7 +270,6 @@ window.PixelWorld = window.PixelWorld || {};
               this.allTulipsRewarded = true;
               callbacks.onAllTulipsFound?.(ch.x, groundY);
             }
-            break;
           }
         }
       }
@@ -768,47 +765,49 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    /** Draw uncollected glowing Pixel Tulips & active bouncy Tennis Ball */
-    drawCollectiblesAndBall(ctx, cameraX, viewW, groundY, time) {
-      // Hidden glowing pixel tulips
-      for (let i = 0; i < this.tulips.length; i++) {
-        const t = this.tulips[i];
-        if (t.collected) continue;
-        const sx = Math.round(t.x - cameraX);
-        if (sx < -40 || sx > viewW + 40) continue;
-        const bob = Math.sin(time * 3.6 + t.phase) * 4.5;
-        const cy = Math.round(groundY - t.yOff - 14 + bob);
+    /** Draw uncollected glowing Pixel Tulips (only visible to Iza!) & active bouncy Tennis Ball */
+    drawCollectiblesAndBall(ctx, cameraX, viewW, groundY, time, showTulips = true) {
+      // Hidden glowing pixel tulips (only rendered when controlling Iza!)
+      if (showTulips) {
+        for (let i = 0; i < this.tulips.length; i++) {
+          const t = this.tulips[i];
+          if (t.collected) continue;
+          const sx = Math.round(t.x - cameraX);
+          if (sx < -40 || sx > viewW + 40) continue;
+          const bob = Math.sin(time * 3.6 + t.phase) * 4.5;
+          const cy = Math.round(groundY - t.yOff - 14 + bob);
 
-        // Soft magical glow aura
-        ctx.save();
-        const glow = ctx.createRadialGradient(sx, cy, 2, sx, cy, 22);
-        glow.addColorStop(0, "rgba(255, 214, 102, 0.45)");
-        glow.addColorStop(1, "rgba(255, 117, 151, 0)");
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(sx, cy, 22, 0, Math.PI * 2);
-        ctx.fill();
+          // Soft magical glow aura
+          ctx.save();
+          const glow = ctx.createRadialGradient(sx, cy, 2, sx, cy, 22);
+          glow.addColorStop(0, "rgba(255, 214, 102, 0.45)");
+          glow.addColorStop(1, "rgba(255, 117, 151, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(sx, cy, 22, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Crisp pixel tulip icon
-        ctx.fillStyle = "#52b788";
-        ctx.fillRect(sx - 1, cy + 2, 3, 10);
-        ctx.fillRect(sx - 5, cy + 5, 4, 3);
-        ctx.fillRect(sx + 2, cy + 6, 4, 3);
-        ctx.fillStyle = t.color;
-        ctx.fillRect(sx - 6, cy - 7, 13, 10);
-        ctx.fillRect(sx - 7, cy - 10, 4, 5);
-        ctx.fillRect(sx - 2, cy - 11, 5, 6);
-        ctx.fillRect(sx + 4, cy - 10, 4, 5);
-        ctx.fillStyle = t.hi;
-        ctx.fillRect(sx - 2, cy - 8, 3, 5);
+          // Crisp pixel tulip icon
+          ctx.fillStyle = "#52b788";
+          ctx.fillRect(sx - 1, cy + 2, 3, 10);
+          ctx.fillRect(sx - 5, cy + 5, 4, 3);
+          ctx.fillRect(sx + 2, cy + 6, 4, 3);
+          ctx.fillStyle = t.color;
+          ctx.fillRect(sx - 6, cy - 7, 13, 10);
+          ctx.fillRect(sx - 7, cy - 10, 4, 5);
+          ctx.fillRect(sx - 2, cy - 11, 5, 6);
+          ctx.fillRect(sx + 4, cy - 10, 4, 5);
+          ctx.fillStyle = t.hi;
+          ctx.fillRect(sx - 2, cy - 8, 3, 5);
 
-        // Tiny twinkling sparkle beside tulip
-        if (Math.sin(time * 6 + t.phase) > 0.25) {
-          ctx.fillStyle = "#fff8d6";
-          ctx.fillRect(sx + 8, cy - 12, 4, 2);
-          ctx.fillRect(sx + 9, cy - 13, 2, 4);
+          // Tiny twinkling sparkle beside tulip
+          if (Math.sin(time * 6 + t.phase) > 0.25) {
+            ctx.fillStyle = "#fff8d6";
+            ctx.fillRect(sx + 8, cy - 12, 4, 2);
+            ctx.fillRect(sx + 9, cy - 13, 2, 4);
+          }
+          ctx.restore();
         }
-        ctx.restore();
       }
 
       // Active round pixel-art tennis ball (hide separate floating ball when dog uses her biting-ball sprite!)

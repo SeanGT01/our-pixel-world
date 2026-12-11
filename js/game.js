@@ -23,6 +23,7 @@ window.PixelWorld = window.PixelWorld || {};
     WorldActivities,
     WorldRenderer,
     SectionManager,
+    SurpriseCutscene,
     UIManager,
   } = PW;
 
@@ -50,6 +51,17 @@ window.PixelWorld = window.PixelWorld || {};
       this.time = 0;
       this.lastFrameTs = 0;
       this.paused = false;
+      this._introWarmFrames = 0;
+
+      // Surprise Gift Box, Magic Scissors & Cutscene state
+      this.hasMagicScissors = false;
+      this.scissorsEquipped = false;
+      this.surpriseOpened = false;
+      this.boxOpenAnim = null; // { timer, duration, boxX, boxY, lastLineIdx }
+      this.obtainAnimActive = false;
+      this.introCutscene = null; // { timer, stage, boyStartX, boyTargetX }
+      this.introCutsceneStaging = false;
+      this.elExplosionSubtitle = document.getElementById("explosion-subtitle");
 
       // Subsystems
       this.audio = new AudioManager();
@@ -68,6 +80,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.skyMagic = SkyMagicSystem ? new SkyMagicSystem(this.audio, this.particles, this.content, savedWeather) : null;
       this.activities = WorldActivities ? new WorldActivities(this.content, this.audio, this.particles) : null;
       this.sections = new SectionManager(this.content);
+      this.cutscene = SurpriseCutscene ? new SurpriseCutscene(this.audio, this.sprites, this.world) : null;
       this.bench = new ParkBench(CONFIG.BENCH_X);
       this.swing = FairySwing ? new FairySwing(CONFIG.SWING_X) : null;
       this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
@@ -107,6 +120,9 @@ window.PixelWorld = window.PixelWorld || {};
         : [];
 
       this.ui = new UIManager(this.content, this.audio, {
+        onIntroWorldReveal: () => this._prepareIntroCutsceneStage(),
+        onIntroCutsceneStart: () => this._startIntroCutscene(),
+        onIntroCutsceneEnd: (skipped) => this._finishIntroCutscene(skipped),
         onStart: () => {
           this.audio.unlock();
           this.particles.spawnHearts(
@@ -165,6 +181,7 @@ window.PixelWorld = window.PixelWorld || {};
         onToggleFollow: () => this._handleToggleFollow(),
         onTossBall: () => this._handleTossBall(),
         onToggleZoom: () => this._handleToggleZoom(),
+        onToggleScissors: () => this._handleToggleScissors(),
         onModalToggle: (isOpen) => {
           if (isOpen) this.input.resetAll();
         },
@@ -198,6 +215,9 @@ window.PixelWorld = window.PixelWorld || {};
         const prog = this.activities.getTulipProgress();
         this.ui.updateTulipCounter(prog.found, prog.total);
       }
+      const startsAsIza = this.couple.getActiveCharacter().id === "girl";
+      this.ui.updateTulipVisibility(startsAsIza);
+      this.ui.updateScissorsSlot({ owned: false, equipped: false, isIza: startsAsIza });
       this._resizeCanvas();
       this._bindLifecycleEvents();
 
@@ -266,22 +286,48 @@ window.PixelWorld = window.PixelWorld || {};
         window.visualViewport.addEventListener("resize", () => this._resizeCanvas());
       }
 
+      // Once all sprites finish loading during the intro quiz, run 1 silent GPU warm-up render
+      // so zero textures upload cold when the celebration burst reveals the world!
+      window.addEventListener("load", () => {
+        if (this.ui.introVisible && !this.ui.quizUnlocked) {
+          this._introWarmFrames = 0;
+        }
+      });
+
       // Pause cleanly when the tab loses focus or visibility changes
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
+        if (document.hidden && !this.cutscene?.active && !this.boxOpenAnim && !this.introCutscene) {
           this._setPaused(true);
         }
       });
       window.addEventListener("blur", () => {
         this.input.resetAll();
-        if (!this.ui.introVisible) {
+        if (
+          !this.ui.introVisible &&
+          !this.cutscene?.active &&
+          !this.boxOpenAnim &&
+          !this.obtainAnimActive &&
+          !this.introCutscene &&
+          !this.introCutsceneStaging
+        ) {
           this._setPaused(true);
         }
       });
 
       // Click / tap on Shooting Stars, Cloud, Chope, Panda, Takoyaki Stall, Arcade, or Lantern Pier!
       this.canvas.addEventListener("pointerdown", (e) => {
-        if (this.ui.introVisible || this.ui.modalOpen || this.paused) return;
+        if (
+          this.ui.introVisible ||
+          this.ui.modalOpen ||
+          this.paused ||
+          this.obtainAnimActive ||
+          this.boxOpenAnim ||
+          this.introCutscene ||
+          this.introCutsceneStaging ||
+          this.cutscene?.active
+        ) {
+          return;
+        }
         const rect = this.canvas.getBoundingClientRect();
         const sx = (e.clientX - rect.left) / (this.zoom || 1);
         const sy = (e.clientY - rect.top) / (this.zoom || 1);
@@ -407,14 +453,52 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _handleSwitchChar() {
-      if (this.ui.modalOpen || this.ui.introVisible) return;
+      if (this.ui.modalOpen || this.ui.introVisible || this.obtainAnimActive || this.boxOpenAnim || this.cutscene?.active) {
+        return;
+      }
       const switched = this.couple.toggleControlledCharacter();
       if (switched) {
-        const label = switched === "girl" ? (this.content.herName || "Girl") : (this.content.hisName || "Boy");
+        const isIza = switched === "girl";
+        if (!isIza) {
+          this.scissorsEquipped = false;
+          this.couple.girl.scissorsEquipped = false;
+        }
+        this.ui.updateTulipVisibility(isIza);
+        this.ui.updateScissorsSlot({
+          owned: this.hasMagicScissors && !this.surpriseOpened,
+          equipped: this.scissorsEquipped,
+          isIza,
+        });
+        const label = isIza ? (this.content.herName || "Iza") : (this.content.hisName || "Sean");
         this.ui.showBanner(`Now controlling ${label}! ♥`, 1800);
         this.audio.playOpen();
       } else {
         this.ui.showBanner("Finish the current moment first! ♥", 1600);
+      }
+    }
+
+    _handleToggleScissors() {
+      if (this.ui.modalOpen || this.ui.introVisible || this.obtainAnimActive || this.boxOpenAnim || this.cutscene?.active) {
+        return;
+      }
+      if (!this.hasMagicScissors || this.surpriseOpened) return;
+      const active = this.couple.getActiveCharacter();
+      if (!active || active.id !== "girl") return;
+
+      this.audio.unlock();
+      this.audio.playOpen?.();
+      this.scissorsEquipped = !this.scissorsEquipped;
+      this.couple.girl.scissorsEquipped = this.scissorsEquipped;
+      this.ui.updateScissorsSlot({
+        owned: true,
+        equipped: this.scissorsEquipped,
+        isIza: true,
+      });
+      if (this.scissorsEquipped) {
+        this.particles.spawnSparkles(active.x, active.top + 36, 10, "#ffd166");
+        this.ui.showBanner("✂️ Magic Scissors equipped! Go open the Surprise gift ♥", 2800);
+      } else {
+        this.ui.showBanner("Magic Scissors unequipped.", 1800);
       }
     }
 
@@ -578,8 +662,41 @@ window.PixelWorld = window.PixelWorld || {};
     _openSection(section) {
       if (!section) return;
 
-      // Restrict Iza-only sections (such as the Quotes Jar) when controlling Sean
       const active = this.couple.getActiveCharacter();
+
+      // Special Surprise Gift Box quest logic (Iza + Magic Scissors -> Fullscreen Cutscene)
+      if (section.id === "surprise") {
+        if (this.surpriseOpened || this.boxOpenAnim || this.cutscene?.active) {
+          return;
+        }
+        if (active && active.id !== "girl") {
+          this.audio.playWrong?.();
+          this.particles.spawnFloatingText(
+            active.x,
+            active.top - 26,
+            "Only Iza can open this",
+            "#ffd166"
+          );
+          return;
+        }
+        if (!this.scissorsEquipped) {
+          this.audio.playWrong?.();
+          this.particles.spawnFloatingText(
+            active.x,
+            active.top - 26,
+            "You need something to open this",
+            "#ffb3c6"
+          );
+          if (this.hasMagicScissors) {
+            this.ui.pulseScissorsSlot();
+          }
+          return;
+        }
+        this._startSurpriseBoxOpening(section);
+        return;
+      }
+
+      // Restrict Iza-only sections (such as the Quotes Jar) when controlling Sean
       if (section.izaOnly && active && active.id === "boy") {
         this.audio.playWrong?.();
         this.particles.spawnFloatingText(
@@ -600,12 +717,521 @@ window.PixelWorld = window.PixelWorld || {};
       this.ui.openSectionModal(section);
     }
 
+    _startSurpriseBoxOpening(section) {
+      if (
+        this.surpriseOpened ||
+        this.boxOpenAnim ||
+        this.cutscene?.active ||
+        this.couple.isInteracting() ||
+        this.couple.isCarrying() ||
+        this.couple.isActiveSitting() ||
+        this.couple.isActiveSwinging() ||
+        this.couple.isActiveEating() ||
+        this.couple.isActiveTakingMedicine()
+      ) {
+        return;
+      }
+
+      this.audio.unlock();
+      this.surpriseOpened = true;
+      this.sections.setSurpriseOpened(true);
+
+      const firstVisit = this.sections.markVisited(section.id);
+      if (firstVisit) {
+        this.ui.refreshMinimapVisited(this.sections.sections);
+      }
+
+      this.scissorsEquipped = false;
+      this.couple.girl.scissorsEquipped = false;
+      this.ui.updateScissorsSlot({ owned: false, equipped: false, isIza: false });
+      this.ui.hideBanner();
+      this.input.resetAll();
+
+      // Stop movement calmly facing the gift box, with Sean nearby & Iza gasping at the sudden light
+      const boy = this.couple.boy;
+      const girl = this.couple.girl;
+      if (Math.abs(boy.x - section.worldX) > 210) {
+        boy.x = section.worldX - 88;
+      }
+      boy.vx = 0;
+      boy.vy = 0;
+      boy.y = this.groundY;
+      boy.state = PW.STATES.IDLE;
+      boy.facing = girl.x >= boy.x ? 1 : -1;
+
+      girl.vx = 0;
+      girl.vy = 0;
+      girl.y = this.groundY;
+      girl.state = PW.STATES.IDLE;
+      girl.facing = section.worldX >= girl.x ? 1 : -1;
+      girl.worriedAboutPartner = true;
+      girl.worriedElapsed = 0;
+
+      document.body.classList.add("cutscene-active");
+      this.audio.playLightExplosion?.(8.6);
+      this.audio.playSurprise?.();
+      this.particles.spawnSparkles(section.worldX, this.groundY - 44, 24, "#ffd166");
+      this.particles.spawnHearts(section.worldX, this.groundY - 56, 14, true);
+
+      if (this.elExplosionSubtitle) {
+        this.elExplosionSubtitle.innerHTML = "";
+        this.elExplosionSubtitle.classList.add("hidden");
+        this.elExplosionSubtitle.classList.remove("on-light", "fade-in");
+      }
+
+      this.boxOpenAnim = {
+        timer: 0,
+        duration: 8.6,
+        boxX: section.worldX,
+        boxY: this.groundY - 40,
+        lastLineIdx: -1,
+      };
+    }
+
+    _prepareIntroCutsceneStage() {
+      this.introCutsceneStaging = true;
+      document.body.classList.add("intro-cutscene-active");
+      this.input.resetAll();
+
+      // Stage Sean & Iza at the exact Starting Meadow spot (Sean steps gently toward Iza as she arrives)
+      const boy = this.couple.boy;
+      const girl = this.couple.girl;
+      girl.x = CONFIG.GIRL_START_X;
+      girl.y = this.groundY;
+      girl.vx = 0;
+      girl.vy = 0;
+      girl.facing = 1;
+      girl.state = PW.STATES.IDLE;
+      girl.onGround = true;
+
+      boy.x = CONFIG.BOY_START_X + 52;
+      boy.y = this.groundY;
+      boy.vx = 0;
+      boy.vy = 0;
+      boy.facing = -1;
+      boy.state = PW.STATES.IDLE;
+      boy.onGround = true;
+
+      this.cameraX = (girl.x + CONFIG.BOY_START_X) * 0.5 - this.viewW * 0.5;
+      this._clampCamera();
+    }
+
+    _startIntroCutscene() {
+      this.introCutsceneStaging = false;
+      if (this.paused) {
+        this._setPaused(false);
+      }
+      this.audio.unlock();
+      document.body.classList.add("intro-cutscene-active");
+      this.input.resetAll();
+
+      const boy = this.couple.boy;
+      const girl = this.couple.girl;
+      girl.x = CONFIG.GIRL_START_X;
+      girl.y = this.groundY;
+      girl.facing = 1;
+      girl.state = PW.STATES.IDLE;
+
+      this.introCutscene = {
+        timer: 0,
+        stage: 0,
+        cloudGreeted: false,
+        cloudArrived: false,
+        hugStarted: false,
+        hugEnded: false,
+        breezeTimer: 0,
+        boyStartX: boy.x,
+        boyTargetX: CONFIG.BOY_START_X,
+      };
+      this.ui.showIntroCutscene();
+    }
+
+    _finishIntroCutscene(skipped = false) {
+      if (!this.introCutscene && !this.introCutsceneStaging) return;
+      this.introCutscene = null;
+      this.introCutsceneStaging = false;
+
+      document.body.classList.remove("intro-cutscene-active");
+      this.ui.hideIntroCutscene();
+      this.input.resetAll();
+
+      // Cleanly clear any active intro welcome hug state
+      this.couple.interactionKind = null;
+      this.couple.interactionTimer = 0;
+      this.couple.interactionElapsed = 0;
+
+      const boy = this.couple.boy;
+      const girl = this.couple.girl;
+      boy.x = CONFIG.BOY_START_X;
+      boy.y = this.groundY;
+      boy.vx = 0;
+      boy.vy = 0;
+      boy.facing = -1;
+      boy.state = PW.STATES.IDLE;
+      boy.interactionType = null;
+      boy.onGround = true;
+
+      girl.x = CONFIG.GIRL_START_X;
+      girl.y = this.groundY;
+      girl.vx = 0;
+      girl.vy = 0;
+      girl.facing = 1;
+      girl.state = PW.STATES.IDLE;
+      girl.interactionType = null;
+      girl.onGround = true;
+
+      this.audio.unlock();
+      this.audio.playOpen?.();
+      this.particles.spawnHearts(
+        (boy.x + girl.x) * 0.5,
+        this.groundY - 124,
+        skipped ? 8 : 14,
+        !skipped
+      );
+      this.ui.showBanner("Walk right to explore, or jump onto his back for a piggyback ride! ♥", 4200);
+    }
+
+    _finishSurpriseCutscene() {
+      document.body.classList.remove("cutscene-active");
+
+      const boxX = 3900;
+      const boy = this.couple.boy;
+      const girl = this.couple.girl;
+      boy.x = boxX - 58;
+      boy.y = this.groundY;
+      boy.vx = 0;
+      boy.vy = 0;
+      boy.facing = 1;
+      boy.state = PW.STATES.IDLE;
+      boy.onGround = true;
+
+      girl.x = boxX + 58;
+      girl.y = this.groundY;
+      girl.vx = 0;
+      girl.vy = 0;
+      girl.facing = -1;
+      girl.state = PW.STATES.IDLE;
+      girl.onGround = true;
+      girl.scissorsEquipped = false;
+      girl.worriedAboutPartner = false;
+      girl.worriedElapsed = 0;
+
+      this.cameraX = boxX - this.viewW * 0.5;
+      this._clampCamera();
+      this.input.resetAll();
+
+      const isIza = this.couple.getActiveCharacter().id === "girl";
+      this.ui.updateScissorsSlot({ owned: false, equipped: false, isIza });
+      this.ui.updateTulipVisibility(isIza);
+      this.particles.spawnHearts(boxX, this.groundY - 120, 12, false);
+      this.ui.showBanner("♥ Our Surprise gift has been opened ♥", 4200);
+    }
+
     _clampCamera() {
       const maxCam = Math.max(0, CONFIG.WORLD_WIDTH - this.viewW);
       this.cameraX = Math.max(0, Math.min(maxCam, this.cameraX));
     }
 
     _update(dt) {
+      // During fullscreen cutscene, let SurpriseCutscene own its own animation loop
+      if (this.cutscene && this.cutscene.active) {
+        this.input.endFrame();
+        return;
+      }
+
+      // During the brief petal/heart celebration reveal right before Sean starts talking
+      if (this.introCutsceneStaging && !this.introCutscene) {
+        this.couple.boy.updateTimers(dt);
+        this.couple.girl.updateTimers(dt);
+        this.cat.update(dt, this.couple.girl, false, this.bench.worldX);
+        this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
+        this.particles.update(dt, this.viewH, this.groundHeight);
+        this.input.endFrame();
+        return;
+      }
+
+      // In-world Intro Welcome Cutscene right at the Starting Meadow
+      if (this.introCutscene) {
+        if (this.input.mutePressed) {
+          const muted = this.audio.toggleMute();
+          this.ui.updateMuteButton(muted);
+        }
+        if (this.input.escapePressed) {
+          this.input.endFrame();
+          this._finishIntroCutscene(true);
+          return;
+        }
+
+        const ic = this.introCutscene;
+        ic.timer += dt;
+        const t = ic.timer;
+        const boy = this.couple.boy;
+        const girl = this.couple.girl;
+        const his = this.content.hisName || "Sean";
+        const her = this.content.herName || "Iza";
+        const hugX = CONFIG.GIRL_START_X + 58; // Cozy embrace spot right beside Iza
+
+        // Gentle gravity for Iza's excited little reaction hop
+        if (!girl.onGround || girl.vy < 0) {
+          girl.vy += 1280 * dt;
+          girl.y += girl.vy * dt;
+          if (girl.y >= this.groundY) {
+            girl.y = this.groundY;
+            girl.vy = 0;
+            girl.onGround = true;
+            girl.landingSquash = 0.14;
+          }
+        }
+
+        // Character movement & welcome hug choreography across the Starting Meadow
+        if (t < 1.05) {
+          // 0.00s .. 1.05s: Sean walks gently closer to greet Iza
+          const u = Math.min(1, t / 1.05);
+          const ease = 1 - Math.pow(1 - u, 2.2);
+          boy.x = ic.boyStartX + (ic.boyTargetX - ic.boyStartX) * ease;
+          boy.facing = -1;
+          boy.state = PW.STATES.WALKING;
+          girl.facing = 1;
+          girl.state = girl.onGround ? PW.STATES.IDLE : PW.STATES.JUMPING;
+        } else if (t < 7.25) {
+          // 1.05s .. 7.25s: Sean & Iza stand warmly facing each other as they talk & Cloud visits!
+          boy.x = ic.boyTargetX;
+          boy.facing = -1;
+          boy.state = PW.STATES.IDLE;
+          girl.facing = 1;
+          girl.state = girl.onGround ? PW.STATES.IDLE : PW.STATES.JUMPING;
+        } else if (t < 7.95) {
+          // 7.25s .. 7.95s: Sean walks right up to Iza for a warm welcome hug!
+          const u = Math.min(1, (t - 7.25) / 0.70);
+          const ease = 1 - Math.pow(1 - u, 2.0);
+          boy.x = ic.boyTargetX + (hugX - ic.boyTargetX) * ease;
+          boy.facing = -1;
+          boy.state = PW.STATES.WALKING;
+          girl.facing = 1;
+          girl.state = PW.STATES.IDLE;
+        } else if (t < 10.65) {
+          // 7.95s .. 10.65s: Unified Warm Welcome Hug! (couple_hug.png)
+          if (!ic.hugStarted) {
+            ic.hugStarted = true;
+            boy.x = hugX;
+            this.couple.interactionKind = "hug";
+            this.couple.interactionTimer = 2.75;
+            this.couple.interactionElapsed = 0;
+            this.couple.interactionCenterX = (boy.x + girl.x) * 0.5;
+            this.couple.interactionBoyOnLeft = false;
+            boy.state = PW.STATES.INTERACTING;
+            boy.interactionType = "hug";
+            girl.state = PW.STATES.INTERACTING;
+            girl.interactionType = "hug";
+            this.audio.playHug?.();
+            this.particles.spawnHearts(this.couple.interactionCenterX, this.groundY - 134, 12, true);
+          }
+          this.couple.interactionElapsed += dt;
+          if (Math.random() < dt * 2.2) {
+            this.particles.spawnHearts(this.couple.interactionCenterX, this.groundY - 128, 1, false);
+          }
+        } else if (t < 11.45) {
+          // 10.65s .. 11.45s: Gently release hug and step back to Starting Meadow spot
+          if (!ic.hugEnded) {
+            ic.hugEnded = true;
+            this.couple.interactionKind = null;
+            this.couple.interactionTimer = 0;
+            this.couple.interactionElapsed = 0;
+            boy.interactionType = null;
+            girl.interactionType = null;
+            boy.state = PW.STATES.WALKING;
+            girl.state = PW.STATES.IDLE;
+          }
+          const u = Math.min(1, (t - 10.65) / 0.80);
+          const ease = 1 - Math.pow(1 - u, 2.0);
+          boy.x = hugX + (ic.boyTargetX - hugX) * ease;
+          boy.facing = 1;
+          boy.state = PW.STATES.WALKING;
+          girl.facing = 1;
+          girl.state = PW.STATES.IDLE;
+        } else {
+          boy.x = ic.boyTargetX;
+          boy.facing = -1;
+          boy.state = PW.STATES.IDLE;
+          girl.facing = 1;
+          girl.state = PW.STATES.IDLE;
+        }
+
+        boy.updateTimers(dt);
+        girl.updateTimers(dt);
+
+        // Cloud trots happily over to Iza's feet at 2.4s to welcome her with a cute "Meow~ ♥"!
+        const catGoalX = CONFIG.GIRL_START_X - 56;
+        if (t >= 2.4 && !ic.cloudArrived) {
+          const dx = catGoalX - this.cat.x;
+          if (Math.abs(dx) > 6) {
+            this.cat.facing = dx > 0 ? 1 : -1;
+            this.cat.state = "WALK";
+            this.cat.x += Math.sign(dx) * Math.min(Math.abs(dx), 145 * dt);
+            this.cat.animTime += dt;
+          } else {
+            ic.cloudArrived = true;
+            this.cat.x = catGoalX;
+            this.cat.facing = 1;
+            this.cat.state = "SIT";
+            this.cat.vy = -180; // Cute excited kitty hop!
+            this.cat.animTime = 0;
+            if (!ic.cloudGreeted) {
+              ic.cloudGreeted = true;
+              this.audio.playMeow?.();
+              this.particles.spawnFloatingText(this.cat.x, this.groundY - 76, "Meow~ ♥", "#ffd6e5");
+              this.particles.spawnHearts(this.cat.x, this.groundY - 64, 4, false);
+            }
+          }
+          // Apply gentle kitty hop gravity
+          if (this.cat.y < this.groundY || this.cat.vy < 0) {
+            this.cat.vy += 1200 * dt;
+            this.cat.y += this.cat.vy * dt;
+            if (this.cat.y >= this.groundY) {
+              this.cat.y = this.groundY;
+              this.cat.vy = 0;
+            }
+          }
+        } else {
+          this.cat.update(dt, girl, false, this.bench.worldX);
+        }
+
+        const midX = (boy.x + girl.x) * 0.5;
+
+        // Beat 1 (0.90s): Sean's warm welcome greeting
+        if (ic.stage === 0 && t >= 0.90) {
+          ic.stage = 1;
+          this.ui.setIntroCutsceneLine(his, "Hi Baby, it seems you've figured out how to come here ♥", "sean");
+          this.audio.playHeart?.();
+          boy.catReactTimer = 3.0;
+          this.particles.spawnHearts(midX, this.groundY - 126, 7, false);
+        }
+
+        // Beat 2 (4.35s): Iza's happy hop & sweet surprised reply
+        if (ic.stage === 1 && t >= 4.35) {
+          ic.stage = 2;
+          girl.vy = -245;
+          girl.onGround = false;
+          girl.catReactTimer = 3.2;
+          this.ui.setIntroCutsceneLine(her, "Wait... you made all of this for me?", "iza");
+          this.audio.playOpen?.();
+          this.particles.spawnHearts(girl.x, this.groundY - 134, 6, false);
+        }
+
+        // Beat 3 (8.05s): Sean speaks warmly during their welcome hug
+        if (ic.stage === 2 && t >= 8.05) {
+          ic.stage = 3;
+          this.ui.setIntroCutsceneLine(his, "I hope you enjoy this world I've made for you.", "sean");
+        }
+
+        // Beat 4 (11.20s): Heartfelt teaser hint about the trail & Surprise + golden sakura breeze
+        if (ic.stage === 3 && t >= 11.20) {
+          ic.stage = 4;
+          boy.catReactTimer = 4.2;
+          girl.catReactTimer = 4.2;
+          this.ui.setIntroCutsceneLine(
+            his,
+            "Every spot along this trail holds a little piece of us — don't miss the surprise at the end ♥",
+            "sean"
+          );
+          this.audio.playHeart?.();
+          this.particles.spawnSparkles(midX + 60, this.groundY - 110, 16, "#ffd166");
+          this.particles.spawnHearts(midX, this.groundY - 134, 10, true);
+        }
+
+        // Beat 5 (13.40s): Reveal the glowing "✨ Explore ♥" button
+        if (ic.stage === 4 && t >= 13.40) {
+          ic.stage = 5;
+          this.ui.showIntroExploreButton();
+        }
+
+        // Soft celebratory sakura breeze drifting gently across the Starting Meadow
+        ic.breezeTimer -= dt;
+        if (ic.breezeTimer <= 0 && t >= 0.8) {
+          ic.breezeTimer = t >= 10.8 ? 0.22 : 0.48;
+          this.particles.spawnSparkles(
+            this.cameraX + Math.random() * this.viewW,
+            this.groundY - 80 - Math.random() * 140,
+            1,
+            Math.random() < 0.65 ? "#ffb3c6" : "#ffd166"
+          );
+        }
+
+        // Gentle cinematic camera ease-in (glides softly slightly right on the teaser line!)
+        const camLead = t >= 11.2 ? 32 : 0;
+        const targetCam = midX + camLead - this.viewW * 0.5;
+        this.cameraX += (targetCam - this.cameraX) * (1 - Math.exp(-3.8 * dt));
+        this._clampCamera();
+
+        for (let i = 0; i < this.dogs.length; i++) {
+          this.dogs[i].update(dt, this.cameraX, this.viewW);
+        }
+        this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
+        this.particles.update(dt, this.viewH, this.groundHeight);
+        this.input.endFrame();
+        return;
+      }
+
+      // During gift-box circular light expansion & screen shake before cutscene
+      if (this.boxOpenAnim) {
+        this.boxOpenAnim.timer += dt;
+        const t = this.boxOpenAnim.timer;
+        const p = Math.min(1, t / this.boxOpenAnim.duration);
+
+        // Update middle-bottom subtitle conversation between Iza & Sean (no dialogue box!)
+        if (this.elExplosionSubtitle) {
+          const her = this.content.herName || "Iza";
+          const his = this.content.hisName || "Sean";
+          const lines = [
+            { start: 0.25, end: 2.30, cls: "iza",  speaker: her, text: "W-what's happening?! Why is the box glowing?!" },
+            { start: 2.30, end: 4.35, cls: "sean", speaker: his, text: "Baby! Stay close to me—hold my hand!" },
+            { start: 4.35, end: 6.40, cls: "iza",  speaker: her, text: "It's getting so bright... I can't see anything!!" },
+            { start: 6.40, end: 8.35, cls: "sean", speaker: his, text: "Don't be scared, I've got you... ♥" },
+          ];
+          let activeIdx = -1;
+          for (let i = 0; i < lines.length; i++) {
+            if (t >= lines[i].start && t < lines[i].end) {
+              activeIdx = i;
+              break;
+            }
+          }
+          if (activeIdx !== this.boxOpenAnim.lastLineIdx) {
+            this.boxOpenAnim.lastLineIdx = activeIdx;
+            if (activeIdx === -1) {
+              this.elExplosionSubtitle.classList.add("hidden");
+            } else {
+              const ln = lines[activeIdx];
+              this.elExplosionSubtitle.innerHTML = `<span class="explosion-speaker ${ln.cls}">${ln.speaker}:</span> "${ln.text}"`;
+              this.elExplosionSubtitle.classList.remove("hidden", "fade-in");
+              void this.elExplosionSubtitle.offsetWidth;
+              this.elExplosionSubtitle.classList.add("fade-in");
+            }
+          }
+          this.elExplosionSubtitle.classList.toggle("on-light", p > 0.68);
+        }
+
+        const targetCam = this.boxOpenAnim.boxX - this.viewW * 0.5;
+        const lerpFactor = 1 - Math.exp(-4.5 * dt);
+        this.cameraX += (targetCam - this.cameraX) * lerpFactor;
+        this._clampCamera();
+        this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
+        this.particles.update(dt, this.viewH, this.groundHeight);
+        if (this.boxOpenAnim.timer >= this.boxOpenAnim.duration) {
+          this.boxOpenAnim = null;
+          if (this.elExplosionSubtitle) {
+            this.elExplosionSubtitle.classList.add("hidden");
+            this.elExplosionSubtitle.classList.remove("on-light", "fade-in");
+          }
+          if (this.cutscene) {
+            this.cutscene.start(() => this._finishSurpriseCutscene());
+          } else {
+            this._finishSurpriseCutscene();
+          }
+        }
+        this.input.endFrame();
+        return;
+      }
+
       // Handle global shortcuts even if modal is open
       if (this.input.escapePressed) {
         if (this.ui.modalOpen) {
@@ -618,29 +1244,29 @@ window.PixelWorld = window.PixelWorld || {};
         const muted = this.audio.toggleMute();
         this.ui.updateMuteButton(muted);
       }
-      if (this.input.switchPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.switchPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleSwitchChar();
       }
-      if (this.input.timePressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.timePressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleCycleTime();
       }
-      if (this.input.weatherPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.weatherPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleCycleWeather();
       }
-      if (this.input.followPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.followPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleToggleFollow();
       }
-      if (this.input.ballPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.ballPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleTossBall();
       }
-      if (this.input.zoomPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.zoomPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleToggleZoom();
       }
-      if (this.input.snapPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+      if (this.input.snapPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleSnapPhoto();
       }
 
-      const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
+      const lockedByUI = this.ui.introVisible || this.ui.modalOpen || this.obtainAnimActive;
       const activeBefore = this.couple.getActiveCharacter();
       const busyAction =
         this.couple.isInteracting() ||
@@ -746,9 +1372,23 @@ window.PixelWorld = window.PixelWorld || {};
       this.activities?.update(dt, this.groundY, this.couple, this.dogs, {
         onTulipUpdate: (prog) => this.ui.updateTulipCounter(prog.found, prog.total),
         onAllTulipsFound: (wx, gy) => {
+          this.hasMagicScissors = true;
+          this.scissorsEquipped = false;
+          this.couple.girl.scissorsEquipped = false;
+          this.obtainAnimActive = true;
+          this.input.resetAll();
           this.skyMagic?.triggerGrandFinale(wx, gy);
           this.audio.playSurprise?.();
-          this.ui.showBanner("🌷 You found all 7 hidden tulips!! Enjoy our lantern & fireworks show! ♥🎆", 5000);
+          this.ui.playScissorsObtainAnimation(() => {
+            this.obtainAnimActive = false;
+            const isIza = this.couple.getActiveCharacter().id === "girl";
+            this.ui.updateScissorsSlot({
+              owned: !this.surpriseOpened,
+              equipped: this.scissorsEquipped,
+              isIza,
+            });
+            this.ui.showBanner("✂️ Tap the Magic Scissors on the right to equip them, then open the Surprise gift! ♥", 5200);
+          });
         },
       });
       this.cat.update(
@@ -824,6 +1464,19 @@ window.PixelWorld = window.PixelWorld || {};
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
 
+      const cleanMode = photoMode || Boolean(this.boxOpenAnim) || Boolean(this.introCutscene) || this.introCutsceneStaging;
+      const shaking = Boolean(this.boxOpenAnim);
+      let boxP = 0;
+
+      ctx.save();
+      if (shaking) {
+        boxP = Math.min(1, this.boxOpenAnim.timer / this.boxOpenAnim.duration);
+        const shakeMag = Math.pow(boxP, 1.35) * 9.5;
+        const sxOff = (Math.random() - 0.5) * 2 * shakeMag;
+        const syOff = (Math.random() - 0.5) * 2 * shakeMag;
+        ctx.translate(sxOff, syOff);
+      }
+
       // 1. Parallax sunset/morning/evening sky, stars, clouds, hills, trees, lamps
       this.world.drawBackground(ctx, this.cameraX, this.viewW, this.viewH, this.time, this.groundHeight);
 
@@ -839,9 +1492,10 @@ window.PixelWorld = window.PixelWorld || {};
       // 4. World landmarks, milestone sign, bench, takoyaki stall, arcade & lantern pier
       const active = this.couple.getActiveCharacter();
       const canInteractProps =
-        !photoMode &&
+        !cleanMode &&
         !this.ui.introVisible &&
         !this.ui.modalOpen &&
+        !this.obtainAnimActive &&
         !this.couple.isInteracting() &&
         !this.couple.isCarrying() &&
         !this.couple.isActiveEating() &&
@@ -850,8 +1504,8 @@ window.PixelWorld = window.PixelWorld || {};
         active.state !== PW.STATES.SWINGING;
 
       const nearSection =
-        !photoMode &&
-        !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting() &&
+        !cleanMode &&
+        !this.ui.introVisible && !this.ui.modalOpen && !this.obtainAnimActive && !this.couple.isInteracting() &&
         active.state !== PW.STATES.SWINGING
           ? this.sections.getNearestSection(active.x)
           : null;
@@ -859,25 +1513,56 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.activities?.drawMilestoneSign(ctx, this.cameraX, this.viewW, this.groundY, this.time);
       this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.bench.isNear(active.x));
-      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x), photoMode);
+      this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x), cleanMode);
       this.activities?.drawTreatStand(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearTreatStand(active.x));
       this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
       this.activities?.drawMemoryArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearMemoryArcade(active.x));
       this.skyMagic?.drawLanternPier(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.skyMagic.isNearLanternPier(active.x));
       this.swing?.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
 
-      // 5. Pixel characters, companion kitty, roaming dogs & collectibles/ball
+      // 5. Pixel characters, companion kitty, roaming dogs & collectibles/ball (tulips visible to Iza only!)
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
       this.swing?.drawFront(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
       this.cat.draw(ctx, this.sprites, this.cameraX);
       for (let i = 0; i < this.dogs.length; i++) {
         this.dogs[i].draw(ctx, this.sprites, this.cameraX);
       }
-      this.activities?.drawCollectiblesAndBall(ctx, this.cameraX, this.viewW, this.groundY, this.time);
+      this.activities?.drawCollectiblesAndBall(ctx, this.cameraX, this.viewW, this.groundY, this.time, active.id === "girl");
 
       // 6. Foreground weather (cozy rain + ripples or sakura wind), hearts, sparkles & messages
       this.skyMagic?.drawForegroundWeather(ctx);
-      this.particles.drawEffects(ctx, this.cameraX, this.viewW, { skipText: photoMode });
+      this.particles.drawEffects(ctx, this.cameraX, this.viewW, { skipText: photoMode || Boolean(this.boxOpenAnim) });
+
+      ctx.restore();
+
+      // 7. Expanding glowing circular light from the Surprise gift box fading into the cutscene
+      if (this.boxOpenAnim) {
+        const cx = this.boxOpenAnim.boxX - this.cameraX;
+        const cy = this.boxOpenAnim.boxY;
+        const maxR = Math.hypot(this.viewW, this.viewH) * 1.2;
+        // Gentle pulsing glow while Sean & Iza talk, then surges into full blinding white explosion
+        const pulse = Math.sin(this.boxOpenAnim.timer * 7.5) * 6;
+        const r = Math.max(24, 34 + Math.pow(boxP, 2.35) * maxR + pulse);
+
+        ctx.save();
+        const grad = ctx.createRadialGradient(cx, cy, Math.max(4, r * 0.10), cx, cy, r);
+        grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+        grad.addColorStop(0.42, "rgba(255, 246, 206, 0.96)");
+        grad.addColorStop(0.74, "rgba(255, 214, 148, 0.72)");
+        grad.addColorStop(1, "rgba(255, 180, 205, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fullscreen warm-white bloom over the final 30% so transition to cutscene is seamless
+        if (boxP > 0.70) {
+          const bloomAlpha = Math.min(1, (boxP - 0.70) / 0.30);
+          ctx.fillStyle = `rgba(255, 250, 238, ${bloomAlpha})`;
+          ctx.fillRect(0, 0, this.viewW, this.viewH);
+        }
+        ctx.restore();
+      }
     }
 
     _loop(ts) {
@@ -887,6 +1572,20 @@ window.PixelWorld = window.PixelWorld || {};
       const dt = Math.min(CONFIG.MAX_DT, Math.max(0, rawDt));
 
       if (!this.paused) {
+        // While the solid opaque intro quiz covers the screen (before Q3 is solved),
+        // render 2 warm-up frames so GPU textures are ready, then idle cleanly so Q3 unlock never hitches!
+        const coveredByQuiz = this.ui.introVisible && !this.ui.quizUnlocked;
+        if (coveredByQuiz) {
+          if (this._introWarmFrames < 2) {
+            this._introWarmFrames += 1;
+            this._update(dt);
+            this._render();
+          } else {
+            this.input.endFrame();
+          }
+          requestAnimationFrame((nextTs) => this._loop(nextTs));
+          return;
+        }
         this.time += dt;
         this._update(dt);
       } else {
@@ -896,7 +1595,9 @@ window.PixelWorld = window.PixelWorld || {};
         }
         this.input.endFrame();
       }
-      this._render();
+      if (!this.cutscene?.active) {
+        this._render();
+      }
 
       requestAnimationFrame((nextTs) => this._loop(nextTs));
     }

@@ -177,7 +177,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    drawBackground(ctx, cameraX, viewW, viewH, time, groundH = CONFIG.GROUND_HEIGHT) {
+    drawBackground(ctx, cameraX, viewW, viewH, time, groundH = CONFIG.GROUND_HEIGHT, opts = {}) {
       const groundY = viewH - groundH;
       const theme = this.getTheme();
 
@@ -236,19 +236,21 @@ window.PixelWorld = window.PixelWorld || {};
         step: 12,
       });
 
-      // 7. Foreground-adjacent Trees & Lanterns
-      for (let i = 0; i < this.trees.length; i++) {
-        const t = this.trees[i];
-        const sx = t.x - cameraX;
-        if (sx < -120 || sx > viewW + 120) continue;
-        this._drawPixelTree(ctx, Math.round(sx), groundY, t.height, t.isSakura, theme);
-      }
+      // 7. Foreground-adjacent Trees & Lanterns (skipped in clean cutscene backdrop mode!)
+      if (!opts.noProps) {
+        for (let i = 0; i < this.trees.length; i++) {
+          const t = this.trees[i];
+          const sx = t.x - cameraX;
+          if (sx < -120 || sx > viewW + 120) continue;
+          this._drawPixelTree(ctx, Math.round(sx), groundY, t.height, t.isSakura, theme);
+        }
 
-      for (let i = 0; i < this.lanterns.length; i++) {
-        const l = this.lanterns[i];
-        const sx = l.x - cameraX;
-        if (sx < -60 || sx > viewW + 60) continue;
-        this._drawLampPost(ctx, Math.round(sx), groundY, time + i, theme);
+        for (let i = 0; i < this.lanterns.length; i++) {
+          const l = this.lanterns[i];
+          const sx = l.x - cameraX;
+          if (sx < -60 || sx > viewW + 60) continue;
+          this._drawLampPost(ctx, Math.round(sx), groundY, time + i, theme);
+        }
       }
     }
 
