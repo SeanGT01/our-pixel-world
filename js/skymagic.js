@@ -262,7 +262,7 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.rainSplashes[i].life <= 0) this.rainSplashes.splice(i, 1);
       }
 
-      // 2. Weather: Sakura Petal Breeze (responsive density & soft speed on phone screens)
+      // 2. Weather: Sakura Petal Breeze (wrap horizontally so petals fall all the way to ground level on narrow phones!)
       if (this.weather === "petals") {
         const petalCount = this._activePetalCount;
         for (let i = 0; i < petalCount; i++) {
@@ -270,8 +270,11 @@ window.PixelWorld = window.PixelWorld || {};
           p.phase += dt * 3.4;
           p.x += (p.vx + Math.sin(p.phase) * 18) * speedScale * dt;
           p.y += p.vy * speedScale * dt;
-          if (p.y > groundY + 6 || p.x < -20) {
-            p.x = Math.random() * (viewW + 100);
+          if (p.x < -20) {
+            p.x = viewW + 18;
+          }
+          if (p.y > groundY + 6) {
+            p.x = Math.random() * (viewW + 40);
             p.y = -10 - Math.random() * 50;
           }
         }
