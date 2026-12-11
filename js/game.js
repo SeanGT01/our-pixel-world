@@ -716,7 +716,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
 
       // Update swing pendulum before characters so seated positions stay synced
-      this.swing?.update(dt, this.couple.hasAnySwinging());
+      this.swing?.update(dt, this.couple.getSwingRiderCount());
 
       // Update characters, takoyaki stall, sky magic, collectibles & pets
       this.couple.update(dt, this.input, lockedByUI, this.bench, this.swing);
@@ -830,10 +830,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.activities?.drawTreatStand(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearTreatStand(active.x));
       this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
       this.skyMagic?.drawLanternPier(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.skyMagic.isNearLanternPier(active.x));
-      this.swing?.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
+      this.swing?.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
 
       // 5. Pixel characters, companion kitty, roaming dogs & collectibles/ball
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
+      this.swing?.drawFront(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
       this.cat.draw(ctx, this.sprites, this.cameraX);
       for (let i = 0; i < this.dogs.length; i++) {
         this.dogs[i].draw(ctx, this.sprites, this.cameraX);

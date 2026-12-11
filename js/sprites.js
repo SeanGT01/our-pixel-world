@@ -65,6 +65,16 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 2,
         noFlip: true,
       },
+      swing: {
+        src: "assets/sprites/boy_swing.png?v=2",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 4,
+        noFlip: true,
+      },
       happy: {
         src: "assets/sprites/boy_happy.png?v=34",
         frameWidth: 128,
@@ -169,6 +179,16 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
+        noFlip: true,
+      },
+      swing: {
+        src: "assets/sprites/girl_swing.png?v=2",
+        frameWidth: 128,
+        frameHeight: 264,
+        drawWidth: SINGLE_DRAW_W,
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 4,
         noFlip: true,
       },
       happy: {
@@ -369,6 +389,9 @@ window.PixelWorld = window.PixelWorld || {};
       if (char.state === STATES.EATING && this._isReady(charSheets.eat)) {
         return { sheet: charSheets.eat, anim: "eat" };
       }
+      if (char.state === STATES.SWINGING && this._isReady(charSheets.swing)) {
+        return { sheet: charSheets.swing, anim: "swing" };
+      }
       if (
         (char.state === STATES.SITTING || char.state === STATES.SWINGING) &&
         this._isReady(charSheets.sit)
@@ -488,9 +511,13 @@ window.PixelWorld = window.PixelWorld || {};
         scaleY = 1 + breath * 0.012;
         offsetY = sitT < 0.2 ? -4 * (1 - sitT / 0.2) : -2;
       } else if (char.state === STATES.SWINGING) {
-        // Smooth pendulum sway & joyful lean on the Fairy-Light Couple Swing!
-        tilt = (char.swingAngle || 0) * 0.65;
-        offsetY = -2;
+        // Front-and-back 3D perspective depth scaling (grows coming forward, shrinks receding back!)
+        const sc = char.swingScale || 1;
+        const z = char.swingZ || 0;
+        scaleX = sc;
+        scaleY = sc * (1 + Math.max(0, z) * 0.025);
+        tilt = 0;
+        offsetY = -2 * sc;
       } else if (char.state === STATES.MEDICINE) {
         // Gentle relieved lift once Cetirizine kicks in (Frame 3 thumbs-up!)
         const mt = char.medicineElapsed || 0;
@@ -629,6 +656,19 @@ window.PixelWorld = window.PixelWorld || {};
           else if (et < 3.35) frameIdx = 1;
           else if (et < 3.80) frameIdx = 2;
           else frameIdx = 3;
+        } else if (anim === "swing") {
+          // Front-and-back swing poses synced directly to 3D Z depth:
+          // 0 = Backswing (tucked legs), 1 = Mid-swing (dangling), 2 = Forward kick (^ ^), 3 = High forward peak ("Wheee!")
+          const z = char.swingZ || 0;
+          if (z < -0.18) {
+            frameIdx = 0;
+          } else if (z <= 0.14) {
+            frameIdx = 1;
+          } else if (z <= 0.34) {
+            frameIdx = 2;
+          } else {
+            frameIdx = 3;
+          }
         } else if (anim === "sit") {
           const st = char.sitTime || 0;
           if (st < 0.22) {

@@ -775,7 +775,7 @@ window.PixelWorld = window.PixelWorld || {};
         this.elCoupleMenu.classList.remove("hidden");
         this.elCoupleLabel.textContent = partnerWalkingToSwing
           ? `${partnerName} is walking over to swing ♥`
-          : "Fairy-Light Swing! Press ← / → to sway:";
+          : "Fairy-Light Swing! Tap Push / E or ← → to swing higher:";
         setVis(this.elBtnSwingPush, true);
         if (!partnerWalkingToSwing && this.elBtnSwingCall) {
           this.elBtnSwingCall.textContent = `♥ Call ${partnerName} Over`;

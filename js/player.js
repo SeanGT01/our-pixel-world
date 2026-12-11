@@ -39,6 +39,8 @@ window.PixelWorld = window.PixelWorld || {};
       this.sitTime = 0;
       this.sittingTogether = false;
       this.swingAngle = 0;
+      this.swingZ = 0;
+      this.swingScale = 1;
       this.catReactTimer = 0;
       this.eatTimer = 0;
       this.eatElapsed = 0;
@@ -405,6 +407,10 @@ window.PixelWorld = window.PixelWorld || {};
       return this.boy.state === STATES.SWINGING || this.girl.state === STATES.SWINGING;
     }
 
+    getSwingRiderCount() {
+      return (this.boy.state === STATES.SWINGING ? 1 : 0) + (this.girl.state === STATES.SWINGING ? 1 : 0);
+    }
+
     isEating() {
       return this.boy.state === STATES.EATING || this.girl.state === STATES.EATING;
     }
@@ -650,7 +656,9 @@ window.PixelWorld = window.PixelWorld || {};
       char.x = pt.x;
       char.y = pt.y;
       char.swingAngle = pt.angle;
-      swing.push(char.facing || 1, 0.72);
+      char.swingZ = pt.z;
+      char.swingScale = pt.scale;
+      swing.push(1, 1.05);
       this.audio.playJump?.();
       this.particles.spawnSparkles(char.x, char.y - 110, 8, "#ffd166");
       if (both) {
@@ -703,6 +711,8 @@ window.PixelWorld = window.PixelWorld || {};
           c.vx = (c.id === "boy" ? -1 : 1) * 55;
           c.onGround = false;
           c.swingAngle = 0;
+          c.swingZ = 0;
+          c.swingScale = 1;
           c.sittingTogether = false;
           hopped = true;
         }
@@ -815,7 +825,14 @@ window.PixelWorld = window.PixelWorld || {};
       ) {
         return false;
       }
-      if (this.boy.state === STATES.SITTING || this.girl.state === STATES.SITTING) return false;
+      if (
+        this.boy.state === STATES.SITTING ||
+        this.girl.state === STATES.SITTING ||
+        this.boy.state === STATES.SWINGING ||
+        this.girl.state === STATES.SWINGING
+      ) {
+        return false;
+      }
       const dx = Math.abs(this.girl.x - this.boy.x);
       const dy = Math.abs(this.girl.y - this.boy.y);
       return dx <= CONFIG.COUPLE_PROXIMITY_RANGE && dy <= 48;
@@ -1063,10 +1080,10 @@ window.PixelWorld = window.PixelWorld || {};
         active.sitTime += dt;
         active.vx = 0;
         active.vy = 0;
-        // Pressing Left/Right gently pumps the swing; pressing Jump hops off!
+        // Pressing Left/Right gently pumps the front-and-back swing; pressing Jump hops off!
         if (!lockedByUI && moveDir !== 0) {
-          swing.angVel += moveDir * 2.2 * dt;
-          swing.angVel = Math.max(-2.1, Math.min(2.1, swing.angVel));
+          swing.angVel += moveDir * 2.55 * dt;
+          swing.angVel = Math.max(-2.65, Math.min(2.65, swing.angVel));
         }
         if (!lockedByUI && input.jumpPressed) {
           this.dismountSwing(active, this.isBothSwinging() && this.followMode);
@@ -1240,6 +1257,8 @@ window.PixelWorld = window.PixelWorld || {};
             c.y = pt.y;
             c.prevY = pt.y;
             c.swingAngle = pt.angle;
+            c.swingZ = pt.z;
+            c.swingScale = pt.scale;
           }
         });
         if (bothSwinging) {
