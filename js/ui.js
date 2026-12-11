@@ -1122,52 +1122,25 @@ window.PixelWorld = window.PixelWorld || {};
       this.callbacks.onModalToggle?.(true);
     }
 
-    /** Open the Retro Pixel Arcade Modal (2 Playable Games: Catch Game + Couple Memory Match!) */
-    openArcadeModal(activeChar, onVictory, initialTab = "catch") {
+    /** Open Dedicated Arcade Machine Modal ("catch" = Tulip & Takoyaki Catch, "memory" = Couple Memory Match) */
+    openArcadeModal(activeChar, onVictory, gameType = "catch") {
       if (!this.elModalBackdrop) return;
       if (this._arcadeCleanup) {
         this._arcadeCleanup();
         this._arcadeCleanup = null;
       }
       this.modalOpen = true;
-      this.elModalIcon.textContent = "🕹️";
-      this.elModalTitle.textContent = "Pixel Arcade";
+      const isMemory = gameType === "memory";
+      this.elModalIcon.textContent = isMemory ? "🃏" : "🕹️";
+      this.elModalTitle.textContent = isMemory ? "Couple Memory Match" : "Tulip & Takoyaki Catch";
       this.elModalBody.innerHTML = "";
 
-      const tabs = document.createElement("div");
-      tabs.className = "arcade-tabs";
-      tabs.innerHTML = `
-        <button type="button" class="pixel-btn small arcade-tab-btn" data-tab="catch">🕹️ Tulip & Takoyaki Catch</button>
-        <button type="button" class="pixel-btn small arcade-tab-btn" data-tab="memory">🃏 Couple Memory Match</button>
-      `;
-      const contentHost = document.createElement("div");
-      this.elModalBody.appendChild(tabs);
-      this.elModalBody.appendChild(contentHost);
+      if (isMemory) {
+        this._mountMemoryMatchGame(this.elModalBody, onVictory);
+      } else {
+        this._mountCatchArcadeGame(this.elModalBody, activeChar, onVictory);
+      }
 
-      const switchTab = (tabName) => {
-        if (this._arcadeCleanup) {
-          this._arcadeCleanup();
-          this._arcadeCleanup = null;
-        }
-        tabs.querySelectorAll(".arcade-tab-btn").forEach((b) => {
-          b.classList.toggle("active", b.dataset.tab === tabName);
-        });
-        contentHost.innerHTML = "";
-        if (tabName === "memory") {
-          this._mountMemoryMatchGame(contentHost, onVictory);
-        } else {
-          this._mountCatchArcadeGame(contentHost, activeChar, onVictory);
-        }
-      };
-
-      tabs.querySelectorAll(".arcade-tab-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          this.audio.playOpen?.();
-          switchTab(btn.dataset.tab);
-        });
-      });
-
-      switchTab(initialTab);
       this.elModalBackdrop.classList.remove("hidden");
       this.callbacks.onModalToggle?.(true);
     }
@@ -1268,7 +1241,10 @@ window.PixelWorld = window.PixelWorld || {};
         locked = false;
         if (pairsEl) pairsEl.textContent = "PAIRS: 0 / 6";
         if (movesEl) movesEl.textContent = "MOVES: 0";
-        winEl?.classList.add("hidden");
+        if (winEl) {
+          winEl.textContent = "";
+          winEl.classList.add("hidden");
+        }
 
         // Build & Fisher-Yates shuffle 12 cards (6 pairs)
         const deck = [...CARD_TYPES, ...CARD_TYPES];

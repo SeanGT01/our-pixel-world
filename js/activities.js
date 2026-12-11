@@ -28,6 +28,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.particles = particles;
 
       this.arcadeX = CONFIG.ARCADE_X || 2000;
+      this.memoryArcadeX = CONFIG.MEMORY_ARCADE_X || 2155;
       this.milestoneX = CONFIG.MILESTONE_X || 105;
       this.treatStandX = CONFIG.TREAT_STAND_X || 1810;
 
@@ -80,7 +81,7 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     isNearArcade(playerX) {
-      return Math.abs(playerX - this.arcadeX) <= 98;
+      return Math.abs(playerX - this.arcadeX) <= 74;
     }
 
     hitTestArcade(screenX, screenY, cameraX, groundY) {
@@ -89,6 +90,20 @@ window.PixelWorld = window.PixelWorld || {};
         screenX >= sx - 36 &&
         screenX <= sx + 36 &&
         screenY >= groundY - 122 &&
+        screenY <= groundY + 4
+      );
+    }
+
+    isNearMemoryArcade(playerX) {
+      return Math.abs(playerX - this.memoryArcadeX) <= 74;
+    }
+
+    hitTestMemoryArcade(screenX, screenY, cameraX, groundY) {
+      const sx = this.memoryArcadeX - cameraX;
+      return (
+        screenX >= sx - 38 &&
+        screenX <= sx + 38 &&
+        screenY >= groundY - 132 &&
         screenY <= groundY + 4
       );
     }
@@ -608,6 +623,142 @@ window.PixelWorld = window.PixelWorld || {};
 
         const tipX = Math.max(bx + 12, Math.min(bx + bw - 12, sx));
         ctx.fillStyle = "#9bf6ff";
+        ctx.fillRect(tipX - 4, by + bh, 8, 4);
+        ctx.fillRect(tipX - 2, by + bh + 4, 4, 3);
+
+        ctx.fillStyle = "#fff5f8";
+        ctx.fillText(label, clampedCx, by + 19);
+        ctx.restore();
+      }
+    }
+
+    /** Draw Separate Pastel Mint-Teal Card-Parlor Arcade Machine for Couple Memory Match (x=2155) */
+    drawMemoryArcadeCabinet(ctx, cameraX, viewW, groundY, time, showPrompt) {
+      const sx = Math.round(this.memoryArcadeX - cameraX);
+      if (sx < -140 || sx > viewW + 140) return;
+
+      // Ground shadow
+      ctx.save();
+      ctx.fillStyle = "rgba(16, 10, 28, 0.34)";
+      ctx.fillRect(sx - 33, groundY - 2, 66, 6);
+      ctx.restore();
+
+      // Soft warm teal & gold arcade glow
+      const pulse = 0.22 + Math.sin(time * 4.0 + 1.4) * 0.06;
+      ctx.save();
+      const grad = ctx.createRadialGradient(sx, groundY - 78, 6, sx, groundY - 78, 58);
+      grad.addColorStop(0, `rgba(114, 239, 221, ${pulse.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(255, 209, 102, ${(pulse * 0.5).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(114, 239, 221, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(sx, groundY - 78, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Cute perched mini pixel playing-card topper crown!
+      ctx.fillStyle = "#173c48";
+      ctx.fillRect(sx - 12, groundY - 130, 24, 18);
+      ctx.fillStyle = "#fff8ee";
+      ctx.fillRect(sx - 10, groundY - 128, 20, 14);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(sx - 10, groundY - 128, 20, 2);
+      // Tiny red pixel heart on the card topper
+      if (PW.drawPixelHeart) {
+        PW.drawPixelHeart(ctx, sx, groundY - 120, 1.15, "#ff4d7d", 0.95);
+      }
+
+      // Main rounded-style pastel mint-teal cabinet casing (wider & sleeker than purple cabinet)
+      ctx.fillStyle = "#173c48";
+      ctx.fillRect(sx - 31, groundY - 114, 62, 114);
+      ctx.fillStyle = "#2b7a88";
+      ctx.fillRect(sx - 27, groundY - 110, 54, 106);
+      // Bright pastel mint vertical side trim rails
+      ctx.fillStyle = "#64dfdf";
+      ctx.fillRect(sx - 27, groundY - 110, 4, 106);
+      ctx.fillRect(sx + 23, groundY - 110, 4, 106);
+
+      // Warm cream & butter-gold marquee banner
+      ctx.fillStyle = "#fff3d6";
+      ctx.fillRect(sx - 23, groundY - 108, 46, 15);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(sx - 23, groundY - 108, 46, 2);
+      ctx.fillRect(sx - 23, groundY - 95, 46, 2);
+      // Little card-suit dots on marquee (pink heart, gold diamond, teal club, pink heart)
+      const suitCols = ["#ff4d7d", "#ff9f1c", "#2b7a88", "#ff4d7d"];
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = suitCols[i];
+        ctx.fillRect(sx - 15 + i * 9, groundY - 103, 5, 5);
+      }
+
+      // CRT Screen with live animated 2x2 flipping pixel memory cards!
+      ctx.fillStyle = "#1a112c";
+      ctx.fillRect(sx - 21, groundY - 88, 42, 34);
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx - 21, groundY - 88, 42, 34);
+
+      const flipPhase = Math.floor(time * 1.4) % 4;
+      const cards = [
+        { ox: -15, oy: -83, col: "#ff7597", flipped: flipPhase === 1 || flipPhase === 2 },
+        { ox: 3,   oy: -83, col: "#ffd166", flipped: flipPhase === 2 || flipPhase === 3 },
+        { ox: -15, oy: -68, col: "#ffd166", flipped: flipPhase === 3 },
+        { ox: 3,   oy: -68, col: "#ff7597", flipped: flipPhase === 1 || flipPhase === 2 },
+      ];
+      for (let i = 0; i < cards.length; i++) {
+        const c = cards[i];
+        ctx.fillStyle = c.flipped ? "#fff8f0" : "#5a3282";
+        ctx.fillRect(sx + c.ox, groundY + c.oy, 12, 11);
+        ctx.fillStyle = c.flipped ? c.col : "#ffb3c6";
+        ctx.fillRect(sx + c.ox + 3, groundY + c.oy + 3, 6, 5);
+      }
+
+      // Tactile 4-button card-flip deck (distinct from Catch cabinet's joystick!)
+      ctx.fillStyle = "#1c4e5c";
+      ctx.fillRect(sx - 31, groundY - 50, 62, 12);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(sx - 29, groundY - 50, 58, 2);
+      const btnCols = ["#ff7597", "#ffd166", "#72efdd", "#cdb4db"];
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = btnCols[i];
+        ctx.fillRect(sx - 21 + i * 12, groundY - 46, 8, 5);
+      }
+
+      // Lower front card-ticket dispenser & glowing pink heart coin slot
+      ctx.fillStyle = "#173c48";
+      ctx.fillRect(sx - 18, groundY - 32, 36, 24);
+      ctx.fillStyle = "#0e2630";
+      ctx.fillRect(sx - 13, groundY - 27, 26, 6); // Card dispenser slot
+      ctx.fillStyle = "#fff8ee";
+      ctx.fillRect(sx - 8, groundY - 25, 16, 3);  // Peeking souvenir card
+      if (PW.drawPixelHeart) {
+        PW.drawPixelHeart(ctx, sx, groundY - 14, 1.1, "#ff8fab", 0.9);
+      }
+
+      if (showPrompt) {
+        const bob = Math.sin(time * 4.5 + 0.8) * 3.5;
+        const minBy = viewW < 560 ? 108 : 54;
+        const py = Math.round(Math.max(minBy + 14, groundY - 150 + bob));
+        const label = "Press E / ♥  Play Memory Match 🃏";
+        ctx.save();
+        const fontSize = viewW < 480 ? 11 : 13;
+        ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
+        ctx.textAlign = "center";
+        const tw = ctx.measureText(label).width;
+        const bw = Math.ceil(tw) + 22;
+        const bh = 28;
+        const clampedCx = Math.round(Math.max(bw / 2 + 8, Math.min(viewW - bw / 2 - 8, sx)));
+        const bx = Math.round(clampedCx - bw / 2);
+        const by = Math.round(py - bh / 2);
+
+        ctx.fillStyle = "rgba(31, 20, 48, 0.94)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        const tipX = Math.max(bx + 12, Math.min(bx + bw - 12, sx));
+        ctx.fillStyle = "#ffd166";
         ctx.fillRect(tipX - 4, by + bh, 8, 4);
         ctx.fillRect(tipX - 2, by + bh + 4, 4, 3);
 

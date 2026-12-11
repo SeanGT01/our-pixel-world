@@ -60,8 +60,11 @@ window.PixelWorld = window.PixelWorld || {};
       if (Math.abs(playerX - CONFIG.TREAT_STAND_X) < 120) {
         return "🐟🦴 Pet Treat Stand";
       }
-      if (Math.abs(playerX - CONFIG.ARCADE_X) < 150) {
+      if (Math.abs(playerX - CONFIG.ARCADE_X) < 85) {
         return "🕹️ Tulip Arcade";
+      }
+      if (Math.abs(playerX - (CONFIG.MEMORY_ARCADE_X || 2155)) < 85) {
+        return "🃏 Memory Match";
       }
       if (Math.abs(playerX - CONFIG.LANTERN_PIER_X) < 165) {
         return "🏮 Lantern Pier";

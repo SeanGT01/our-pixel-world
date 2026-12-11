@@ -327,7 +327,15 @@ window.PixelWorld = window.PixelWorld || {};
           this.activities.isNearArcade(active.x) &&
           this.activities.hitTestArcade(sx, sy, this.cameraX, this.groundY)
         ) {
-          this._openArcade();
+          this._openArcade("catch");
+          return;
+        }
+        if (
+          this.activities &&
+          this.activities.isNearMemoryArcade(active.x) &&
+          this.activities.hitTestMemoryArcade(sx, sy, this.cameraX, this.groundY)
+        ) {
+          this._openArcade("memory");
           return;
         }
         if (
@@ -551,16 +559,20 @@ window.PixelWorld = window.PixelWorld || {};
       this.ui.showBanner(bannerMsg, 1800);
     }
 
-    _openArcade() {
+    _openArcade(gameType = "catch") {
       if (this.ui.modalOpen || this.ui.introVisible) return;
       this.audio.unlock();
       this.audio.playOpen();
       const active = this.couple.getActiveCharacter();
-      this.ui.openArcadeModal(active, (finalScore) => {
-        if (finalScore >= 120) {
-          this.skyMagic?.launchHeartFirework(active.x, this.groundY);
-        }
-      });
+      this.ui.openArcadeModal(
+        active,
+        (finalScore) => {
+          if (finalScore >= 120) {
+            this.skyMagic?.launchHeartFirework(active.x, this.groundY);
+          }
+        },
+        gameType
+      );
     }
 
     _openSection(section) {
@@ -652,6 +664,10 @@ window.PixelWorld = window.PixelWorld || {};
         !lockedByUI && !busyAction && !this.couple.isCarrying() &&
         notSeatedOrSwinging && this.activities?.isNearArcade(activeBefore.x)
       );
+      const nearMemoryArcade = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        notSeatedOrSwinging && this.activities?.isNearMemoryArcade(activeBefore.x)
+      );
       const nearLanternPier = Boolean(
         !lockedByUI && !busyAction && !this.couple.isCarrying() &&
         notSeatedOrSwinging && this.skyMagic?.isNearLanternPier(activeBefore.x)
@@ -694,7 +710,11 @@ window.PixelWorld = window.PixelWorld || {};
           this.input.endFrame();
           return;
         } else if (nearArcade) {
-          this._openArcade();
+          this._openArcade("catch");
+          this.input.endFrame();
+          return;
+        } else if (nearMemoryArcade) {
+          this._openArcade("memory");
           this.input.endFrame();
           return;
         } else if (nearLanternPier) {
@@ -782,7 +802,9 @@ window.PixelWorld = window.PixelWorld || {};
         nearBench: freeForProps && this.bench.isNear(active.x),
         nearTakoyaki: freeForProps && this.takoyaki.isNear(active.x),
         nearTreatStand: Boolean(freeForProps && this.activities?.isNearTreatStand(active.x)),
-        nearArcade: Boolean(freeForProps && this.activities?.isNearArcade(active.x)),
+        nearArcade: Boolean(
+          freeForProps && (this.activities?.isNearArcade(active.x) || this.activities?.isNearMemoryArcade(active.x))
+        ),
         nearLanternPier: Boolean(freeForProps && this.skyMagic?.isNearLanternPier(active.x)),
         nearSwing: Boolean(freeForProps && this.swing?.isNear(active.x)),
         takoyakiState: this.takoyaki.state,
@@ -840,6 +862,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x), photoMode);
       this.activities?.drawTreatStand(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearTreatStand(active.x));
       this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
+      this.activities?.drawMemoryArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearMemoryArcade(active.x));
       this.skyMagic?.drawLanternPier(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.skyMagic.isNearLanternPier(active.x));
       this.swing?.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
 

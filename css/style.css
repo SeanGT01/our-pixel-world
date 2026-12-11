@@ -979,6 +979,11 @@ body.force-touch #controls-hint {
   animation: modalPop 0.28s ease-out;
 }
 
+.memory-win-banner.hidden,
+.polaroid-snap-tip.hidden {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .memory-grid {
     grid-template-columns: repeat(3, minmax(68px, 1fr));
