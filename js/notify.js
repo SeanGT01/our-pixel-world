@@ -142,10 +142,23 @@ window.PixelWorld = window.PixelWorld || {};
 
     _getDeviceLabel() {
       const ua = navigator.userAgent || "";
-      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || window.innerWidth < 768;
       const orient = window.innerWidth >= window.innerHeight ? "Landscape" : "Portrait";
-      const size = `${window.innerWidth}×${window.innerHeight}`;
-      return isMobile ? `📱 Phone (${orient})` : `💻 Desktop`;
+      const minSide = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+      const hasCoarse = Boolean(
+        window.matchMedia && window.matchMedia("(pointer: coarse)").matches
+      );
+      const isIPad =
+        /iPad/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      const isAndroidTablet =
+        (/Android/i.test(ua) && !/Mobile/i.test(ua)) ||
+        /Tablet|PlayBook|Silk/i.test(ua) ||
+        (hasCoarse && minSide >= 600);
+      const isPhone = /iPhone|iPod|Android.*Mobile|Mobile/i.test(ua) || (hasCoarse && minSide < 600);
+
+      if (isIPad) return `📱 iPad (${orient})`;
+      if (isAndroidTablet) return `📱 Tablet (${orient})`;
+      if (isPhone) return `📱 Phone (${orient})`;
+      return `💻 Desktop`;
     }
 
     _getScreenSizeLabel() {

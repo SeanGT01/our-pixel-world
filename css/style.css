@@ -3484,3 +3484,88 @@ body.intro-cutscene-active #rotate-hint {
     font-size: 8.5px !important;
   }
 }
+
+/* ---- iPad & Android Tablet Responsiveness (761px - 1180px, Portrait & Landscape) ---- */
+@media (min-width: 761px) and (max-width: 1180px) {
+  #hud-top {
+    top: max(10px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+  .hud-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+  }
+  .hud-actions .pixel-btn.small {
+    padding: 6px 8px;
+    font-size: 8px;
+    white-space: nowrap;
+  }
+  /* Keep #couple-menu cleanly in the open upper sky on touch tablets so characters/bench/swing stay unobstructed */
+  body.touch-device #couple-menu,
+  body.force-touch #couple-menu {
+    top: calc(env(safe-area-inset-top, 0px) + 74px);
+    bottom: auto;
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 7px 14px;
+    background: rgba(25, 17, 38, 0.86);
+    backdrop-filter: blur(4px);
+  }
+  body.touch-device #couple-menu.hidden,
+  body.force-touch #couple-menu.hidden {
+    transform: translate(-50%, -8px);
+  }
+  /* Comfortable thumb-sized tablet touch controls with generous edge margins */
+  body.touch-device #touch-controls,
+  body.force-touch #touch-controls {
+    bottom: max(18px, env(safe-area-inset-bottom));
+    padding: 0 max(22px, env(safe-area-inset-right)) 0 max(22px, env(safe-area-inset-left));
+  }
+  body.touch-device .touch-btn,
+  body.force-touch .touch-btn {
+    width: 66px;
+    height: 66px;
+    border-radius: 18px;
+    font-size: 18px;
+  }
+  body.touch-device .touch-group,
+  body.force-touch .touch-group {
+    gap: 14px;
+  }
+  .scissors-slot {
+    right: max(14px, env(safe-area-inset-right));
+    top: 46%;
+  }
+  .modal-card {
+    max-width: min(680px, calc(100vw - 36px));
+  }
+}
+
+/* iPad Portrait & Smaller Landscape Tablets (761px - 1040px): clean 2-row HUD with zero crowding */
+@media (min-width: 761px) and (max-width: 1040px) {
+  .hud-brand {
+    display: none;
+  }
+  #hud-top {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  #minimap-container {
+    flex: 1 1 100%;
+    max-width: none;
+    padding: 6px 12px;
+  }
+  .hud-actions {
+    width: 100%;
+    padding: 5px 8px;
+  }
+  #status-banner {
+    top: calc(env(safe-area-inset-top, 0px) + 116px);
+  }
+  body.touch-device #couple-menu,
+  body.force-touch #couple-menu {
+    top: calc(env(safe-area-inset-top, 0px) + 116px);
+  }
+}
