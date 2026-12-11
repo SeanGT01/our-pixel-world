@@ -66,7 +66,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       swing: {
-        src: "assets/sprites/boy_swing.png?v=2",
+        src: "assets/sprites/boy_swing.png?v=3",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -182,7 +182,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       swing: {
-        src: "assets/sprites/girl_swing.png?v=2",
+        src: "assets/sprites/girl_swing.png?v=3",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -657,18 +657,94 @@ window.PixelWorld = window.PixelWorld || {};
           else if (et < 3.80) frameIdx = 2;
           else frameIdx = 3;
         } else if (anim === "swing") {
-          // Front-and-back swing poses synced directly to 3D Z depth:
-          // 0 = Backswing (tucked legs), 1 = Mid-swing (dangling), 2 = Forward kick (^ ^), 3 = High forward peak ("Wheee!")
+          // Body (legs & arms) tracks swing Z depth instantaneously;
+          // Head & hair track damped spring-physics `hairFlow` for real follow-through & apex float!
           const z = char.swingZ || 0;
-          if (z < -0.18) {
-            frameIdx = 0;
-          } else if (z <= 0.14) {
-            frameIdx = 1;
-          } else if (z <= 0.34) {
-            frameIdx = 2;
-          } else {
-            frameIdx = 3;
+          let bodyIdx = 1;
+          if (z < -0.18) bodyIdx = 0;
+          else if (z <= 0.14) bodyIdx = 1;
+          else if (z <= 0.34) bodyIdx = 2;
+          else bodyIdx = 3;
+
+          const hf = char.hairFlow || 0;
+          let hairIdx = 1;
+          if (hf < -0.22) hairIdx = 0;
+          else if (hf <= 0.28) hairIdx = 1;
+          else if (hf <= 0.88) hairIdx = 2;
+          else hairIdx = 3;
+
+          const headDys = [4, 0, -2, -4];
+          const baseSplit = char.id === "boy" ? 134 : 138;
+          const bodySplitSrc = baseSplit + headDys[bodyIdx];
+          const hairSplitSrc = baseSplit + headDys[hairIdx];
+          const srcToDrawY = drawH / sheet.frameHeight;
+
+          // 1. Draw lower body (torso, rope-gripping arms & kicking sneakers) from bodyIdx
+          const bodySrcH = sheet.frameHeight - bodySplitSrc;
+          const bodyDrawY = -drawH + bodySplitSrc * srcToDrawY;
+          const bodyDrawH = bodySrcH * srcToDrawY;
+          ctx.drawImage(
+            img,
+            bodyIdx * sheet.frameWidth,
+            bodySplitSrc,
+            sheet.frameWidth,
+            bodySrcH,
+            -drawW / 2,
+            bodyDrawY,
+            drawW,
+            bodyDrawH
+          );
+
+          // 2. Draw head & windswept hair from spring-driven hairIdx, locked cleanly onto the neck!
+          const neckAlignDy = (headDys[bodyIdx] - headDys[hairIdx]) * srcToDrawY;
+          const hairDrawH = hairSplitSrc * srcToDrawY;
+          const flutter = char.hairFlutter || 0;
+          const breezeSwayX = Math.sin(flutter) * Math.min(1.1, Math.max(0, hf) * 0.45);
+          ctx.drawImage(
+            img,
+            hairIdx * sheet.frameWidth,
+            0,
+            sheet.frameWidth,
+            hairSplitSrc,
+            -drawW / 2 + breezeSwayX,
+            -drawH + neckAlignDy,
+            drawW,
+            hairDrawH
+          );
+
+          // 3. Real-time 60 FPS fluttering stray hair wisps at Iza's bob ends / Sean's side curls
+          //    for silky continuous wind motion between discrete pixel-art hair frames!
+          if (hf > 0.22) {
+            const windMag = Math.min(1, (hf - 0.22) / 1.1);
+            const wispWave1 = Math.sin(flutter * 1.15) * 2.2 * windMag;
+            const wispWave2 = Math.cos(flutter * 1.45 + 0.8) * 1.8 * windMag;
+            if (char.id === "girl") {
+              const tipY = -drawH + (116 + headDys[bodyIdx]) * srcToDrawY - windMag * 3.5;
+              const spread = 27 + windMag * 7.5;
+              for (const side of [-1, 1]) {
+                const wx = Math.round(side * spread + side * wispWave1 * 0.5);
+                const wy = Math.round(tipY + (side === -1 ? wispWave1 : wispWave2));
+                ctx.fillStyle = "#2e1417";
+                ctx.fillRect(wx - 2, wy - 1, 5, 4);
+                ctx.fillStyle = "#562d25";
+                ctx.fillRect(wx - 1, wy, 3, 2);
+                ctx.fillStyle = "#764234";
+                ctx.fillRect(wx, wy, 1, 1);
+              }
+            } else {
+              const tipY = -drawH + (64 + headDys[bodyIdx]) * srcToDrawY - windMag * 2.2;
+              const spread = 24 + windMag * 3.5;
+              for (const side of [-1, 1]) {
+                const wx = Math.round(side * spread + side * wispWave1 * 0.4);
+                const wy = Math.round(tipY + (side === -1 ? wispWave1 : wispWave2) * 0.7);
+                ctx.fillStyle = "#1d1216";
+                ctx.fillRect(wx - 1, wy - 1, 4, 3);
+                ctx.fillStyle = "#3c2b2c";
+                ctx.fillRect(wx, wy, 2, 1);
+              }
+            }
           }
+          frameIdx = -1; // Already rendered cleanly in two depth-synced layers
         } else if (anim === "sit") {
           const st = char.sitTime || 0;
           if (st < 0.22) {
@@ -689,17 +765,19 @@ window.PixelWorld = window.PixelWorld || {};
         } else {
           frameIdx = Math.floor(phase * (sheet.fps || 6)) % (sheet.frames || 1);
         }
-        ctx.drawImage(
-          img,
-          frameIdx * sheet.frameWidth,
-          0,
-          sheet.frameWidth,
-          sheet.frameHeight,
-          -drawW / 2,
-          -drawH,
-          drawW,
-          drawH
-        );
+        if (frameIdx >= 0) {
+          ctx.drawImage(
+            img,
+            frameIdx * sheet.frameWidth,
+            0,
+            sheet.frameWidth,
+            sheet.frameHeight,
+            -drawW / 2,
+            -drawH,
+            drawW,
+            drawH
+          );
+        }
       } else {
         ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
       }

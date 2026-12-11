@@ -41,6 +41,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.swingAngle = 0;
       this.swingZ = 0;
       this.swingScale = 1;
+      this.hairFlow = 0;
+      this.hairFlowVel = 0;
+      this.hairFlutter = 0;
       this.catReactTimer = 0;
       this.eatTimer = 0;
       this.eatElapsed = 0;
@@ -658,6 +661,9 @@ window.PixelWorld = window.PixelWorld || {};
       char.swingAngle = pt.angle;
       char.swingZ = pt.z;
       char.swingScale = pt.scale;
+      char.hairFlow = 0;
+      char.hairFlowVel = 0.6;
+      char.hairFlutter = 0;
       swing.push(1, 1.05);
       this.audio.playJump?.();
       this.particles.spawnSparkles(char.x, char.y - 110, 8, "#ffd166");
@@ -713,6 +719,8 @@ window.PixelWorld = window.PixelWorld || {};
           c.swingAngle = 0;
           c.swingZ = 0;
           c.swingScale = 1;
+          c.hairFlow = 0;
+          c.hairFlowVel = 0;
           c.sittingTogether = false;
           hopped = true;
         }
@@ -1259,6 +1267,19 @@ window.PixelWorld = window.PixelWorld || {};
             c.swingAngle = pt.angle;
             c.swingZ = pt.z;
             c.swingScale = pt.scale;
+
+            // 2nd-order damped spring-damper hair physics driven by swing velocity + Z apex buoyancy!
+            // Iza's longer wavy bob has silkier, floatier follow-through; Sean's short curls are springier.
+            const targetFlow = Math.max(
+              -1.15,
+              Math.min(2.15, pt.z * 1.35 + swing.angVel * 0.62 + Math.abs(pt.z) * 0.28)
+            );
+            const stiffness = c.id === "girl" ? 22 : 34;
+            const damping = c.id === "girl" ? 5.2 : 7.6;
+            const accel = (targetFlow - c.hairFlow) * stiffness - c.hairFlowVel * damping;
+            c.hairFlowVel += accel * dt;
+            c.hairFlow += c.hairFlowVel * dt;
+            c.hairFlutter += dt * (5.2 + Math.abs(swing.angVel) * 4.4);
           }
         });
         if (bothSwinging) {

@@ -153,6 +153,117 @@ def extract_clean_seated_hips(frame_sit, is_boy):
     return im
 
 
+def paint_windswept_hair(head_img, is_boy, breeze_level):
+    """
+    Smoothly deform ONLY the hair pixels using continuous inverse-mapping so there
+    are ZERO gaps, ZERO spiky artifacts, and 100% native pixel-art shading/outlines!
+    Face features (eyes, glasses, cheeks, mouth, ears) stay 100% locked & crisp.
+
+    breeze_level:
+      -1 = backswing (hair gently tucks slightly inward/downward, subtle crown settle)
+       0 = center (untouched native hair)
+       1 = forward swoop (Iza's bob billows softly outward & up; Sean's curls lift gently)
+       2 = high forward peak (lush floating wavy bob flare & lively windswept crown curls!)
+    """
+    if breeze_level == 0:
+        return head_img
+
+    import math
+
+    w, h = head_img.size
+    src_px = head_img.load()
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    dst_px = out.load()
+
+    cx = 64.0
+    # Expand inverse-mapped lookup safely across full head canvas
+    for y in range(h):
+        for x in range(w):
+            dx_from_c = x - cx
+            side = -1.0 if dx_from_c < 0 else (1.0 if dx_from_c > 0 else 0.0)
+            abs_dx = abs(dx_from_c)
+
+            off_x = 0.0
+            off_y = 0.0
+
+            if is_boy:
+                # Sean: short fluffy tousled hair (top crown y=28..76, outer side hair abs_dx > 28)
+                # Keep face + glasses (abs_dx <= 34, y >= 72) 100% untouched!
+                if y < 74:
+                    # Smooth vertical weight peaking near top of fluffy curls
+                    wt = max(0.0, min(1.0, (74.0 - y) / 38.0)) ** 1.35
+                    wave = math.sin(x * 0.14 + breeze_level * 1.1)
+                    if breeze_level == -1:
+                        # Subtle forward/downward breeze settle on backswing
+                        off_y = 1.6 * wt
+                        off_x = -side * 0.8 * wt
+                    else:
+                        amp = 1.0 if breeze_level == 1 else 1.75
+                        # Gentle upward fluffy wind-lift + natural curl tousle
+                        off_y = -(2.4 * amp * wt + 1.0 * amp * wt * wave)
+                        off_x = side * (1.8 * amp * wt) + 1.2 * amp * wt * wave
+                elif abs_dx > 34 and y < 102:
+                    # Outer fluffy side-hair beside ears/temples gently puffs outward
+                    wx = max(0.0, min(1.0, (abs_dx - 34.0) / 18.0))
+                    wy = max(0.0, min(1.0, (102.0 - y) / 28.0))
+                    w_side = wx * wy
+                    if breeze_level > 0:
+                        amp = 1.0 if breeze_level == 1 else 1.65
+                        off_x = side * 2.5 * amp * w_side
+                        off_y = -1.6 * amp * w_side
+            else:
+                # Iza: lush wavy shoulder-length bob!
+                # Face core (abs_dx <= 26, y=72..132) stays 100% untouched!
+                # Lower bob curtains (y=76..140, abs_dx > 24) billow gracefully outward & upward!
+                if y >= 74 and abs_dx > 24:
+                    # Smooth radial transition outside cheeks -> full wave flow at hair ends
+                    wx = max(0.0, min(1.0, (abs_dx - 24.0) / 18.0)) ** 1.15
+                    wy = max(0.0, min(1.0, (y - 74.0) / 52.0)) ** 1.25
+                    w_bob = wx * wy
+                    wave = math.sin(y * 0.13) * 0.35 + 0.65
+
+                    if breeze_level == -1:
+                        # Backswing: hair swings slightly inward & drapes softly downward
+                        off_x = -side * 3.0 * w_bob
+                        off_y = 2.0 * w_bob
+                    elif breeze_level == 1:
+                        # Forward swoop: graceful billowing flare outward & slightly up!
+                        off_x = side * (6.2 * w_bob * wave + 1.8 * wx * wy)
+                        off_y = -(3.4 * w_bob)
+                    elif breeze_level == 2:
+                        # High forward peak: buoyant floating wavy bob billowing wide & lifted!
+                        off_x = side * (10.5 * w_bob * wave + 2.4 * wx * wy)
+                        off_y = -(6.8 * w_bob)
+                elif y < 74:
+                    # Subtle buoyant crown lift in the wind
+                    wt = max(0.0, min(1.0, (74.0 - y) / 26.0)) ** 1.5
+                    if breeze_level == -1:
+                        off_y = 1.2 * wt
+                    elif breeze_level == 1:
+                        off_y = -1.5 * wt
+                        off_x = side * 1.2 * wt
+                    elif breeze_level == 2:
+                        off_y = -2.6 * wt
+                        off_x = side * 2.2 * wt
+
+            # Inverse map: destination (x, y) pulls from source (x - off_x, y - off_y)
+            # Snap to nearest 2px pixel-art cell for razor-sharp native pixels!
+            sx = int(round((x - off_x) / 2.0)) * 2 + (x % 2)
+            sy = int(round((y - off_y) / 2.0)) * 2 + (y % 2)
+            if 0 <= sx < w and 0 <= sy < h:
+                dst_px[x, y] = src_px[sx, sy]
+
+    # Re-stamp the untouched central face oval cleanly on top so eyes/glasses/mouth stay razor sharp
+    if is_boy:
+        face_crop = head_img.crop((32, 74, 96, 134))
+        out.alpha_composite(face_crop, (32, 74))
+    else:
+        face_crop = head_img.crop((36, 76, 92, 136))
+        out.alpha_composite(face_crop, (36, 76))
+
+    return out
+
+
 def build_character_swing_sheet(src_name, dst_name, is_boy):
     src = Image.open(SPRITES_DIR / src_name).convert("RGBA")
     frames = [src.crop((i * FW, 0, (i + 1) * FW, FH)) for i in range(4)]
@@ -173,19 +284,19 @@ def build_character_swing_sheet(src_name, dst_name, is_boy):
     thighs_part = clean_sit_legs.crop((0, split_hips_y, FW, split_knees_y))
     shins_part = clean_sit_legs.crop((0, split_knees_y, FW, FH))
 
-    # Frame specs: (head_src_idx, head_dy, torso_dy, elb_dy, hand_y, hand_span, leg_mode)
+    # Frame specs: (head_src_idx, head_dy, torso_dy, elb_dy, hand_y, hand_span, leg_mode, breeze_level)
     specs = [
-        (1,  4,  2,  2, 156, 40, "back"),  # Frame 0: Backswing peak (leaning forward, legs tucked back)
-        (1,  0,  0,  0, 154, 42, "mid"),   # Frame 1: Mid-swing center (upright, dangling feet)
-        (2, -2, -2, -2, 148, 44, "fwd"),   # Frame 2: Forward swing (happy ^ ^, kicking feet forward!)
-        (3, -4, -3, -4, 144, 46, "high"),  # Frame 3: High forward peak ("Wheee!", joyful tilt + high kick!)
+        (1,  4,  2,  2, 156, 40, "back", -1),  # Frame 0: Backswing peak (tucked legs, gentle back-breeze)
+        (1,  0,  0,  0, 154, 42, "mid",   0),  # Frame 1: Mid-swing center (upright, natural hair)
+        (2, -2, -2, -2, 148, 44, "fwd",   1),  # Frame 2: Forward swing (happy ^ ^, hair catching breeze!)
+        (3, -4, -3, -4, 144, 46, "high",  2),  # Frame 3: High forward peak ("Wheee!", lush wind-blown hair!)
     ]
 
     sheet = Image.new("RGBA", (FW * 4, FH), (0, 0, 0, 0))
 
-    for fi, (head_idx, head_dy, torso_dy, elb_dy, hand_y, hand_span, leg_mode) in enumerate(specs):
+    for fi, (head_idx, head_dy, torso_dy, elb_dy, hand_y, hand_span, leg_mode, breeze_level) in enumerate(specs):
         canvas = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
-        head_part = frames[head_idx].crop((0, 0, FW, split_head_y))
+        head_part = paint_windswept_hair(frames[head_idx].crop((0, 0, FW, split_head_y)), is_boy, breeze_level)
 
         # 1. Draw lower legs + sneakers according to front/back swing phase!
         if leg_mode == "back":
