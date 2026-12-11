@@ -46,6 +46,31 @@ window.PixelWorld = window.PixelWorld || {};
       // Active tossed pet treats for Cloud (fish) & Chope/Panda (bones)
       this.treats = [];
       this._nextTreatPetIdx = 0;
+
+      // HD Pet Treat Stall sprite sheet (4 x 256x256: Idle0, Idle1, Serve, Cheer) + 2-frame natural blink
+      this.treatStallFrameW = 256;
+      this.treatStallFrameH = 256;
+      this.treatStallDrawW = 204;
+      this.treatStallDrawH = 204;
+
+      this.treatStallImg = new Image();
+      this.treatStallImg.decoding = "async";
+      this.treatStallImg.src = "assets/sprites/pet_treat_stall.png?v=1";
+      if (typeof this.treatStallImg.decode === "function") this.treatStallImg.decode().catch(() => {});
+
+      this.treatStallBlinkImg = new Image();
+      this.treatStallBlinkImg.decoding = "async";
+      this.treatStallBlinkImg.src = "assets/sprites/pet_treat_stall_blink.png?v=1";
+      if (typeof this.treatStallBlinkImg.decode === "function") this.treatStallBlinkImg.decode().catch(() => {});
+
+      // Natural organic idle movement, randomized eye blinking & feeding reaction state
+      this.treatIdlePose = 0; // 0 = upright smile, 1 = cute tilted head + ponytail sway + lifted bone
+      this.treatIdleTimer = 2.6 + Math.random() * 1.8;
+      this.treatBlinkTimer = 2.0 + Math.random() * 2.5;
+      this.treatBlinkDuration = 0;
+      this.treatPendingDoubleBlink = false;
+      this.treatReactTimer = 0;
+      this.treatReactElapsed = 0;
     }
 
     getTulipProgress() {
@@ -74,11 +99,36 @@ window.PixelWorld = window.PixelWorld || {};
     hitTestTreatStand(screenX, screenY, cameraX, groundY) {
       const sx = this.treatStandX - cameraX;
       return (
-        screenX >= sx - 46 &&
-        screenX <= sx + 46 &&
-        screenY >= groundY - 118 &&
+        screenX >= sx - 86 &&
+        screenX <= sx + 86 &&
+        screenY >= groundY - 196 &&
         screenY <= groundY + 4
       );
+    }
+
+    /** Trigger vendor girl's joyful serving + cheering reaction when a pet is fed! */
+    _triggerVendorFeedReaction(petName, isFish, groundY) {
+      this.treatReactTimer = 2.8;
+      this.treatReactElapsed = 0;
+      this.treatBlinkDuration = 0;
+
+      const label = petName || (isFish ? "Cloud" : "sweet pup");
+      const lines = isFish
+        ? [
+            `Fresh tuna for ${label}!! 🐟♥`,
+            `Here you go, sweet ${label}!! 🐟✨`,
+            `Yummy tuna treat for ${label}!! ♥`,
+          ]
+        : [
+            `Yummy bone for ${label}!! 🦴♥`,
+            `Good girl, ${label}!! 🦴✨`,
+            `Special biscuit for ${label}!! ♥`,
+          ];
+      const msg = lines[Math.floor(Math.random() * lines.length)];
+      const gy = groundY || 460;
+      this.particles?.spawnHearts?.(this.treatStandX, gy - 140, 4, false);
+      this.particles?.spawnSparkles?.(this.treatStandX, gy - 122, 7, "#ffd166");
+      this.particles?.spawnFloatingText?.(this.treatStandX, gy - 208, msg, "#fff3b0");
     }
 
     /** Toss a yummy pixel fish (Cloud) or bone treat (Chope / Panda)! */
@@ -117,6 +167,7 @@ window.PixelWorld = window.PixelWorld || {};
           );
         }
         cat.startTreatChase?.(treat);
+        this._triggerVendorFeedReaction(cat.name || "Cloud", true, throwerChar.groundY);
         return "Cloud";
       }
 
@@ -129,6 +180,7 @@ window.PixelWorld = window.PixelWorld || {};
           );
         }
         targetDog.startTreatChase?.(treat);
+        this._triggerVendorFeedReaction(targetDog.name || "Chope", false, throwerChar.groundY);
         return targetDog.name;
       }
       return null;
@@ -302,6 +354,42 @@ window.PixelWorld = window.PixelWorld || {};
           }
         }
       }
+
+      // 4. Update Pet Treat Vendor organic idle sway, natural blinking & feeding cheer reaction
+      if (this.treatReactTimer > 0) {
+        this.treatReactTimer = Math.max(0, this.treatReactTimer - dt);
+        this.treatReactElapsed += dt;
+      } else {
+        // Gentle organic idle movement between upright smile (0) & cute tilted ponytail sway (1)
+        this.treatIdleTimer -= dt;
+        if (this.treatIdleTimer <= 0) {
+          this.treatIdlePose = this.treatIdlePose === 0 ? 1 : 0;
+          this.treatIdleTimer =
+            this.treatIdlePose === 1
+              ? 1.8 + Math.random() * 1.4
+              : 2.6 + Math.random() * 2.2;
+        }
+
+        // Natural randomized eye blinking (with occasional cute double-blink!)
+        if (this.treatBlinkDuration > 0) {
+          this.treatBlinkDuration -= dt;
+          if (this.treatBlinkDuration <= 0) {
+            this.treatBlinkDuration = 0;
+            if (this.treatPendingDoubleBlink) {
+              this.treatPendingDoubleBlink = false;
+              this.treatBlinkTimer = 0.14;
+            } else {
+              this.treatBlinkTimer = 2.2 + Math.random() * 3.0;
+            }
+          }
+        } else {
+          this.treatBlinkTimer -= dt;
+          if (this.treatBlinkTimer <= 0) {
+            this.treatBlinkDuration = 0.12 + Math.random() * 0.04;
+            this.treatPendingDoubleBlink = Math.random() < 0.22;
+          }
+        }
+      }
     }
 
     _getDaysTogetherText() {
@@ -368,89 +456,74 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    /** Draw Cozy Wooden Pet Treat Stand for Cloud, Chope & Panda (x=1810) */
+    /** Draw HD Pixel-Art Pet Treats Stall with animated vendor, blinking & feeding cheers (x=1810) */
     drawTreatStand(ctx, cameraX, viewW, groundY, time, isHighlighted) {
       const sx = Math.round(this.treatStandX - cameraX);
-      if (sx < -120 || sx > viewW + 120) return;
+      if (sx < -220 || sx > viewW + 220) return;
+
+      const drawW = this.treatStallDrawW;
+      const drawH = this.treatStallDrawH;
 
       ctx.save();
-      // Warm cozy halo
-      const glow = ctx.createRadialGradient(sx, groundY - 62, 6, sx, groundY - 62, 74);
-      glow.addColorStop(0, "rgba(255, 224, 150, 0.25)");
-      glow.addColorStop(1, "rgba(255, 224, 150, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(sx, groundY - 62, 74, 0, Math.PI * 2);
-      ctx.fill();
 
-      // Wooden posts holding pastel awning
-      ctx.fillStyle = "#5c392a";
-      ctx.fillRect(sx - 34, groundY - 102, 6, 102);
-      ctx.fillRect(sx + 28, groundY - 102, 6, 102);
-      ctx.fillStyle = "#855640";
-      ctx.fillRect(sx - 32, groundY - 102, 2, 102);
-      ctx.fillRect(sx + 30, groundY - 102, 2, 102);
+      // Soft warm ground shadow under the stall
+      ctx.fillStyle = "rgba(16, 10, 28, 0.34)";
+      ctx.fillRect(Math.round(sx - drawW * 0.39), groundY - 3, Math.round(drawW * 0.78), 7);
 
-      // Striped pastel awning (mint & cream-pink)
-      const awningCols = ["#72efdd", "#fff0f5", "#ff9ebb", "#fff0f5", "#72efdd", "#fff0f5", "#ff9ebb"];
-      for (let i = 0; i < awningCols.length; i++) {
-        ctx.fillStyle = awningCols[i];
-        ctx.fillRect(sx - 42 + i * 12, groundY - 114, 12, 16);
+      // Determine active frame:
+      // Feeding reaction: 0..0.75s = Frame 2 (Serving treat!), 0.75..2.8s = Frame 3 (Joyful ^ ^ cheer!)
+      // Idle: alternates organically between Frame 0 & Frame 1, with natural blink frames!
+      let useBlink = false;
+      let frameIdx = this.treatIdlePose;
+      if (this.treatReactTimer > 0) {
+        const rt = this.treatReactElapsed;
+        if (rt < 0.75) {
+          frameIdx = 2;
+        } else if (rt < 1.95) {
+          frameIdx = 3;
+        } else {
+          frameIdx = Math.floor((rt - 1.95) * 3.5) % 2 === 0 ? 3 : 2;
+        }
+      } else if (
+        this.treatBlinkDuration > 0 &&
+        this.treatStallBlinkImg &&
+        this.treatStallBlinkImg.complete &&
+        this.treatStallBlinkImg.naturalWidth > 0
+      ) {
+        useBlink = true;
       }
-      ctx.strokeStyle = "#2b1c36";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(sx - 42, groundY - 114, 84, 16);
 
-      // Wooden counter body
-      ctx.fillStyle = "#5c392a";
-      ctx.fillRect(sx - 38, groundY - 48, 76, 48);
-      ctx.fillStyle = "#8b5a42";
-      ctx.fillRect(sx - 35, groundY - 45, 70, 42);
-      ctx.fillStyle = "#a97255";
-      ctx.fillRect(sx - 40, groundY - 52, 80, 7);
-
-      // Cute sign plaque on counter front
-      ctx.fillStyle = "#2d1b3d";
-      ctx.fillRect(sx - 28, groundY - 36, 56, 22);
-      ctx.strokeStyle = "#ffd166";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(sx - 28, groundY - 36, 56, 22);
-      ctx.fillStyle = "#ffe5ec";
-      ctx.font = '700 8px "Press Start 2P", monospace';
-      ctx.textAlign = "center";
-      ctx.fillText("TREATS", sx, groundY - 22);
-
-      // Two cute treat jars sitting on the counter (left: Fish jar, right: Bone jar)
-      // Fish jar
-      ctx.fillStyle = "rgba(180, 240, 255, 0.72)";
-      ctx.fillRect(sx - 24, groundY - 68, 16, 16);
-      ctx.fillStyle = "#c98a5b";
-      ctx.fillRect(sx - 22, groundY - 72, 12, 4);
-      ctx.fillStyle = "#48bfe3";
-      ctx.fillRect(sx - 21, groundY - 62, 10, 5);
-      // Bone jar
-      ctx.fillStyle = "rgba(255, 244, 214, 0.78)";
-      ctx.fillRect(sx + 8, groundY - 68, 16, 16);
-      ctx.fillStyle = "#c98a5b";
-      ctx.fillRect(sx + 10, groundY - 72, 12, 4);
-      ctx.fillStyle = "#fff8e8";
-      ctx.fillRect(sx + 11, groundY - 61, 10, 4);
+      const activeImg = useBlink ? this.treatStallBlinkImg : this.treatStallImg;
+      if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          activeImg,
+          frameIdx * this.treatStallFrameW,
+          0,
+          this.treatStallFrameW,
+          this.treatStallFrameH,
+          Math.round(sx - drawW / 2),
+          Math.round(groundY - drawH + 2),
+          drawW,
+          drawH
+        );
+      }
 
       if (isHighlighted) {
         const bob = Math.sin(time * 4.5) * 3;
         const label = "🐟🦴 Pet Treats (E)";
         ctx.font = '700 12px "Pixelify Sans", sans-serif';
         const tw = ctx.measureText(label).width;
-        const bw = Math.max(132, tw + 22);
+        const bw = Math.max(138, tw + 22);
         const bh = 26;
         const bx = Math.round(sx - bw / 2);
-        const by = Math.round(groundY - 148 + bob);
+        const by = Math.round(groundY - drawH - 22 + bob);
         ctx.fillStyle = "rgba(31, 20, 44, 0.94)";
         ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = "#72efdd";
+        ctx.strokeStyle = "#ffd166";
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, bh);
-        ctx.fillStyle = "#e0fbfc";
+        ctx.fillStyle = "#fff5f8";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(label, sx, by + bh / 2 + 1);
