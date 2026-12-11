@@ -250,13 +250,13 @@ window.PixelWorld = window.PixelWorld || {};
         },
         chope: {
           walk: { img: loadImg("assets/sprites/chope_walk.png?v=1"), fw: 112, fh: 100, frames: 4, fps: 8.2 },
-          back: { img: loadImg("assets/sprites/chope_back_watch.png?v=1"), fw: 112, fh: 100, frames: 4, fps: 5.4 },
+          back: { img: loadImg("assets/sprites/chope_back_watch.png?v=2"), fw: 112, fh: 100, frames: 4, fps: 5.4 },
           drawW: 86,
           drawH: 77,
         },
         panda: {
           walk: { img: loadImg("assets/sprites/panda_walk.png?v=1"), fw: 112, fh: 100, frames: 4, fps: 8.2 },
-          back: { img: loadImg("assets/sprites/panda_back_watch.png?v=1"), fw: 112, fh: 100, frames: 4, fps: 5.9 },
+          back: { img: loadImg("assets/sprites/panda_back_watch.png?v=2"), fw: 112, fh: 100, frames: 4, fps: 5.9 },
           drawW: 86,
           drawH: 77,
         },
@@ -371,9 +371,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.heartTimer = 0;
       this.dialogueStage = 0;
       this.petSettledHearts = { cloud: false, chope: false, panda: false };
+      this.fadedLastCaption = false;
       this.showedActions = false;
 
       this.elCaption?.classList.add("hidden");
+      this.elCaption?.classList.remove("fading-out");
       if (this.elCaption) this.elCaption.textContent = "";
       this.elActions?.classList.add("hidden");
       if (this.elBtnSnap) this.elBtnSnap.textContent = "📸 Save Moment";
@@ -425,7 +427,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.elCaption.innerHTML = `<span class="explosion-speaker ${speakerCls}">${safeSpeaker}:</span> "<span class="cutscene-typed"></span>"`;
       const typedEl = this.elCaption.querySelector(".cutscene-typed");
-      this.elCaption.classList.remove("hidden", "fade-in");
+      this.elCaption.classList.remove("hidden", "fade-in", "fading-out");
       void this.elCaption.offsetWidth;
       this.elCaption.classList.add("fade-in");
 
@@ -671,7 +673,7 @@ window.PixelWorld = window.PixelWorld || {};
       } else if (this.dialogueStage === 3 && t >= 15.1) {
         this.dialogueStage = 4;
         this.audio?.playHeart?.();
-        this._setSubtitle(her, "I love you too, Bebi... in every language, forever ♥", "iza");
+        this._setSubtitle(his, "I love you, Baby... in every language, forever ♥", "sean");
       }
 
       // Floating cozy pixel hearts once they hold hands (8.3s+) + gentle family hearts when pets settle!
@@ -691,9 +693,18 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Reveal "📸 Save Moment" & "← Go Back" actions once the 112-language sky & pet family have settled (~23.2s)
-      if (t >= 23.2 && !this.showedActions) {
+      // Gently fade out the final subtitle (~22.3s) right before opening up the full-bleed sky
+      if (t >= 22.3 && !this.fadedLastCaption) {
+        this.fadedLastCaption = true;
+        this.elCaption?.classList.add("fading-out");
+      }
+
+      // Smoothly slide the top & bottom letterbox bars back out and reveal "📸 Save Moment" & "← Go Back" (~23.0s)
+      if (t >= 23.0 && !this.showedActions) {
         this.showedActions = true;
+        this.elCaption?.classList.add("hidden");
+        this.elCaption?.classList.remove("fading-out");
+        this.overlay?.classList.remove("bars-in");
         this.elActions?.classList.remove("hidden");
       }
 
