@@ -9,6 +9,7 @@ window.PixelWorld = window.PixelWorld || {};
 (function (PW) {
   const {
     CONFIG,
+    DiscordNotifier,
     AudioManager,
     InputManager,
     SpriteManager,
@@ -64,6 +65,8 @@ window.PixelWorld = window.PixelWorld || {};
       this.elExplosionSubtitle = document.getElementById("explosion-subtitle");
 
       // Subsystems
+      this.notifier = DiscordNotifier ? new DiscordNotifier(this.content) : null;
+      this.notifier?.notifyVisit();
       this.audio = new AudioManager();
       this.audio.initFromContent(this.content.audio);
       this.audio.enableAutoStart();
@@ -120,6 +123,7 @@ window.PixelWorld = window.PixelWorld || {};
         : [];
 
       this.ui = new UIManager(this.content, this.audio, {
+        onNotify: (cat, desc, opts) => this.notifier?.notify(cat, desc, opts),
         onIntroWorldReveal: () => this._prepareIntroCutsceneStage(),
         onIntroCutsceneStart: () => this._startIntroCutscene(),
         onIntroCutsceneEnd: (skipped) => this._finishIntroCutscene(skipped),
@@ -144,6 +148,7 @@ window.PixelWorld = window.PixelWorld || {};
           if (!this.ui.modalOpen && !this.ui.introVisible) {
             this.audio.unlock();
             this.couple.sitCharacterOnBench(this.couple.getActiveCharacter(), this.bench);
+            this.notifier?.notify("interaction", `${this.content.herName || "Iza"} sat on the Cozy Park Bench 🪑`, { key: "bench", cooldownMs: 60000 });
           }
         },
         onCallPartnerBench: () => {
@@ -411,6 +416,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.unlock();
       if (this.couple.startCoupleInteraction(kind)) {
         this.input.resetAll();
+        const her = this.content.herName || "Iza";
+        const msg = kind === "kiss" ? `${her} shared a pixel kiss! 💋` : `${her} gave a warm hug! 🤗`;
+        this.notifier?.notify("interaction", msg, { key: `couple-${kind}`, cooldownMs: 45000 });
       }
     }
 
@@ -437,6 +445,7 @@ window.PixelWorld = window.PixelWorld || {};
       const result = this.takoyaki.interact(active, this.groundY);
       if (result === "ordered") {
         this.ui.showBanner("🐙 Takoyaki ordered! Cooking, please wait...", 2400);
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} ordered Takoyaki at the stall 🐙`, { key: "takoyaki", cooldownMs: 60000 });
       } else if (result === "eat") {
         if (this.couple.startEatingTakoyaki(active)) {
           this.input.resetAll();
@@ -572,6 +581,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.unlock();
       const active = this.couple.getActiveCharacter();
       this.activities.tossTreat(targetId, active, this.cat, this.dogs);
+      this.notifier?.notify("interaction", `${this.content.herName || "Iza"} fed the pets at the Pet Treat Stand 🐾`, { key: "treat-stand", cooldownMs: 45000 });
     }
 
     _handleSwingInteract() {
@@ -590,6 +600,7 @@ window.PixelWorld = window.PixelWorld || {};
         this.couple.pushSwing(this.swing);
       } else {
         this.couple.mountSwing(this.couple.getActiveCharacter(), this.swing);
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped onto the Fairy-Light Swing 🌿`, { key: "swing", cooldownMs: 60000 });
       }
     }
 
@@ -601,6 +612,7 @@ window.PixelWorld = window.PixelWorld || {};
       const active = this.couple.getActiveCharacter();
       const zoneName = this.sections.getCurrentZoneName(active.x);
       this.ui.openPolaroidSnapModal(this.canvas, zoneName);
+      this.notifier?.notify("interaction", `${this.content.herName || "Iza"} snapped a Polaroid photo at ${zoneName} 📸`, { key: "polaroid", cooldownMs: 45000 });
     }
 
     _handleToggleZoom() {
@@ -656,6 +668,13 @@ window.PixelWorld = window.PixelWorld || {};
           }
         },
         gameType
+      );
+      this.notifier?.notify(
+        "interaction",
+        gameType === "memory"
+          ? `${this.content.herName || "Iza"} is playing Couple Memory Match 🃏`
+          : `${this.content.herName || "Iza"} is playing Tulip Arcade 🕹️`,
+        { key: `arcade-${gameType}`, cooldownMs: 60000 }
       );
     }
 
@@ -715,6 +734,11 @@ window.PixelWorld = window.PixelWorld || {};
         this.particles.spawnSparkles(section.worldX, this.groundY - 90, 14, "#ffd166");
       }
       this.ui.openSectionModal(section);
+      this.notifier?.notify(
+        "interaction",
+        `${this.content.herName || "Iza"} opened ${section.icon || "✨"} ${section.title}`,
+        { key: `section-${section.id}`, cooldownMs: 60000 }
+      );
     }
 
     _startSurpriseBoxOpening(section) {
@@ -768,6 +792,11 @@ window.PixelWorld = window.PixelWorld || {};
       girl.worriedElapsed = 0;
 
       document.body.classList.add("cutscene-active");
+      this.notifier?.notify(
+        "milestone",
+        `${this.content.herName || "Iza"} opened the Magic Box and triggered the fireworks cutscene! 🎁🎆💖`,
+        { key: "magic-box-opened", once: true, color: 0xc77dff }
+      );
       this.audio.playLightExplosion?.(8.6);
       this.audio.playSurprise?.();
       this.particles.spawnSparkles(section.worldX, this.groundY - 44, 24, "#ffd166");
@@ -1377,6 +1406,11 @@ window.PixelWorld = window.PixelWorld || {};
           this.couple.girl.scissorsEquipped = false;
           this.obtainAnimActive = true;
           this.input.resetAll();
+          this.notifier?.notify(
+            "milestone",
+            `${this.content.herName || "Iza"} collected all 8 hidden tulips and unlocked the Magic Scissors! 🌷✂️`,
+            { key: "all-tulips-found", once: true, color: 0xffd166 }
+          );
           this.skyMagic?.triggerGrandFinale(wx, gy);
           this.audio.playSurprise?.();
           this.ui.playScissorsObtainAnimation(() => {

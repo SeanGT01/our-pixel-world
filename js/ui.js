@@ -307,10 +307,21 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.elQuizError) this.elQuizError.textContent = "";
 
       if (this.quizStepIdx < steps.length - 1) {
+        const answeredNum = this.quizStepIdx + 1;
+        this.callbacks.onNotify?.(
+          "quiz_step",
+          `${this.content.herName || "Iza"} answered Question ${answeredNum}/${steps.length} correctly! ✨`,
+          { key: `quiz-step-${answeredNum}`, once: true }
+        );
         this.audio.playOpen();
         this.quizStepIdx += 1;
         this._renderQuizStep(true);
       } else {
+        this.callbacks.onNotify?.(
+          "quiz_complete",
+          `${this.content.herName || "Iza"} answered all ${steps.length} questions and entered Pixel Love World! 💖`,
+          { key: "quiz-complete", once: true, color: 0xff4d7d }
+        );
         this._completeQuizAndCelebrate();
       }
     }
@@ -2700,6 +2711,11 @@ window.PixelWorld = window.PixelWorld || {};
           ${paragraphs}
           ${signOffHtml}
         `;
+        this.callbacks.onNotify?.(
+          "interaction",
+          `${this.content.herName || "Iza"} is reading letter "${letter.title}" 💌`,
+          { key: `letter-${letter.id || idx}`, cooldownMs: 90000 }
+        );
       };
 
       letters.forEach((letter, idx) => {
@@ -2762,6 +2778,11 @@ window.PixelWorld = window.PixelWorld || {};
 
       this._ytActiveIdx = nextIdx;
       this.audio.pauseBgmForExternal?.();
+      this.callbacks.onNotify?.(
+        "interaction",
+        `${this.content.herName || "Iza"} started playing "${track.title}" by ${track.artist} 🎵`,
+        { key: `yt-track-${nextIdx}`, cooldownMs: 90000 }
+      );
 
       // Update floating mini-player UI immediately & place cleanly below HUD (or saved spot)
       const wasHidden = this.elYtMini.classList.contains("hidden");

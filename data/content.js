@@ -21,6 +21,12 @@ window.SITE_CONTENT = {
   introTagline: "Answer 3 tiny questions to unlock something ♥",
   introStartLabel: "Start Our Walk ♥",
 
+  // ---- Discord Webhook Notifications ----
+  notifications: {
+    webhookUrl: "https://discord.com/api/webhooks/1553867898341298257/XPDEcS8PQOnGdQHmfxlGiJkkWni-wE9YWPRMsbjlxdoZ4fanl4-A6PJq6MN8507R6NET",
+    notifyOnLocalhost: false, // Auto-skips localhost/file:// so your local tests don't spam Discord; set true briefly to test locally
+  },
+
   // ---- 3-Step Intro Unlock Quiz ----
   introQuiz: {
     errorMessages: [
