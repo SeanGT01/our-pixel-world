@@ -53,6 +53,7 @@ window.PixelWorld = window.PixelWorld || {};
       // Subsystems
       this.audio = new AudioManager();
       this.audio.initFromContent(this.content.audio);
+      this.audio.enableAutoStart();
       this.input = new InputManager();
       this.sprites = new SpriteManager();
       this.particles = new ParticleSystem();

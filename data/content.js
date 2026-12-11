@@ -16,6 +16,8 @@ window.SITE_CONTENT = {
   relationshipStartDate: "2026-06-12", // YYYY-MM-DD — powers the live "Days Together" signpost!
   introHeading: "For Bebe ♥",         // Shown on intro modal heading
   hudLabel: "FOR BEBE",               // Shown in top-left HUD pill
+  introGateMessage: "To make sure you're really my Bebe, I need to ask you three questions first, okay? ♥",
+  introGateButton: "Okay ♥",
   introTagline: "Answer 3 tiny questions to unlock something ♥",
   introStartLabel: "Start Our Walk ♥",
 

@@ -51,6 +51,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.elIntroTitle = document.getElementById("intro-title");
       this.elIntroDate = document.getElementById("intro-date");
       this.elIntroTagline = document.getElementById("intro-tagline");
+      this.elIntroGate = document.getElementById("intro-gate");
+      this.elIntroGateMessage = document.getElementById("intro-gate-message");
+      this.elBtnIntroOkay = document.getElementById("btn-intro-okay");
       this.elQuizProgress = document.getElementById("quiz-progress");
       this.elQuizStepText = document.getElementById("quiz-step-text");
       this.elQuizDots = document.getElementById("quiz-dots");
@@ -137,11 +140,28 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.elHudTitle) this.elHudTitle.textContent = hudLabel;
       if (this.elIntroDate) this.elIntroDate.textContent = this.content.specialDate || "";
       if (this.elIntroTagline) this.elIntroTagline.textContent = this.content.introTagline || "";
+      if (this.elIntroGateMessage && this.content.introGateMessage) {
+        this.elIntroGateMessage.textContent = this.content.introGateMessage;
+      }
+      if (this.elBtnIntroOkay && this.content.introGateButton) {
+        this.elBtnIntroOkay.textContent = this.content.introGateButton;
+      }
       document.title = `${heading} — Our Pixel World`;
-      this._renderQuizStep(false);
+      // Pre-render Question 1 cleanly behind the welcome gate (don't steal focus yet)
+      this._renderQuizStep(false, false);
     }
 
-    _renderQuizStep(animate = true) {
+    _proceedFromIntroGate() {
+      this.audio.unlock();
+      this.audio.playOpen?.();
+      this.elIntroGate?.classList.add("hidden");
+      this.elIntroTagline?.classList.remove("hidden");
+      this.elQuizProgress?.classList.remove("hidden");
+      this.elQuizForm?.classList.remove("hidden");
+      this._renderQuizStep(true, true);
+    }
+
+    _renderQuizStep(animate = true, autoFocus = true) {
       const steps = this.quizConfig.steps || [];
       const step = steps[this.quizStepIdx];
       if (!step) return;
@@ -202,7 +222,9 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.elQuizInput) {
           this.elQuizInput.value = "";
           this.elQuizInput.placeholder = step.placeholder || "Type your answer...";
-          window.setTimeout(() => this.elQuizInput?.focus(), 60);
+          if (autoFocus) {
+            window.setTimeout(() => this.elQuizInput?.focus(), 60);
+          }
         }
       }
 
@@ -320,6 +342,7 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _bindEvents() {
+      this.elBtnIntroOkay?.addEventListener("click", () => this._proceedFromIntroGate());
       this.elQuizForm?.addEventListener("submit", (e) => this._handleQuizSubmit(e));
       this.elQuizInput?.addEventListener("input", () => {
         if (this.elQuizError && this.elQuizError.textContent) {

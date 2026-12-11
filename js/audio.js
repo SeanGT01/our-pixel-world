@@ -72,7 +72,29 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    /** Call on the first user click/tap/keypress to satisfy browser autoplay rules */
+    /** Attempt immediate BGM start on load, with automatic unlock on first user interaction */
+    enableAutoStart() {
+      this.unlock();
+
+      const onFirstGesture = () => {
+        this.unlock();
+        const ctxRunning = !this.ctx || this.ctx.state === "running";
+        const bgmPlaying = !this.customBgm || !this.customBgm.paused;
+        if (ctxRunning && bgmPlaying) {
+          window.removeEventListener("pointerdown", onFirstGesture, true);
+          window.removeEventListener("touchstart", onFirstGesture, true);
+          window.removeEventListener("keydown", onFirstGesture, true);
+          window.removeEventListener("click", onFirstGesture, true);
+        }
+      };
+
+      window.addEventListener("pointerdown", onFirstGesture, { capture: true, passive: true });
+      window.addEventListener("touchstart", onFirstGesture, { capture: true, passive: true });
+      window.addEventListener("keydown", onFirstGesture, { capture: true });
+      window.addEventListener("click", onFirstGesture, { capture: true });
+    }
+
+    /** Call on load or first user click/tap/keypress to satisfy browser autoplay rules */
     unlock() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -89,6 +111,8 @@ window.PixelWorld = window.PixelWorld || {};
       if (!this.unlocked) {
         this.unlocked = true;
         this.startBgm();
+      } else if (this.customBgm && this.customBgm.paused && !this.bgmPausedForTrack && !this.muted) {
+        this.customBgm.play().catch(() => {});
       }
     }
 

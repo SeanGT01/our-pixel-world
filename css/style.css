@@ -620,11 +620,28 @@ body.force-touch #controls-hint {
   animation: quizShake 0.36s ease-in-out;
 }
 
+.quiz-progress.hidden,
+.intro-tagline.hidden,
 .quiz-stage.hidden,
 .quiz-text-wrap.hidden,
 .quiz-choices-grid.hidden,
 .quiz-unlocked.hidden {
   display: none;
+}
+
+.intro-gate {
+  margin-top: 8px;
+  padding: 20px 18px 22px;
+  animation: quizStepIn 0.28s ease-out;
+}
+
+.intro-gate-message {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(17px, 3vw, 20px);
+  line-height: 1.5;
+  color: #fff;
+  margin: 0 0 18px;
 }
 
 .quiz-question {
