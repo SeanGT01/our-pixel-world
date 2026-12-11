@@ -108,31 +108,53 @@ def chroma_key_floodfill(im):
         for x, y, col in to_despill:
             px[x, y] = col
 
-    # Final safety pass: neutralize ANY residual subtle purple tint on dark pixels inside 2px of transparency
-    for y in range(2, h - 2):
-        for x in range(2, w - 2):
+    # Final global magenta-despill pass across EVERY pixel (catches tiny enclosed pockets
+    # like vendor neck, fingers/counter gap, and awning/banner creases with zero collateral damage!)
+    for y in range(h):
+        for x in range(w):
             r, g, b, a = px[x, y]
             if a == 0:
                 continue
-            if b > g + 12 and r > g + 12 and b >= r - 45:
-                near2 = False
-                for dy in (-2, -1, 0, 1, 2):
-                    for dx in (-2, -1, 0, 1, 2):
-                        if px[x + dx, y + dy][3] == 0:
-                            near2 = True
+            # Check unmistakable magenta/purple spill (high R & high B vs G; coral-red hearts have low B!)
+            if b > g + 24 and r > g + 24 and b >= r - 48:
+                chroma = min(r, b) - g
+                near_trans = False
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3] == 0:
+                            near_trans = True
                             break
-                    if near2:
+                    if near_trans:
                         break
-                if near2:
-                    if min(r, b) - g > 38:
-                        px[x, y] = (0, 0, 0, 0)
-                    else:
-                        # Clamp blue channel down to match green so purple vanishes cleanly
-                        nb = max(16, min(b, g + 2))
-                        nr = max(24, min(r, g + 22))
-                        px[x, y] = (nr, g, nb, 255)
+                if chroma > 58 and near_trans:
+                    px[x, y] = (0, 0, 0, 0)
+                elif chroma > 55 and g < 95:
+                    # Enclosed bright/medium magenta pocket between outlines (e.g. neck / fingers) -> warm dark outline
+                    px[x, y] = (50, 24, 22, 255)
+                else:
+                    # Any purple-pink tint on skin/hair/wood outline -> remove blue-magenta spike cleanly
+                    nb = max(16, min(b, g - 2 if g >= 20 else g))
+                    nr = max(28, min(r, int(g * 1.25 + 28)))
+                    px[x, y] = (nr, g, nb, 255)
 
     return rgba
+
+
+def clean_vendor_magenta_specks(frame_im):
+    """Tighter post-resize pass strictly on the vendor's neck/arms/hands for zero subtle pink tint."""
+    im = frame_im.copy()
+    px = im.load()
+    for y in range(134, 190):
+        for x in range(96, 152):
+            r, g, b, a = px[x, y]
+            if a < 20:
+                continue
+            # Catch even subtle pinkish-lavender JPEG bleed on skin/fingertip edges (b noticeably above g!)
+            if b > g + 10 and r > g + 14 and b >= r - 75:
+                nb = max(16, min(b, g - 4 if g >= 24 else g))
+                px[x, y] = (r, g, nb, 255)
+    return im
 
 
 def find_four_spans(rgba):
@@ -172,19 +194,32 @@ def customize_stall_signage(frame_im):
     im = frame_im.copy()
     px = im.load()
 
-    # 1. Erase left & right paw prints on the roof bone sign (keep 'PET TREATS' & top crest intact!)
-    bone_cream = px[58, 40]
+    # 1. Completely erase left & right paw prints (including all soft anti-aliased halo rings!)
+    #    on the roof bone sign, keeping ONLY the dark outer bone border & inner warm cream shading.
+    bone_cream = px[58, 39]
+    bone_shade = px[58, 63]
     for (x0, x1) in ((44, 72), (184, 212)):
-        for y in range(41, 64):
+        for y in range(40, 64):
+            t = max(0.0, min(1.0, (y - 40) / 23.0))
+            fill_col = (
+                int(round(bone_cream[0] + (bone_shade[0] - bone_cream[0]) * t * 0.35)),
+                int(round(bone_cream[1] + (bone_shade[1] - bone_cream[1]) * t * 0.35)),
+                int(round(bone_cream[2] + (bone_shade[2] - bone_cream[2]) * t * 0.35)),
+                255,
+            )
             for x in range(x0, x1 + 1):
                 r, g, b, a = px[x, y]
                 if a < 200:
                     continue
-                # Only replace brownish paw-print pixels (preserve bright cream & outer bone border)
-                # Keep outer bone outline (x <= 45 or x >= 211 if dark border) safe by checking warm paw brown
-                is_paw = (r < 225 and g < 185 and b < 150)
-                if is_paw and not (x <= 46 and y >= 47 and y <= 61) and not (x >= 210 and y >= 47 and y <= 61):
-                    px[x, y] = bone_cream
+                # Preserve the curved outer bone outline on the far left/right rims only
+                on_outer_rim = (x <= 46 and (y <= 43 or y >= 47)) or (x >= 210 and (y <= 43 or y >= 47))
+                is_dark_rim = (r < 120 and g < 72 and b < 58)
+                if on_outer_rim and is_dark_rim:
+                    continue
+                # Also preserve the dark vertical rim right at x=44..45 or x=211..212
+                if (x <= 45 or x >= 211) and r < 180:
+                    continue
+                px[x, y] = fill_col
 
     # 2. Erase the large center paw on the front wooden counter panel (x=110..145, y=211..242)
     #    Smoothly replicate the authentic wood shading from the clean top/bottom edges of the panel
@@ -440,6 +475,7 @@ def main():
         frame = customize_stall_signage(frame)
         if fi in (0, 1):
             frame = rest_idle_right_arm(frame)
+        frame = clean_vendor_magenta_specks(frame)
         sheet.paste(frame, (fi * FW, 0))
         frames_out.append(frame)
         print(f"  Placed frame {fi}: ({nw}x{nh}) at x={px_x}, y={px_y}..{FH}")

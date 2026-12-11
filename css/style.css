@@ -2422,9 +2422,31 @@ body.force-touch #controls-hint {
     height: 54px;
   }
   #couple-menu {
-    bottom: 82px;
-    max-width: calc(100vw - 20px);
-    padding: 7px 10px;
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    bottom: auto;
+    max-width: calc(100vw - 18px);
+    padding: 5px 9px;
+    gap: 5px;
+    border-radius: 10px;
+    background: rgba(25, 17, 38, 0.86);
+    backdrop-filter: blur(4px);
+  }
+  #couple-menu.hidden {
+    transform: translate(-50%, -8px);
+  }
+  #couple-menu .couple-menu-label {
+    font-size: 7px;
+    line-height: 1.35;
+  }
+  #couple-menu .couple-menu-buttons {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #couple-menu .couple-menu-buttons .pixel-btn {
+    padding: 5px 8px;
+    font-size: 7px;
+    border-width: 1.5px;
+    white-space: nowrap;
   }
   #modal-backdrop {
     padding: 10px;
@@ -2465,8 +2487,20 @@ body.force-touch #controls-hint {
     top: 104px;
   }
   body.touch-device #couple-menu,
-  body.force-touch #couple-menu {
-    bottom: max(84px, calc(76px + env(safe-area-inset-bottom)));
+  body.force-touch #couple-menu,
+  #couple-menu {
+    top: calc(env(safe-area-inset-top, 0px) + 104px);
+    bottom: auto;
+    max-width: calc(100vw - 16px);
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  #couple-menu .couple-menu-label {
+    font-size: 6.5px;
+  }
+  #couple-menu .couple-menu-buttons .pixel-btn {
+    padding: 5px 7px;
+    font-size: 6.5px;
   }
   .gallery-grid {
     grid-template-columns: 1fr;
@@ -2730,9 +2764,33 @@ body.force-touch #controls-hint {
     border-radius: 12px;
   }
   #couple-menu {
-    bottom: 62px;
-    padding: 6px 10px;
+    top: 50px;
+    bottom: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    padding: 4px 10px;
+    gap: 6px;
+    border-radius: 14px;
+    max-width: calc(100vw - 20px);
+    background: rgba(25, 17, 38, 0.84);
+  }
+  #couple-menu.hidden {
+    transform: translate(-50%, -8px);
+  }
+  #couple-menu .couple-menu-label {
+    font-size: 6.5px;
+    line-height: 1.3;
+  }
+  #couple-menu .couple-menu-buttons {
     gap: 5px;
+    flex-wrap: wrap;
+  }
+  #couple-menu .couple-menu-buttons .pixel-btn {
+    padding: 4px 7px;
+    font-size: 6.5px;
+    white-space: nowrap;
   }
   #controls-hint {
     bottom: 6px;
