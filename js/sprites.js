@@ -171,6 +171,26 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 10,
         defaultFacing: 1,
       },
+      scissorsIdle: {
+        src: "assets/sprites/girl_scissors_idle.png?v=2",
+        frameWidth: 144,
+        frameHeight: 264,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 3.4,
+        defaultFacing: 1,
+      },
+      scissorsWalk: {
+        src: "assets/sprites/girl_scissors_walk.png?v=3",
+        frameWidth: 144,
+        frameHeight: 264,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7.2,
+        defaultFacing: 1,
+      },
       sit: {
         src: "assets/sprites/girl_sit.png?v=22",
         frameWidth: 128,
@@ -434,6 +454,17 @@ window.PixelWorld = window.PixelWorld || {};
       }
       if (char.catReactTimer > 0 && char.state === STATES.IDLE && this._isReady(charSheets.happy)) {
         return { sheet: charSheets.happy, anim: "happy" };
+      }
+      if (char.id === "girl" && char.scissorsEquipped) {
+        if (char.state === STATES.WALKING && this._isReady(charSheets.scissorsWalk)) {
+          return { sheet: charSheets.scissorsWalk, anim: "walk" };
+        }
+        if (char.state === STATES.JUMPING && this._isReady(charSheets.scissorsWalk)) {
+          return { sheet: charSheets.scissorsWalk, anim: "jump_stride" };
+        }
+        if (char.state === STATES.IDLE && !char.worriedAboutPartner && this._isReady(charSheets.scissorsIdle)) {
+          return { sheet: charSheets.scissorsIdle, anim: "idle" };
+        }
       }
       if (char.state === STATES.IDLE && char.isBlinking && this._isReady(charSheets.blink)) {
         return { sheet: charSheets.blink, anim: "blink" };
@@ -776,11 +807,12 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.fillRect(10, -drawH * 0.62, 2, 2);
       }
 
-      // Draw equipped Magic Scissors firmly held inside Iza's hand (tracking exact idle/walk/jump hand sockets!)
+      // Fallback icon overlay ONLY if the dedicated Nano Banana scissors sprite sheets aren't loaded yet
       if (
         char.id === "girl" &&
         char.scissorsEquipped &&
         !char.worriedAboutPartner &&
+        !this._isReady(this.sheets.girl?.scissorsIdle) &&
         (char.state === STATES.IDLE || char.state === STATES.WALKING || char.state === STATES.JUMPING) &&
         this.magicScissorsImg &&
         this.magicScissorsImg.complete &&
