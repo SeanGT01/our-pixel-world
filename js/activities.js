@@ -56,12 +56,12 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.treatStallImg = new Image();
       this.treatStallImg.decoding = "async";
-      this.treatStallImg.src = "assets/sprites/pet_treat_stall.png?v=1";
+      this.treatStallImg.src = "assets/sprites/pet_treat_stall.png?v=2";
       if (typeof this.treatStallImg.decode === "function") this.treatStallImg.decode().catch(() => {});
 
       this.treatStallBlinkImg = new Image();
       this.treatStallBlinkImg.decoding = "async";
-      this.treatStallBlinkImg.src = "assets/sprites/pet_treat_stall_blink.png?v=1";
+      this.treatStallBlinkImg.src = "assets/sprites/pet_treat_stall_blink.png?v=2";
       if (typeof this.treatStallBlinkImg.decode === "function") this.treatStallBlinkImg.decode().catch(() => {});
 
       // Natural organic idle movement, randomized eye blinking & feeding reaction state

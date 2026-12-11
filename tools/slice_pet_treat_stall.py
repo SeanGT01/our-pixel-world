@@ -119,6 +119,93 @@ def find_four_spans(rgba):
     return spans
 
 
+def rest_idle_right_arm(frame_im):
+    """
+    For Idle Frames 0 & 1: cleanly remove the raised bone biscuit & raised forearm
+    (leaving transparent stall window) and mirror her native resting left arm onto
+    her right side so BOTH hands rest naturally down behind/on the counter when idle!
+    """
+    im = frame_im.copy()
+    px = im.load()
+
+    # 1. Save a clean copy of the foreground heart-treats crate (x=76..111, y=165..190)
+    #    so it stays crisply IN FRONT of her lowered arm!
+    crate_box = (76, 165, 111, 190)
+    crate_fg = frame_im.crop(crate_box)
+
+    # 2. Erase the raised bone + raised forearm in the open stall window (x=72..109, y=124..167)
+    #    Keep her hair locks near x>=98, y<=148 and left wooden post / glass jar untouched!
+    for y in range(124, 168):
+        for x in range(72, 110):
+            # Preserve dark brown hair/head outline on the top-right corner of this box
+            if y <= 148 and x >= 98:
+                continue
+            # Preserve wooden left stall post & glass jar on far left
+            if x <= 74:
+                continue
+            if x <= 83 and y >= 150:
+                continue
+            # Preserve right top corner of her cream sleeve attached to shoulder (x>=106, y>=150)
+            if x >= 106 and y >= 150:
+                continue
+            px[x, y] = (0, 0, 0, 0)
+
+    # Also clear the tiny forearm/elbow elbow-crease pixels just inside x=104..109, y=156..168
+    for y in range(156, 169):
+        for x in range(100, 108):
+            px[x, y] = (0, 0, 0, 0)
+
+    # 3. Extract her native resting left arm (viewer's right: x=132..149, y=150..187),
+    #    mirror it horizontally, and place cleanly at her right shoulder (viewer's left)!
+    left_arm = frame_im.crop((133, 149, 149, 187))
+    # Remove any stray chalkboard/shelf pixels on the far right bottom corner of left_arm
+    lpx = left_arm.load()
+    for yy in range(left_arm.height):
+        for xx in range(left_arm.width):
+            if xx >= 13 and yy >= 24:
+                r, g, b, a = lpx[xx, yy]
+                # Keep only skin/outline of her fingers; clear dark slate chalkboard pixels
+                is_skin = (r > 185 and g > 125 and (r - b) > 25)
+                if not is_skin and a > 20 and r < 110 and g < 95 and b < 95:
+                    lpx[xx, yy] = (0, 0, 0, 0)
+
+    mirrored_arm = left_arm.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    # Composite mirrored resting arm cleanly onto her right shoulder (x=96..112, y=149..187)
+    im.alpha_composite(mirrored_arm, (96, 149))
+
+    # 4. Re-stamp the red heart-treats crate cleanly in front (only non-transparent crate pixels!)
+    im.alpha_composite(crate_fg, (crate_box[0], crate_box[1]))
+
+    # Re-stamp her apron edge & torso center (x=109..135, y=148..187) so apron strap overlaps sleeve cleanly
+    torso_core = frame_im.crop((109, 148, 135, 187))
+    im.alpha_composite(torso_core, (109, 148))
+
+    # 5. Clean any tiny disconnected floating specks left inside the open stall window (x=76..105, y=126..164)
+    px2 = im.load()
+    seen = set()
+    for y in range(126, 165):
+        for x in range(76, 106):
+            if px2[x, y][3] > 20 and (x, y) not in seen:
+                comp = []
+                q = deque([(x, y)])
+                seen.add((x, y))
+                touches_border = False
+                while q:
+                    cx, cy = q.popleft()
+                    comp.append((cx, cy))
+                    if cx <= 76 or cx >= 105 or cy <= 126 or cy >= 164:
+                        touches_border = True
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 76 <= nx <= 105 and 126 <= ny <= 164 and (nx, ny) not in seen and px2[nx, ny][3] > 20:
+                            seen.add((nx, ny))
+                            q.append((nx, ny))
+                if not touches_border and len(comp) <= 24:
+                    for cx, cy in comp:
+                        px2[cx, cy] = (0, 0, 0, 0)
+
+    return im
+
+
 def make_blink_frame(frame_im, frame_idx):
     """
     Create a spotless natural-blink version of Idle Frame 0 or Idle Frame 1
@@ -202,6 +289,8 @@ def main():
         px_x = (FW - nw) // 2
         px_y = FH - nh  # Flush to ground baseline!
         frame.alpha_composite(resized, (px_x, px_y))
+        if fi in (0, 1):
+            frame = rest_idle_right_arm(frame)
         sheet.paste(frame, (fi * FW, 0))
         frames_out.append(frame)
         print(f"  Placed frame {fi}: ({nw}x{nh}) at x={px_x}, y={px_y}..{FH}")
