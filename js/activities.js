@@ -48,10 +48,11 @@ window.PixelWorld = window.PixelWorld || {};
       this._nextTreatPetIdx = 0;
 
       // HD Pet Treat Stall sprite sheet (4 x 256x256: Idle0, Idle1, Serve, Cheer) + 2-frame natural blink
+      // Drawn 1:1 at 256x256 so counter height (64px), width (~214px), and vendor head match Takoyaki Stall & Sean/Iza!
       this.treatStallFrameW = 256;
       this.treatStallFrameH = 256;
-      this.treatStallDrawW = 204;
-      this.treatStallDrawH = 204;
+      this.treatStallDrawW = 256;
+      this.treatStallDrawH = 256;
 
       this.treatStallImg = new Image();
       this.treatStallImg.decoding = "async";
@@ -99,9 +100,9 @@ window.PixelWorld = window.PixelWorld || {};
     hitTestTreatStand(screenX, screenY, cameraX, groundY) {
       const sx = this.treatStandX - cameraX;
       return (
-        screenX >= sx - 86 &&
-        screenX <= sx + 86 &&
-        screenY >= groundY - 196 &&
+        screenX >= sx - 106 &&
+        screenX <= sx + 106 &&
+        screenY >= groundY - 246 &&
         screenY <= groundY + 4
       );
     }
@@ -126,9 +127,9 @@ window.PixelWorld = window.PixelWorld || {};
           ];
       const msg = lines[Math.floor(Math.random() * lines.length)];
       const gy = groundY || 460;
-      this.particles?.spawnHearts?.(this.treatStandX, gy - 140, 4, false);
-      this.particles?.spawnSparkles?.(this.treatStandX, gy - 122, 7, "#ffd166");
-      this.particles?.spawnFloatingText?.(this.treatStandX, gy - 208, msg, "#fff3b0");
+      this.particles?.spawnHearts?.(this.treatStandX, gy - 168, 4, false);
+      this.particles?.spawnSparkles?.(this.treatStandX, gy - 148, 7, "#ffd166");
+      this.particles?.spawnFloatingText?.(this.treatStandX, gy - 252, msg, "#fff3b0");
     }
 
     /** Toss a yummy pixel fish (Cloud) or bone treat (Chope / Panda)! */
