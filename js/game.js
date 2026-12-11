@@ -496,7 +496,7 @@ window.PixelWorld = window.PixelWorld || {};
       });
       if (this.scissorsEquipped) {
         this.particles.spawnSparkles(active.x, active.top + 36, 10, "#ffd166");
-        this.ui.showBanner("✂️ Magic Scissors equipped! Go open the Surprise gift ♥", 2800);
+        this.ui.showBanner("✂️ Magic Scissors equipped! Go open the Magic Box ♥", 2800);
       } else {
         this.ui.showBanner("Magic Scissors unequipped.", 1800);
       }
@@ -924,7 +924,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.ui.updateScissorsSlot({ owned: false, equipped: false, isIza });
       this.ui.updateTulipVisibility(isIza);
       this.particles.spawnHearts(boxX, this.groundY - 120, 12, false);
-      this.ui.showBanner("♥ Our Surprise gift has been opened ♥", 4200);
+      this.ui.showBanner("♥ Our Magic Box has been opened ♥", 4200);
     }
 
     _clampCamera() {
@@ -1387,7 +1387,7 @@ window.PixelWorld = window.PixelWorld || {};
               equipped: this.scissorsEquipped,
               isIza,
             });
-            this.ui.showBanner("✂️ Tap the Magic Scissors on the right to equip them, then open the Surprise gift! ♥", 5200);
+            this.ui.showBanner("✂️ Tap the Magic Scissors on the right to equip them, then open the Magic Box! ♥", 5200);
           });
         },
       });

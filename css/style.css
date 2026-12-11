@@ -3162,6 +3162,11 @@ body.force-touch #controls-hint {
   opacity: 0;
 }
 
+.letter-paper.compact-list p {
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+
 .cutscene-caption.hidden {
   display: none;
 }

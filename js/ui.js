@@ -2688,13 +2688,17 @@ window.PixelWorld = window.PixelWorld || {};
         tabs.querySelectorAll(".letter-tab").forEach((b, i) => {
           b.classList.toggle("active", i === idx);
         });
+        paper.classList.toggle("compact-list", Boolean(letter.compactList));
         const paragraphs = (letter.body || [])
           .map((line) => `<p>${escapeHtml(line)}</p>`)
           .join("");
+        const signOffHtml = letter.signOff
+          ? `<div class="letter-signoff">${escapeHtml(letter.signOff).replace(/\n/g, "<br>")}</div>`
+          : "";
         paper.innerHTML = `
-          <h3>💌 ${escapeHtml(letter.title)}</h3>
+          <h3>💌 ${escapeHtml(letter.heading || letter.title)}</h3>
           ${paragraphs}
-          <div class="letter-signoff">${escapeHtml(letter.signOff || "")}</div>
+          ${signOffHtml}
         `;
       };
 
