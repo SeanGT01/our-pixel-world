@@ -14,6 +14,18 @@ window.PixelWorld = window.PixelWorld || {};
 
 (function (PW) {
   const SESSION_PREFIX = "pixelLoveWorld_notify_";
+  const VISIT_COUNT_KEY = "pixelLoveWorld_visitCount";
+
+  function formatOrdinal(n) {
+    const num = Math.max(1, Math.floor(n || 1));
+    const mod100 = num % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+    const mod10 = num % 10;
+    if (mod10 === 1) return `${num}st`;
+    if (mod10 === 2) return `${num}nd`;
+    if (mod10 === 3) return `${num}rd`;
+    return `${num}th`;
+  }
 
   class DiscordNotifier {
     constructor(content) {
@@ -30,6 +42,30 @@ window.PixelWorld = window.PixelWorld || {};
       this._queue = [];
       this._draining = false;
       this._lastSendTs = 0;
+      this.visitCount = this._readVisitCount();
+    }
+
+    _readVisitCount() {
+      try {
+        const raw = parseInt(window.localStorage.getItem(VISIT_COUNT_KEY) || "0", 10);
+        return Number.isFinite(raw) && raw > 0 ? raw : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    _incrementVisitCountOncePerSession() {
+      if (!this._hasSessionFlag("visit-counted")) {
+        const next = this._readVisitCount() + 1;
+        this.visitCount = next;
+        try {
+          window.localStorage.setItem(VISIT_COUNT_KEY, String(next));
+        } catch (_) {}
+        this._setSessionFlag("visit-counted");
+      } else if (this.visitCount < 1) {
+        this.visitCount = Math.max(1, this._readVisitCount());
+      }
+      return this.visitCount;
     }
 
     _computeEnabled() {
@@ -54,7 +90,16 @@ window.PixelWorld = window.PixelWorld || {};
       const ua = navigator.userAgent || "";
       const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || window.innerWidth < 768;
       const orient = window.innerWidth >= window.innerHeight ? "Landscape" : "Portrait";
-      return isMobile ? `📱 Phone (${orient})` : `💻 Desktop (${window.innerWidth}×${window.innerHeight})`;
+      const size = `${window.innerWidth}×${window.innerHeight}`;
+      return isMobile ? `📱 Phone (${orient})` : `💻 Desktop`;
+    }
+
+    _getScreenSizeLabel() {
+      const vw = Math.round(window.innerWidth || 0);
+      const vh = Math.round(window.innerHeight || 0);
+      const sw = Math.round((window.screen && window.screen.width) || vw);
+      const sh = Math.round((window.screen && window.screen.height) || vh);
+      return `${vw}×${vh} (Screen ${sw}×${sh})`;
     }
 
     _hasSessionFlag(key) {
@@ -74,12 +119,17 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** Send a one-time-per-session ping when she opens the website */
     notifyVisit() {
-      this.notify("visit", `${this.herName} just opened Pixel Love World! 🌸`, {
-        title: "💌 Website Opened",
-        key: "site-visit",
-        once: true,
-        color: 0xff7597,
-      });
+      const count = this._incrementVisitCountOncePerSession();
+      this.notify(
+        "visit",
+        `${this.herName} just opened Pixel Love World! 🌸 (${formatOrdinal(count)} time on this device)`,
+        {
+          title: "💌 Website Opened",
+          key: "site-visit",
+          once: true,
+          color: 0xff7597,
+        }
+      );
     }
 
     /**
@@ -118,6 +168,7 @@ window.PixelWorld = window.PixelWorld || {};
         milestone: 0xc77dff,
       };
 
+      const visits = Math.max(1, this.visitCount || this._readVisitCount() || 1);
       const payload = {
         username: "Pixel Love World ♥",
         embeds: [
@@ -132,8 +183,13 @@ window.PixelWorld = window.PixelWorld || {};
                 inline: true,
               },
               {
-                name: "Time",
-                value: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                name: "Screen Size",
+                value: this._getScreenSizeLabel(),
+                inline: true,
+              },
+              {
+                name: "Opens (This Device)",
+                value: `${visits} (${formatOrdinal(visits)} visit)`,
                 inline: true,
               },
             ],
