@@ -56,12 +56,12 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.treatStallImg = new Image();
       this.treatStallImg.decoding = "async";
-      this.treatStallImg.src = "assets/sprites/pet_treat_stall.png?v=2";
+      this.treatStallImg.src = "assets/sprites/pet_treat_stall.png?v=4";
       if (typeof this.treatStallImg.decode === "function") this.treatStallImg.decode().catch(() => {});
 
       this.treatStallBlinkImg = new Image();
       this.treatStallBlinkImg.decoding = "async";
-      this.treatStallBlinkImg.src = "assets/sprites/pet_treat_stall_blink.png?v=2";
+      this.treatStallBlinkImg.src = "assets/sprites/pet_treat_stall_blink.png?v=4";
       if (typeof this.treatStallBlinkImg.decode === "function") this.treatStallBlinkImg.decode().catch(() => {});
 
       // Natural organic idle movement, randomized eye blinking & feeding reaction state
@@ -113,23 +113,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.treatReactElapsed = 0;
       this.treatBlinkDuration = 0;
 
-      const label = petName || (isFish ? "Cloud" : "sweet pup");
-      const lines = isFish
-        ? [
-            `Fresh tuna for ${label}!! 🐟♥`,
-            `Here you go, sweet ${label}!! 🐟✨`,
-            `Yummy tuna treat for ${label}!! ♥`,
-          ]
-        : [
-            `Yummy bone for ${label}!! 🦴♥`,
-            `Good girl, ${label}!! 🦴✨`,
-            `Special biscuit for ${label}!! ♥`,
-          ];
-      const msg = lines[Math.floor(Math.random() * lines.length)];
       const gy = groundY || 460;
       this.particles?.spawnHearts?.(this.treatStandX, gy - 168, 4, false);
       this.particles?.spawnSparkles?.(this.treatStandX, gy - 148, 7, "#ffd166");
-      this.particles?.spawnFloatingText?.(this.treatStandX, gy - 252, msg, "#fff3b0");
     }
 
     /** Toss a yummy pixel fish (Cloud) or bone treat (Chope / Panda)! */

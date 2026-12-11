@@ -66,28 +66,71 @@ def chroma_key_floodfill(im):
                     visited[nx][ny] = True
                     q.append((nx, ny))
 
-    # 2-pass magenta fringe cleanup & outline despill
-    for _ in range(2):
+    # 3-pass strong magenta/pink JPEG halo removal & outline despill on edge pixels
+    for _ in range(3):
         to_clear = []
+        to_despill = []
         for y in range(1, h - 1):
             for x in range(1, w - 1):
                 r, g, b, a = px[x, y]
                 if a == 0:
                     continue
-                near_trans = (
-                    px[x - 1, y][3] == 0
-                    or px[x + 1, y][3] == 0
-                    or px[x, y - 1][3] == 0
-                    or px[x, y + 1][3] == 0
-                )
-                if near_trans:
-                    if r > 145 and b > 145 and g < 115 and (min(r, b) - g) > 55:
-                        to_clear.append((x, y))
-                    elif b > g + 30 and r > g + 25 and (r + g + b) < 380:
-                        lum = int(r * 0.25 + g * 0.55 + b * 0.20)
-                        px[x, y] = (max(24, lum), max(16, lum - 6), max(18, lum - 4), 255)
+                # Check 8-connected neighbors for transparency
+                near_trans = False
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        if (dx != 0 or dy != 0) and px[x + dx, y + dy][3] == 0:
+                            near_trans = True
+                            break
+                    if near_trans:
+                        break
+                if not near_trans:
+                    continue
+
+                # Magenta/pink JPEG halo has BOTH high R and high B relative to G (unlike red hearts where B << R!)
+                is_purple_pink = (b > g + 16) and (r > g + 16) and (b >= r - 55)
+                if not is_purple_pink:
+                    continue
+
+                chroma = min(r, b) - g
+                if chroma > 42 and (r > 105 or b > 105):
+                    # Bright/medium pink-magenta halo pixel -> remove cleanly
+                    to_clear.append((x, y))
+                else:
+                    # Dark outline tinted purplish-pink -> neutralize cleanly to warm dark outline brown
+                    nr = max(28, min(78, int(g * 1.15 + 16)))
+                    ng = max(16, min(52, int(g * 0.95 + 6)))
+                    nb = max(16, min(48, int(g * 0.90 + 4)))
+                    to_despill.append((x, y, (nr, ng, nb, 255)))
+
         for x, y in to_clear:
             px[x, y] = (0, 0, 0, 0)
+        for x, y, col in to_despill:
+            px[x, y] = col
+
+    # Final safety pass: neutralize ANY residual subtle purple tint on dark pixels inside 2px of transparency
+    for y in range(2, h - 2):
+        for x in range(2, w - 2):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            if b > g + 12 and r > g + 12 and b >= r - 45:
+                near2 = False
+                for dy in (-2, -1, 0, 1, 2):
+                    for dx in (-2, -1, 0, 1, 2):
+                        if px[x + dx, y + dy][3] == 0:
+                            near2 = True
+                            break
+                    if near2:
+                        break
+                if near2:
+                    if min(r, b) - g > 38:
+                        px[x, y] = (0, 0, 0, 0)
+                    else:
+                        # Clamp blue channel down to match green so purple vanishes cleanly
+                        nb = max(16, min(b, g + 2))
+                        nr = max(24, min(r, g + 22))
+                        px[x, y] = (nr, g, nb, 255)
 
     return rgba
 
@@ -117,6 +160,111 @@ def find_four_spans(rgba):
     if in_span and w - start > 100:
         spans.append((start, w))
     return spans
+
+
+def customize_stall_signage(frame_im):
+    """
+    Apply user's custom stall signage edits cleanly across every frame:
+      1. Remove the two paw prints on left & right ends of the roof bone sign.
+      2. Remove the large paw print on the front wooden counter panel.
+      3. Replace the paw print on the hanging left banner with crisp pixel-art '₱20'.
+    """
+    im = frame_im.copy()
+    px = im.load()
+
+    # 1. Erase left & right paw prints on the roof bone sign (keep 'PET TREATS' & top crest intact!)
+    bone_cream = px[58, 40]
+    for (x0, x1) in ((44, 72), (184, 212)):
+        for y in range(41, 64):
+            for x in range(x0, x1 + 1):
+                r, g, b, a = px[x, y]
+                if a < 200:
+                    continue
+                # Only replace brownish paw-print pixels (preserve bright cream & outer bone border)
+                # Keep outer bone outline (x <= 45 or x >= 211 if dark border) safe by checking warm paw brown
+                is_paw = (r < 225 and g < 185 and b < 150)
+                if is_paw and not (x <= 46 and y >= 47 and y <= 61) and not (x >= 210 and y >= 47 and y <= 61):
+                    px[x, y] = bone_cream
+
+    # 2. Erase the large center paw on the front wooden counter panel (x=110..145, y=211..242)
+    #    Smoothly replicate the authentic wood shading from the clean top/bottom edges of the panel
+    top_row = [px[x, 210] for x in range(110, 146)]
+    bot_row = [px[x, 243] for x in range(110, 146)]
+    for y in range(211, 243):
+        t = (y - 210) / 33.0
+        for i, x in enumerate(range(110, 146)):
+            tr, tg, tb, _ = top_row[i]
+            br, bg, bb, _ = bot_row[i]
+            # Subtle vertical wood grain variation so the panel looks naturally hand-painted
+            grain = -4 if (x in (118, 128, 137) and (y % 4 != 0)) else (3 if x in (114, 123, 133) else 0)
+            r = max(0, min(255, int(round(tr + (br - tr) * t)) + grain))
+            g = max(0, min(255, int(round(tg + (bg - tg) * t)) + grain))
+            b = max(0, min(255, int(round(tb + (bb - tb) * t)) + grain))
+            px[x, y] = (r, g, b, 255)
+
+    # 3. Clear the paw print on the hanging left banner (x=34..54, y=117..139) & paint crisp '₱20'
+    banner_top = [px[x, 114] for x in range(34, 55)]
+    banner_bot = [px[x, 140] for x in range(34, 55)]
+    for y in range(116, 140):
+        t = (y - 114) / 26.0
+        for i, x in enumerate(range(34, 55)):
+            tr, tg, tb, _ = banner_top[i]
+            br, bg, bb, _ = banner_bot[i]
+            px[x, y] = (
+                int(round(tr + (br - tr) * t)),
+                int(round(tg + (bg - tg) * t)),
+                int(round(tb + (bb - tb) * t)),
+                255,
+            )
+
+    # Crisp dark-brown pixel glyphs matching 'PET TREATS' lettering (#6e2f22 + soft drop shadow)
+    glyph_p = [
+        ".####.",
+        ".##.##",
+        "######",
+        ".##.##",
+        "######",
+        ".##...",
+        ".##...",
+        ".##...",
+        ".##...",
+    ]
+    glyph_2 = [
+        ".###.",
+        "##.##",
+        "...##",
+        "..##.",
+        ".##..",
+        "##...",
+        "##...",
+        "#####",
+        "#####",
+    ]
+    glyph_0 = [
+        ".###.",
+        "##.##",
+        "##.##",
+        "##.##",
+        "##.##",
+        "##.##",
+        "##.##",
+        "##.##",
+        ".###.",
+    ]
+
+    ink = (104, 42, 32, 255)
+    ink_hi = (142, 66, 48, 255)
+    # Total width: 6 + 1 + 5 + 1 + 5 = 18px -> centered at x = 36..53 inside banner x = 34..54!
+    start_y = 123
+    placements = [(36, glyph_p), (43, glyph_2), (49, glyph_0)]
+    for gx, rows in placements:
+        for ry, row in enumerate(rows):
+            for rx, ch in enumerate(row):
+                if ch == "#":
+                    # Subtle top pixel highlight on row 0, bold rich dark brown everywhere else
+                    px[gx + rx, start_y + ry] = ink_hi if ry == 0 else ink
+
+    return im
 
 
 def rest_idle_right_arm(frame_im):
@@ -289,6 +437,7 @@ def main():
         px_x = (FW - nw) // 2
         px_y = FH - nh  # Flush to ground baseline!
         frame.alpha_composite(resized, (px_x, px_y))
+        frame = customize_stall_signage(frame)
         if fi in (0, 1):
             frame = rest_idle_right_arm(frame)
         sheet.paste(frame, (fi * FW, 0))
