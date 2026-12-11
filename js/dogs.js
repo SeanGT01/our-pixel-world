@@ -73,6 +73,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.fetchBall = null;
       this.fetchThrower = null;
       this.fetchPhase = null; // "chase" | "return" | null
+      this.treatTarget = null;
 
       // Independent natural randomized eye blinking while sitting
       this.blinkTimer = 1.6 + Math.random() * 2.4;
@@ -151,6 +152,17 @@ window.PixelWorld = window.PixelWorld || {};
     hasCarryBallSprite() {
       const s = this.strips.carryBall;
       return Boolean(s && s.img && s.img.complete && s.img.naturalWidth > 0);
+    }
+
+    /** Send this dog excitedly trotting over to munch a tossed bone treat! */
+    startTreatChase(treat) {
+      if (!treat) return;
+      this.finishFetch();
+      this.treatTarget = treat;
+      this.state = DOG_STATES.WALK;
+      this.animTime = 0;
+      this.audio?.playBark?.(this.barkPitch);
+      this.particles.spawnFloatingText(this.x, this.y - this.drawH - 14, `${this.name}: Treat!! 🦴`, "#ffe3b3");
     }
 
     finishFetch() {
@@ -240,6 +252,43 @@ window.PixelWorld = window.PixelWorld || {};
       } else {
         this.blinkDuration = 0;
         this.pendingDoubleBlink = false;
+      }
+
+      // Excited bone-treat chase override!
+      if (this.treatTarget) {
+        if (this.treatTarget.eaten || this.treatTarget.life <= 0) {
+          this.treatTarget = null;
+        } else {
+          const dx = this.treatTarget.x - this.x;
+          if (Math.abs(dx) <= 26 && this.treatTarget.y >= this.groundY - 40) {
+            this.treatTarget.eaten = true;
+            this.treatTarget = null;
+            this.state = DOG_STATES.LICK;
+            this.stateTimer = 2.6;
+            this.animTime = 0;
+            this.vy = -210;
+            this.audio?.playBark?.(this.barkPitch);
+            this.audio?.playNom?.();
+            this.particles.spawnHearts(this.x, this.y - this.drawH, 7, false);
+            this.particles.spawnSparkles(this.x, this.y - this.drawH + 6, 8, "#ffd166");
+            this.particles.spawnFloatingText(
+              this.x,
+              this.y - this.drawH - 18,
+              `Cronch!! Good girl, ${this.name}!! 🦴♥`,
+              "#fff3b0"
+            );
+          } else {
+            const dir = Math.sign(dx) || 1;
+            this.facing = dir;
+            this.state = DOG_STATES.WALK;
+            this.x += dir * (this.walkSpeed * 1.75) * dt;
+            this.x = Math.max(
+              CONFIG.WORLD_PADDING_LEFT + 16,
+              Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 16, this.x)
+            );
+          }
+          return;
+        }
       }
 
       // Excited ball fetch override (chase ball -> catch -> bring back -> happy bark!)

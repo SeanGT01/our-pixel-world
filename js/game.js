@@ -17,6 +17,7 @@ window.PixelWorld = window.PixelWorld || {};
     CompanionCat,
     RoamingDog,
     ParkBench,
+    FairySwing,
     TakoyakiStall,
     SkyMagicSystem,
     WorldActivities,
@@ -68,6 +69,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.activities = WorldActivities ? new WorldActivities(this.content, this.audio, this.particles) : null;
       this.sections = new SectionManager(this.content);
       this.bench = new ParkBench(CONFIG.BENCH_X);
+      this.swing = FairySwing ? new FairySwing(CONFIG.SWING_X) : null;
       this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
       this.cat = new CompanionCat(this.groundY, this.audio, this.particles, this.content);
@@ -143,6 +145,20 @@ window.PixelWorld = window.PixelWorld || {};
         },
         onTakoyaki: () => this._handleTakoyakiInteract(),
         onTakeCetirizine: () => this._handleTakeCetirizine(),
+        onFeedPet: (targetId) => this._handleFeedPet(targetId),
+        onSwingPush: () => {
+          this.audio.unlock();
+          this.couple.pushSwing(this.swing);
+        },
+        onSwingCallPartner: () => {
+          this.audio.unlock();
+          this.couple.callPartnerToSwing(this.swing);
+        },
+        onSwingHopOff: () => {
+          this.audio.unlock();
+          this.couple.dismountSwing(this.couple.getActiveCharacter(), this.couple.isBothSwinging());
+        },
+        onSnapPhoto: () => this._handleSnapPhoto(),
         onSwitchChar: () => this._handleSwitchChar(),
         onCycleTime: () => this._handleCycleTime(),
         onCycleWeather: () => this._handleCycleWeather(),
@@ -300,10 +316,27 @@ window.PixelWorld = window.PixelWorld || {};
         }
         if (
           this.activities &&
+          this.activities.isNearTreatStand(active.x) &&
+          this.activities.hitTestTreatStand(sx, sy, this.cameraX, this.groundY)
+        ) {
+          this._handleFeedPet("auto");
+          return;
+        }
+        if (
+          this.activities &&
           this.activities.isNearArcade(active.x) &&
           this.activities.hitTestArcade(sx, sy, this.cameraX, this.groundY)
         ) {
           this._openArcade();
+          return;
+        }
+        if (
+          this.swing &&
+          this.swing.isNear(active.x) &&
+          this.swing.hitTest(sx, sy, this.cameraX, this.groundY)
+        ) {
+          this._handleSwingInteract();
+          return;
         }
       });
     }
@@ -338,7 +371,13 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
       const active = this.couple.getActiveCharacter();
-      if (active.state === PW.STATES.SITTING || !this.takoyaki.isNear(active.x)) return;
+      if (
+        active.state === PW.STATES.SITTING ||
+        active.state === PW.STATES.SWINGING ||
+        !this.takoyaki.isNear(active.x)
+      ) {
+        return;
+      }
 
       this.audio.unlock();
       const result = this.takoyaki.interact(active, this.groundY);
@@ -409,7 +448,14 @@ window.PixelWorld = window.PixelWorld || {};
 
     _handleTossBall() {
       if (this.ui.modalOpen || this.ui.introVisible || !this.activities) return;
-      if (this.couple.isInteracting() || this.couple.isActiveEating() || this.couple.isActiveTakingMedicine()) return;
+      if (
+        this.couple.isInteracting() ||
+        this.couple.isActiveEating() ||
+        this.couple.isActiveTakingMedicine() ||
+        this.couple.isActiveSwinging()
+      ) {
+        return;
+      }
       this.audio.unlock();
       const active = this.couple.getActiveCharacter();
       this.couple.startThrowBall(active, () => {
@@ -417,6 +463,51 @@ window.PixelWorld = window.PixelWorld || {};
           this.couple.celebrateFetchReturn(thrower, dog);
         });
       });
+    }
+
+    _handleFeedPet(targetId = "auto") {
+      if (this.ui.modalOpen || this.ui.introVisible || !this.activities) return;
+      if (
+        this.couple.isInteracting() ||
+        this.couple.isCarrying() ||
+        this.couple.isActiveEating() ||
+        this.couple.isActiveTakingMedicine() ||
+        this.couple.isActiveSitting() ||
+        this.couple.isActiveSwinging()
+      ) {
+        return;
+      }
+      this.audio.unlock();
+      const active = this.couple.getActiveCharacter();
+      this.activities.tossTreat(targetId, active, this.cat, this.dogs);
+    }
+
+    _handleSwingInteract() {
+      if (this.ui.modalOpen || this.ui.introVisible || !this.swing) return;
+      if (
+        this.couple.isInteracting() ||
+        this.couple.isCarrying() ||
+        this.couple.isActiveEating() ||
+        this.couple.isActiveTakingMedicine() ||
+        this.couple.isActiveSitting()
+      ) {
+        return;
+      }
+      this.audio.unlock();
+      if (this.couple.isActiveSwinging()) {
+        this.couple.pushSwing(this.swing);
+      } else {
+        this.couple.mountSwing(this.couple.getActiveCharacter(), this.swing);
+      }
+    }
+
+    _handleSnapPhoto() {
+      if (this.ui.modalOpen || this.ui.introVisible || this.paused) return;
+      this.audio.unlock();
+      this._render();
+      const active = this.couple.getActiveCharacter();
+      const zoneName = this.sections.getCurrentZoneName(active.x);
+      this.ui.openPolaroidSnapModal(this.canvas, zoneName);
     }
 
     _handleToggleZoom() {
@@ -532,6 +623,9 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.input.zoomPressed && !this.ui.modalOpen && !this.ui.introVisible) {
         this._handleToggleZoom();
       }
+      if (this.input.snapPressed && !this.ui.modalOpen && !this.ui.introVisible) {
+        this._handleSnapPhoto();
+      }
 
       const lockedByUI = this.ui.introVisible || this.ui.modalOpen;
       const activeBefore = this.couple.getActiveCharacter();
@@ -539,20 +633,31 @@ window.PixelWorld = window.PixelWorld || {};
         this.couple.isInteracting() ||
         this.couple.isActiveEating() ||
         this.couple.isActiveTakingMedicine();
-      const nearSection = !lockedByUI && !busyAction
+      const notSeatedOrSwinging =
+        activeBefore.state !== PW.STATES.SITTING &&
+        activeBefore.state !== PW.STATES.SWINGING;
+      const nearSection = !lockedByUI && !busyAction && notSeatedOrSwinging
         ? this.sections.getNearestSection(activeBefore.x)
         : null;
       const nearBench = !lockedByUI && !busyAction && !this.couple.isCarrying()
-        && activeBefore.state !== PW.STATES.SITTING && this.bench.isNear(activeBefore.x);
+        && notSeatedOrSwinging && this.bench.isNear(activeBefore.x);
       const nearTakoyaki = !lockedByUI && !busyAction && !this.couple.isCarrying()
-        && activeBefore.state !== PW.STATES.SITTING && this.takoyaki.isNear(activeBefore.x);
+        && notSeatedOrSwinging && this.takoyaki.isNear(activeBefore.x);
+      const nearTreatStand = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        notSeatedOrSwinging && this.activities?.isNearTreatStand(activeBefore.x)
+      );
       const nearArcade = Boolean(
         !lockedByUI && !busyAction && !this.couple.isCarrying() &&
-        activeBefore.state !== PW.STATES.SITTING && this.activities?.isNearArcade(activeBefore.x)
+        notSeatedOrSwinging && this.activities?.isNearArcade(activeBefore.x)
       );
       const nearLanternPier = Boolean(
         !lockedByUI && !busyAction && !this.couple.isCarrying() &&
-        activeBefore.state !== PW.STATES.SITTING && this.skyMagic?.isNearLanternPier(activeBefore.x)
+        notSeatedOrSwinging && this.skyMagic?.isNearLanternPier(activeBefore.x)
+      );
+      const nearSwing = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        notSeatedOrSwinging && this.swing?.isNear(activeBefore.x)
       );
 
       // Handle Action key (E / Enter / Mobile ♥ button)
@@ -562,6 +667,10 @@ window.PixelWorld = window.PixelWorld || {};
           // Let couple.update handle dismount via actionPressed
         } else if (this.couple.isActiveEating() || this.couple.isActiveTakingMedicine()) {
           // Let character finish eating or taking Cetirizine
+        } else if (this.couple.isActiveSwinging()) {
+          this.couple.pushSwing(this.swing);
+          this.input.endFrame();
+          return;
         } else if (this.couple.isBothSitting()) {
           this.audio.playOpen();
           this.couple.triggerBenchChat();
@@ -579,12 +688,20 @@ window.PixelWorld = window.PixelWorld || {};
           this._handleTakoyakiInteract();
           this.input.endFrame();
           return;
+        } else if (nearTreatStand) {
+          this._handleFeedPet("auto");
+          this.input.endFrame();
+          return;
         } else if (nearArcade) {
           this._openArcade();
           this.input.endFrame();
           return;
         } else if (nearLanternPier) {
           this.skyMagic?.interactLanternPier(this.groundY);
+          this.input.endFrame();
+          return;
+        } else if (nearSwing) {
+          this.couple.mountSwing(activeBefore, this.swing);
           this.input.endFrame();
           return;
         } else if (nearBench) {
@@ -598,8 +715,11 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
+      // Update swing pendulum before characters so seated positions stay synced
+      this.swing?.update(dt, this.couple.hasAnySwinging());
+
       // Update characters, takoyaki stall, sky magic, collectibles & pets
-      this.couple.update(dt, this.input, lockedByUI, this.bench);
+      this.couple.update(dt, this.input, lockedByUI, this.bench, this.swing);
       this.takoyaki.update(dt, this.groundY);
       this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
       this.activities?.update(dt, this.groundY, this.couple, this.dogs, {
@@ -633,6 +753,14 @@ window.PixelWorld = window.PixelWorld || {};
       // Update HUD elements
       this.ui.updateMinimapPlayer(active.x, this.sections.getCurrentZoneName(active.x));
       this.ui.updateSwitchButton(active.id, this.couple.isCarrying());
+      const freeForProps =
+        !lockedByUI &&
+        !this.couple.isInteracting() &&
+        !this.couple.isCarrying() &&
+        !this.couple.isActiveEating() &&
+        !this.couple.isActiveTakingMedicine() &&
+        active.state !== PW.STATES.SITTING &&
+        active.state !== PW.STATES.SWINGING;
       this.ui.updateCouplePrompt({
         showProximity: this.couple.isInCoupleProximity(),
         isCarrying: this.couple.isCarrying(),
@@ -642,19 +770,20 @@ window.PixelWorld = window.PixelWorld || {};
         seanHasAllergy: this.couple.boy.hasAllergy,
         activeCharId: active.id,
         nearSection,
-        nearBench: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
-          && active.state !== PW.STATES.SITTING && this.bench.isNear(active.x),
-        nearTakoyaki: !lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
-          && active.state !== PW.STATES.SITTING && this.takoyaki.isNear(active.x),
-        nearArcade: Boolean(!lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
-          && active.state !== PW.STATES.SITTING && this.activities?.isNearArcade(active.x)),
-        nearLanternPier: Boolean(!lockedByUI && !this.couple.isInteracting() && !this.couple.isCarrying() && !this.couple.isActiveEating() && !this.couple.isActiveTakingMedicine()
-          && active.state !== PW.STATES.SITTING && this.skyMagic?.isNearLanternPier(active.x)),
+        nearBench: freeForProps && this.bench.isNear(active.x),
+        nearTakoyaki: freeForProps && this.takoyaki.isNear(active.x),
+        nearTreatStand: Boolean(freeForProps && this.activities?.isNearTreatStand(active.x)),
+        nearArcade: Boolean(freeForProps && this.activities?.isNearArcade(active.x)),
+        nearLanternPier: Boolean(freeForProps && this.skyMagic?.isNearLanternPier(active.x)),
+        nearSwing: Boolean(freeForProps && this.swing?.isNear(active.x)),
         takoyakiState: this.takoyaki.state,
         activeSitting: this.couple.isActiveSitting(),
         bothSitting: this.couple.isBothSitting(),
+        activeSwinging: this.couple.isActiveSwinging(),
+        bothSwinging: this.couple.isBothSwinging(),
         partnerName: this.couple.getPartnerCharacter().name,
         partnerWalkingToBench: this.couple.partnerWalkToBench,
+        partnerWalkingToSwing: this.couple.partnerWalkToSwing,
       });
 
       this.input.endFrame();
@@ -685,10 +814,12 @@ window.PixelWorld = window.PixelWorld || {};
         !this.couple.isCarrying() &&
         !this.couple.isActiveEating() &&
         !this.couple.isActiveTakingMedicine() &&
-        active.state !== PW.STATES.SITTING;
+        active.state !== PW.STATES.SITTING &&
+        active.state !== PW.STATES.SWINGING;
 
       const nearSection =
-        !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting()
+        !this.ui.introVisible && !this.ui.modalOpen && !this.couple.isInteracting() &&
+        active.state !== PW.STATES.SWINGING
           ? this.sections.getNearestSection(active.x)
           : null;
       this.sections.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, nearSection);
@@ -696,8 +827,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.activities?.drawMilestoneSign(ctx, this.cameraX, this.viewW, this.groundY, this.time);
       this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.bench.isNear(active.x));
       this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x));
+      this.activities?.drawTreatStand(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearTreatStand(active.x));
       this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
       this.skyMagic?.drawLanternPier(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.skyMagic.isNearLanternPier(active.x));
+      this.swing?.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
 
       // 5. Pixel characters, companion kitty, roaming dogs & collectibles/ball
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);

@@ -80,8 +80,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnWeather = document.getElementById("btn-weather");
       this.elBtnFollow = document.getElementById("btn-follow");
       this.elBtnBall = document.getElementById("btn-ball");
+      this.elBtnSnap = document.getElementById("btn-snap");
       this.elBtnZoom = document.getElementById("btn-zoom");
       this.elBtnMute = document.getElementById("btn-mute");
+      this.elCameraFlash = document.getElementById("camera-flash");
       this.elBanner = document.getElementById("status-banner");
       this._arcadeCleanup = null;
 
@@ -93,6 +95,12 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnBenchChat = document.getElementById("btn-bench-chat");
       this.elBtnStandUp = document.getElementById("btn-stand-up");
       this.elBtnCetirizine = document.getElementById("btn-cetirizine");
+      this.elBtnFeedCloud = document.getElementById("btn-feed-cloud");
+      this.elBtnFeedChope = document.getElementById("btn-feed-chope");
+      this.elBtnFeedPanda = document.getElementById("btn-feed-panda");
+      this.elBtnSwingPush = document.getElementById("btn-swing-push");
+      this.elBtnSwingCall = document.getElementById("btn-swing-call");
+      this.elBtnSwingOff = document.getElementById("btn-swing-off");
       this.elTouchActionLabel = document.getElementById("touch-action-label");
 
       this.elPause = document.getElementById("pause-overlay");
@@ -365,6 +373,12 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnBenchChat?.addEventListener("click", () => this.callbacks.onBenchChat?.());
       this.elBtnStandUp?.addEventListener("click", () => this.callbacks.onStandUp?.());
       this.elBtnCetirizine?.addEventListener("click", () => this.callbacks.onTakeCetirizine?.());
+      this.elBtnFeedCloud?.addEventListener("click", () => this.callbacks.onFeedPet?.("cloud"));
+      this.elBtnFeedChope?.addEventListener("click", () => this.callbacks.onFeedPet?.("chope"));
+      this.elBtnFeedPanda?.addEventListener("click", () => this.callbacks.onFeedPet?.("panda"));
+      this.elBtnSwingPush?.addEventListener("click", () => this.callbacks.onSwingPush?.());
+      this.elBtnSwingCall?.addEventListener("click", () => this.callbacks.onSwingCallPartner?.());
+      this.elBtnSwingOff?.addEventListener("click", () => this.callbacks.onSwingHopOff?.());
       this.elCoupleMenu?.addEventListener("pointerdown", () => this._wakeCoupleMenu());
       this.elCoupleMenu?.addEventListener("mouseenter", () => this._wakeCoupleMenu());
 
@@ -373,6 +387,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnWeather?.addEventListener("click", () => this.callbacks.onCycleWeather?.());
       this.elBtnFollow?.addEventListener("click", () => this.callbacks.onToggleFollow?.());
       this.elBtnBall?.addEventListener("click", () => this.callbacks.onTossBall?.());
+      this.elBtnSnap?.addEventListener("click", () => this.callbacks.onSnapPhoto?.());
       this.elBtnZoom?.addEventListener("click", () => this.callbacks.onToggleZoom?.());
 
       this.elBtnMute?.addEventListener("click", () => {
@@ -694,13 +709,18 @@ window.PixelWorld = window.PixelWorld || {};
       nearSection,
       nearBench,
       nearTakoyaki,
+      nearTreatStand,
       nearArcade,
       nearLanternPier,
+      nearSwing,
       takoyakiState,
       activeSitting,
       bothSitting,
+      activeSwinging,
+      bothSwinging,
       partnerName,
       partnerWalkingToBench,
+      partnerWalkingToSwing,
     }) {
       if (!this.elCoupleMenu) return;
 
@@ -723,6 +743,12 @@ window.PixelWorld = window.PixelWorld || {};
       setVis(this.elBtnBenchChat, false);
       setVis(this.elBtnStandUp, false);
       setVis(this.elBtnCetirizine, false);
+      setVis(this.elBtnFeedCloud, false);
+      setVis(this.elBtnFeedChope, false);
+      setVis(this.elBtnFeedPanda, false);
+      setVis(this.elBtnSwingPush, false);
+      setVis(this.elBtnSwingCall, false);
+      setVis(this.elBtnSwingOff, false);
 
       let nextKey = "hidden";
       const showCureBtn = Boolean(seanHasAllergy && !isCarrying);
@@ -736,6 +762,28 @@ window.PixelWorld = window.PixelWorld || {};
         this.elCoupleMenu.classList.remove("faded");
         if (this.coupleMenuFadeTimer) window.clearTimeout(this.coupleMenuFadeTimer);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "DOWN";
+      } else if (bothSwinging) {
+        nextKey = showCureBtn ? "bothSwinging_allergy" : "bothSwinging";
+        this.elCoupleMenu.classList.remove("hidden");
+        this.elCoupleLabel.textContent = "Swinging together under the fairy lights ♥✨";
+        setVis(this.elBtnSwingPush, true);
+        setVis(this.elBtnSwingOff, true);
+        setVis(this.elBtnCetirizine, showCureBtn);
+        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "PUSH";
+      } else if (activeSwinging) {
+        nextKey = `${partnerWalkingToSwing ? "swingCalling" : "activeSwinging"}${showCureBtn ? "_allergy" : ""}`;
+        this.elCoupleMenu.classList.remove("hidden");
+        this.elCoupleLabel.textContent = partnerWalkingToSwing
+          ? `${partnerName} is walking over to swing ♥`
+          : "Fairy-Light Swing! Press ← / → to sway:";
+        setVis(this.elBtnSwingPush, true);
+        if (!partnerWalkingToSwing && this.elBtnSwingCall) {
+          this.elBtnSwingCall.textContent = `♥ Call ${partnerName} Over`;
+          setVis(this.elBtnSwingCall, true);
+        }
+        setVis(this.elBtnSwingOff, true);
+        setVis(this.elBtnCetirizine, showCureBtn);
+        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "PUSH";
       } else if (bothSitting) {
         nextKey = showCureBtn ? "bothSitting_allergy" : "bothSitting";
         this.elCoupleMenu.classList.remove("hidden");
@@ -761,6 +809,15 @@ window.PixelWorld = window.PixelWorld || {};
         setVis(this.elBtnStandUp, true);
         setVis(this.elBtnCetirizine, showCureBtn);
         if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "UP";
+      } else if (nearTreatStand) {
+        nextKey = showCureBtn ? "treatStand_allergy" : "treatStand";
+        this.elCoupleMenu.classList.remove("hidden");
+        this.elCoupleLabel.textContent = "Toss a yummy treat for our pets! 🐟🦴";
+        setVis(this.elBtnFeedCloud, true);
+        setVis(this.elBtnFeedChope, true);
+        setVis(this.elBtnFeedPanda, true);
+        setVis(this.elBtnCetirizine, showCureBtn);
+        if (this.elTouchActionLabel) this.elTouchActionLabel.textContent = "FEED";
       } else if (showProximity || showCureBtn) {
         nextKey = `${showProximity ? "prox" : ""}_${showCureBtn ? `allergy_${activeCharId}` : ""}`;
         this.elCoupleMenu.classList.remove("hidden");
@@ -787,6 +844,8 @@ window.PixelWorld = window.PixelWorld || {};
               : "ORDER"
             : nearArcade
             ? "PLAY"
+            : nearSwing
+            ? "SWING"
             : nearLanternPier
             ? "WISH"
             : nearBench
@@ -810,6 +869,8 @@ window.PixelWorld = window.PixelWorld || {};
               : "ORDER"
             : nearArcade
             ? "PLAY"
+            : nearSwing
+            ? "SWING"
             : nearLanternPier
             ? "WISH"
             : nearBench
@@ -899,19 +960,407 @@ window.PixelWorld = window.PixelWorld || {};
       this.callbacks.onModalToggle?.(false);
     }
 
-    /** Open the playable 30-second "Tulip & Takoyaki Catch" Pixel Arcade Mini-Game */
-    openArcadeModal(activeChar, onVictory) {
+    /** Trigger crisp camera flash & open downloadable Polaroid Souvenir Preview Modal! */
+    openPolaroidSnapModal(gameCanvas, zoneName = "Our Pixel World") {
+      if (!this.elModalBackdrop || !gameCanvas) return;
+
+      // Crisp shutter flash + sound!
+      this.audio.playShutter?.();
+      if (this.elCameraFlash) {
+        this.elCameraFlash.classList.add("flash-on");
+        window.requestAnimationFrame(() => {
+          window.setTimeout(() => this.elCameraFlash?.classList.remove("flash-on"), 60);
+        });
+      }
+
+      if (this._arcadeCleanup) {
+        this._arcadeCleanup();
+        this._arcadeCleanup = null;
+      }
+      this.modalOpen = true;
+      this.elModalIcon.textContent = "📸";
+      this.elModalTitle.textContent = "Polaroid Snapshot";
+      this.elModalBody.innerHTML = "";
+
+      const his = this.content.hisName || "Sean";
+      const her = this.content.herName || "Iza";
+      const cleanZone = String(zoneName || "Our World").replace(/^[^\w\s]+\s*/, "").trim();
+      const now = new Date();
+      const dateStr = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}/${now.getFullYear()}`;
+      let captionText = `♥ ${his} & ${her} — ${cleanZone}`;
+
+      // Freeze current game frame onto an offscreen buffer so live updates don't overwrite the snapshot
+      const freezeCanvas = document.createElement("canvas");
+      freezeCanvas.width = gameCanvas.width || 960;
+      freezeCanvas.height = gameCanvas.height || 540;
+      const fctx = freezeCanvas.getContext("2d");
+      fctx.imageSmoothingEnabled = false;
+      fctx.drawImage(gameCanvas, 0, 0);
+
+      const wrap = document.createElement("div");
+      wrap.className = "polaroid-snap-wrap";
+      wrap.innerHTML = `
+        <canvas class="polaroid-snap-canvas" width="660" height="520"></canvas>
+        <div class="polaroid-caption-row">
+          <input type="text" class="polaroid-caption-input" id="polaroid-caption-input" maxlength="46" value="${escapeHtml(captionText)}" aria-label="Polaroid caption" />
+        </div>
+        <div class="polaroid-snap-actions">
+          <button type="button" class="pixel-btn primary small" id="btn-download-polaroid">💾 Save Polaroid PNG</button>
+          <button type="button" class="pixel-btn small" id="btn-close-polaroid">Keep Exploring ♥</button>
+        </div>
+        <p class="polaroid-snap-tip hidden" id="polaroid-snap-tip"></p>
+      `;
+      this.elModalBody.appendChild(wrap);
+
+      const outCanvas = wrap.querySelector(".polaroid-snap-canvas");
+      const octx = outCanvas.getContext("2d");
+      const captionInput = wrap.querySelector("#polaroid-caption-input");
+      const downloadBtn = wrap.querySelector("#btn-download-polaroid");
+      const closeBtn = wrap.querySelector("#btn-close-polaroid");
+      const tipEl = wrap.querySelector("#polaroid-snap-tip");
+
+      const renderPolaroid = () => {
+        const W = outCanvas.width;
+        const H = outCanvas.height;
+        octx.clearRect(0, 0, W, H);
+
+        // Soft lavender-dark backdrop behind tilted Polaroid frame
+        octx.fillStyle = "#221534";
+        octx.fillRect(0, 0, W, H);
+
+        // Cream Polaroid paper card
+        const px = 26;
+        const py = 22;
+        const pw = W - 52;
+        const ph = H - 40;
+        octx.fillStyle = "rgba(10, 4, 20, 0.4)";
+        octx.fillRect(px + 6, py + 8, pw, ph);
+        octx.fillStyle = "#fff9f2";
+        octx.fillRect(px, py, pw, ph);
+        octx.strokeStyle = "#f2d8e4";
+        octx.lineWidth = 3;
+        octx.strokeRect(px, py, pw, ph);
+
+        // Pastel pink washi tape at top center
+        octx.fillStyle = "rgba(255, 179, 198, 0.85)";
+        octx.fillRect(W / 2 - 58, py - 10, 116, 22);
+
+        // Crisp photo window (16:9 aspect crop centered on live world frame)
+        const imgX = px + 22;
+        const imgY = py + 24;
+        const imgW = pw - 44;
+        const imgH = 342;
+        const targetRatio = imgW / imgH;
+        const srcW = freezeCanvas.width;
+        const srcH = freezeCanvas.height;
+        const srcRatio = srcW / srcH;
+
+        let sx = 0;
+        let sy = 0;
+        let sw = srcW;
+        let sh = srcH;
+        if (srcRatio > targetRatio) {
+          sw = Math.round(srcH * targetRatio);
+          sx = Math.round((srcW - sw) / 2);
+        } else {
+          sh = Math.round(srcW / targetRatio);
+          // Favor lower 65% of screen so characters & landmarks on the ground are always framed!
+          sy = Math.max(0, Math.round((srcH - sh) * 0.72));
+        }
+
+        octx.fillStyle = "#160d24";
+        octx.fillRect(imgX - 2, imgY - 2, imgW + 4, imgH + 4);
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(freezeCanvas, sx, sy, sw, sh, imgX, imgY, imgW, imgH);
+
+        // Polaroid footer caption & date
+        octx.textAlign = "center";
+        octx.fillStyle = "#46233d";
+        octx.font = '700 22px "Pixelify Sans", sans-serif';
+        octx.fillText(captionText || `♥ ${his} & ${her} ♥`, W / 2, imgY + imgH + 46);
+
+        octx.fillStyle = "#9c6d89";
+        octx.font = '600 15px "Pixelify Sans", sans-serif';
+        octx.fillText(`${dateStr}  ·  Our Pixel World ♥`, W / 2, imgY + imgH + 76);
+      };
+
+      renderPolaroid();
+
+      captionInput?.addEventListener("input", () => {
+        captionText = captionInput.value.trim();
+        renderPolaroid();
+      });
+
+      downloadBtn?.addEventListener("click", () => {
+        try {
+          const dataUrl = outCanvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+          a.download = `sean-and-iza-${stamp}.png`;
+          a.href = dataUrl;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          this.audio.playHeart?.();
+          if (tipEl) {
+            tipEl.textContent = "Saved to your downloads! ♥";
+            tipEl.classList.remove("hidden");
+          }
+        } catch (_) {
+          // Browsers taint canvas.toDataURL when opened directly via file:///
+          if (tipEl) {
+            tipEl.textContent =
+              "Direct PNG download works over localhost or your hosted site (GitHub Pages/Netlify). On file://, right-click or screenshot this Polaroid!";
+            tipEl.classList.remove("hidden");
+          }
+        }
+      });
+
+      closeBtn?.addEventListener("click", () => this.closeModal());
+
+      this.elModalBackdrop.classList.remove("hidden");
+      this.callbacks.onModalToggle?.(true);
+    }
+
+    /** Open the Retro Pixel Arcade Modal (2 Playable Games: Catch Game + Couple Memory Match!) */
+    openArcadeModal(activeChar, onVictory, initialTab = "catch") {
       if (!this.elModalBackdrop) return;
       if (this._arcadeCleanup) {
         this._arcadeCleanup();
         this._arcadeCleanup = null;
       }
-      const isSean = activeChar && activeChar.id === "boy";
-      const charName = activeChar ? activeChar.name : "Iza";
       this.modalOpen = true;
       this.elModalIcon.textContent = "🕹️";
-      this.elModalTitle.textContent = "Tulip & Takoyaki Catch";
+      this.elModalTitle.textContent = "Pixel Arcade";
       this.elModalBody.innerHTML = "";
+
+      const tabs = document.createElement("div");
+      tabs.className = "arcade-tabs";
+      tabs.innerHTML = `
+        <button type="button" class="pixel-btn small arcade-tab-btn" data-tab="catch">🕹️ Tulip & Takoyaki Catch</button>
+        <button type="button" class="pixel-btn small arcade-tab-btn" data-tab="memory">🃏 Couple Memory Match</button>
+      `;
+      const contentHost = document.createElement("div");
+      this.elModalBody.appendChild(tabs);
+      this.elModalBody.appendChild(contentHost);
+
+      const switchTab = (tabName) => {
+        if (this._arcadeCleanup) {
+          this._arcadeCleanup();
+          this._arcadeCleanup = null;
+        }
+        tabs.querySelectorAll(".arcade-tab-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === tabName);
+        });
+        contentHost.innerHTML = "";
+        if (tabName === "memory") {
+          this._mountMemoryMatchGame(contentHost, onVictory);
+        } else {
+          this._mountCatchArcadeGame(contentHost, activeChar, onVictory);
+        }
+      };
+
+      tabs.querySelectorAll(".arcade-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.audio.playOpen?.();
+          switchTab(btn.dataset.tab);
+        });
+      });
+
+      switchTab(initialTab);
+      this.elModalBackdrop.classList.remove("hidden");
+      this.callbacks.onModalToggle?.(true);
+    }
+
+    /** Playable 12-card (6-pair) Couple Memory Match Mini-Game! */
+    _mountMemoryMatchGame(host, onVictory) {
+      const his = this.content.hisName || "Sean";
+      const her = this.content.herName || "Iza";
+      const catName = this.content.catName || "Cloud";
+
+      const CARD_TYPES = [
+        {
+          id: "sean",
+          label: his,
+          img: "assets/sprites/boy_happy.png?v=34",
+          bgSize: "48px 99px",
+          bgPos: "center -4px",
+        },
+        {
+          id: "iza",
+          label: her,
+          img: "assets/sprites/girl_happy.png?v=34",
+          bgSize: "48px 99px",
+          bgPos: "center -10px",
+        },
+        {
+          id: "cloud",
+          label: catName,
+          img: "assets/sprites/cat_sit.png?v=1",
+          bgSize: "208px 46px",
+          bgPos: "0px center",
+        },
+        {
+          id: "chope",
+          label: "Chope",
+          img: "assets/sprites/chope_sit.png?v=1",
+          bgSize: "208px 46px",
+          bgPos: "0px center",
+        },
+        {
+          id: "panda",
+          label: "Panda",
+          img: "assets/sprites/panda_sit.png?v=1",
+          bgSize: "208px 46px",
+          bgPos: "0px center",
+        },
+        {
+          id: "takoyaki",
+          label: "Takoyaki",
+          img: "assets/sprites/takoyaki_stall.png?v=1",
+          bgSize: "208px 52px",
+          bgPos: "0px center",
+        },
+      ];
+
+      let bestMoves = 0;
+      try {
+        bestMoves = Number(window.localStorage.getItem("pixelWorldMemoryBest") || "0") || 0;
+      } catch (_) {}
+
+      const wrap = document.createElement("div");
+      wrap.className = "memory-wrap";
+      wrap.innerHTML = `
+        <div class="arcade-hud">
+          <span class="arcade-score" id="mem-pairs">PAIRS: 0 / 6</span>
+          <span id="mem-moves">MOVES: 0</span>
+          <span class="arcade-best" id="mem-best">BEST: ${bestMoves > 0 ? bestMoves : "--"}</span>
+        </div>
+        <div class="memory-grid" id="memory-grid"></div>
+        <div class="memory-win-banner hidden" id="mem-win-banner"></div>
+        <div class="arcade-actions">
+          <button type="button" class="pixel-btn primary small" id="mem-restart">🃏 New Deal</button>
+        </div>
+      `;
+      host.appendChild(wrap);
+
+      const gridEl = wrap.querySelector("#memory-grid");
+      const pairsEl = wrap.querySelector("#mem-pairs");
+      const movesEl = wrap.querySelector("#mem-moves");
+      const bestEl = wrap.querySelector("#mem-best");
+      const winEl = wrap.querySelector("#mem-win-banner");
+      const restartBtn = wrap.querySelector("#mem-restart");
+
+      let flipped = [];
+      let matchedCount = 0;
+      let moves = 0;
+      let locked = false;
+      let flipBackTimer = null;
+
+      const startNewGame = () => {
+        if (flipBackTimer) {
+          window.clearTimeout(flipBackTimer);
+          flipBackTimer = null;
+        }
+        flipped = [];
+        matchedCount = 0;
+        moves = 0;
+        locked = false;
+        if (pairsEl) pairsEl.textContent = "PAIRS: 0 / 6";
+        if (movesEl) movesEl.textContent = "MOVES: 0";
+        winEl?.classList.add("hidden");
+
+        // Build & Fisher-Yates shuffle 12 cards (6 pairs)
+        const deck = [...CARD_TYPES, ...CARD_TYPES];
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+
+        gridEl.innerHTML = "";
+        deck.forEach((card, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "memory-card";
+          btn.dataset.cardId = card.id;
+          btn.dataset.idx = String(idx);
+          btn.setAttribute("aria-label", `Memory card ${idx + 1}`);
+          btn.innerHTML = `
+            <div class="memory-card-inner">
+              <div class="memory-card-face memory-card-back">♥</div>
+              <div class="memory-card-face memory-card-front">
+                <div class="memory-sprite-box" style="background-image:url('${card.img}');background-size:${card.bgSize};background-position:${card.bgPos};"></div>
+                <span class="memory-card-label">${escapeHtml(card.label)}</span>
+              </div>
+            </div>
+          `;
+          btn.addEventListener("click", () => {
+            if (locked || btn.classList.contains("flipped") || btn.classList.contains("matched")) return;
+            this.audio.playOpen?.();
+            btn.classList.add("flipped");
+            flipped.push(btn);
+
+            if (flipped.length === 2) {
+              moves += 1;
+              if (movesEl) movesEl.textContent = `MOVES: ${moves}`;
+              const [a, b] = flipped;
+              if (a.dataset.cardId === b.dataset.cardId) {
+                a.classList.add("matched");
+                b.classList.add("matched");
+                flipped = [];
+                matchedCount += 1;
+                if (pairsEl) pairsEl.textContent = `PAIRS: ${matchedCount} / 6`;
+                this.audio.playHeart?.();
+
+                if (matchedCount === CARD_TYPES.length) {
+                  if (bestMoves === 0 || moves < bestMoves) {
+                    bestMoves = moves;
+                    if (bestEl) bestEl.textContent = `BEST: ${bestMoves}`;
+                    try {
+                      window.localStorage.setItem("pixelWorldMemoryBest", String(bestMoves));
+                    } catch (_) {}
+                  }
+                  this.audio.playSurprise?.();
+                  if (winEl) {
+                    winEl.textContent = `🎉 You matched all 6 pairs in ${moves} moves!! ♥🎆`;
+                    winEl.classList.remove("hidden");
+                  }
+                  onVictory?.(200);
+                }
+              } else {
+                locked = true;
+                flipBackTimer = window.setTimeout(() => {
+                  a.classList.remove("flipped");
+                  b.classList.remove("flipped");
+                  flipped = [];
+                  locked = false;
+                }, 720);
+              }
+            }
+          });
+          gridEl.appendChild(btn);
+        });
+      };
+
+      restartBtn?.addEventListener("click", () => {
+        this.audio.playOpen?.();
+        startNewGame();
+      });
+
+      this._arcadeCleanup = () => {
+        if (flipBackTimer) {
+          window.clearTimeout(flipBackTimer);
+          flipBackTimer = null;
+        }
+      };
+
+      startNewGame();
+    }
+
+    /** Playable 30-second "Tulip & Takoyaki Catch" Pixel Arcade Mini-Game */
+    _mountCatchArcadeGame(host, activeChar, onVictory) {
+      const isSean = activeChar && activeChar.id === "boy";
+      const charName = activeChar ? activeChar.name : "Iza";
 
       let bestScore = 0;
       try {
@@ -939,7 +1388,7 @@ window.PixelWorld = window.PixelWorld || {};
           <button type="button" class="pixel-btn primary small" id="arcade-restart">▶ Play Again</button>
         </div>
       `;
-      this.elModalBody.appendChild(wrap);
+      host.appendChild(wrap);
 
       const canvas = wrap.querySelector(".arcade-canvas");
       const ctx = canvas.getContext("2d");
@@ -1218,8 +1667,6 @@ window.PixelWorld = window.PixelWorld || {};
       };
 
       rafId = requestAnimationFrame(tick);
-      this.elModalBackdrop.classList.remove("hidden");
-      this.callbacks.onModalToggle?.(true);
     }
 
     _loadFavoritePhotos() {

@@ -14,7 +14,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=35" />
+  <link rel="stylesheet" href="css/style.css?v=36" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -76,6 +76,14 @@
           title="Toss a tennis ball for Chope & Panda (B)"
         >
           🎾
+        </button>
+        <button
+          id="btn-snap"
+          class="pixel-btn small"
+          type="button"
+          title="Snap a downloadable Polaroid photo! (P)"
+        >
+          📸
         </button>
         <button
           id="btn-zoom"
@@ -151,8 +159,29 @@
         <button id="btn-cetirizine" class="pixel-btn cure small" type="button" style="display: none;">
           💊 Take Cetirizine
         </button>
+        <button id="btn-feed-cloud" class="pixel-btn primary small" type="button" style="display: none;">
+          🐟 Feed Cloud
+        </button>
+        <button id="btn-feed-chope" class="pixel-btn gold small" type="button" style="display: none;">
+          🦴 Feed Chope
+        </button>
+        <button id="btn-feed-panda" class="pixel-btn gold small" type="button" style="display: none;">
+          🦴 Feed Panda
+        </button>
+        <button id="btn-swing-push" class="pixel-btn primary small" type="button" style="display: none;">
+          🌿 Swing Higher!
+        </button>
+        <button id="btn-swing-call" class="pixel-btn gold small" type="button" style="display: none;">
+          ♥ Call Partner
+        </button>
+        <button id="btn-swing-off" class="pixel-btn small" type="button" style="display: none;">
+          ⬆ Hop Off
+        </button>
       </div>
     </div>
+
+    <!-- Polaroid Camera Flash Effect -->
+    <div id="camera-flash" aria-hidden="true"></div>
 
     <!-- Desktop Controls Hint -->
     <div id="controls-hint">
@@ -297,22 +326,23 @@
   <script defer src="data/content.js?v=46"></script>
 
   <!-- Modular Vanilla JS Game Scripts (classic defer so file:// and GitHub Pages both work cleanly) -->
-  <script defer src="js/config.js?v=20"></script>
+  <script defer src="js/config.js?v=21"></script>
   <script defer src="js/audio.js?v=25"></script>
-  <script defer src="js/input.js?v=19"></script>
-  <script defer src="js/sprites.js?v=45"></script>
+  <script defer src="js/input.js?v=20"></script>
+  <script defer src="js/sprites.js?v=46"></script>
   <script defer src="js/particles.js?v=21"></script>
-  <script defer src="js/player.js?v=41"></script>
-  <script defer src="js/cat.js?v=18"></script>
-  <script defer src="js/dogs.js?v=6"></script>
+  <script defer src="js/player.js?v=42"></script>
+  <script defer src="js/cat.js?v=19"></script>
+  <script defer src="js/dogs.js?v=7"></script>
   <script defer src="js/world.js?v=17"></script>
   <script defer src="js/skymagic.js?v=1"></script>
-  <script defer src="js/activities.js?v=8"></script>
+  <script defer src="js/activities.js?v=9"></script>
   <script defer src="js/bench.js?v=21"></script>
+  <script defer src="js/swing.js?v=1"></script>
   <script defer src="js/takoyaki.js?v=3"></script>
-  <script defer src="js/sections.js?v=27"></script>
+  <script defer src="js/sections.js?v=28"></script>
   <script defer src="js/celebration.js?v=19"></script>
-  <script defer src="js/ui.js?v=40"></script>
-  <script defer src="js/game.js?v=33"></script>
+  <script defer src="js/ui.js?v=41"></script>
+  <script defer src="js/game.js?v=34"></script>
 </body>
 </html>

@@ -57,11 +57,17 @@ window.PixelWorld = window.PixelWorld || {};
       if (Math.abs(playerX - CONFIG.TAKOYAKI_X) < 175) {
         return "🐙 Takoyaki Stall";
       }
-      if (Math.abs(playerX - CONFIG.ARCADE_X) < 165) {
+      if (Math.abs(playerX - CONFIG.TREAT_STAND_X) < 120) {
+        return "🐟🦴 Pet Treat Stand";
+      }
+      if (Math.abs(playerX - CONFIG.ARCADE_X) < 150) {
         return "🕹️ Tulip Arcade";
       }
       if (Math.abs(playerX - CONFIG.LANTERN_PIER_X) < 165) {
         return "🏮 Lantern Pier";
+      }
+      if (Math.abs(playerX - CONFIG.SWING_X) < 175) {
+        return "🌿 Fairy-Light Swing";
       }
       for (let i = 0; i < this.sections.length; i++) {
         const s = this.sections[i];

@@ -38,6 +38,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.landingSquash = 0;
       this.sitTime = 0;
       this.sittingTogether = false;
+      this.swingAngle = 0;
       this.catReactTimer = 0;
       this.eatTimer = 0;
       this.eatElapsed = 0;
@@ -274,6 +275,9 @@ window.PixelWorld = window.PixelWorld || {};
       // Bench sitting & couple pop-up conversation state
       this.partnerWalkToBench = false;
       this.benchTargetX = CONFIG.BENCH_X;
+      this.partnerWalkToSwing = false;
+      this.swingTargetX = CONFIG.SWING_X || 3520;
+      this.swingHeartTimer = 2.0;
       this.benchChatTimer = 0;
       this.benchHeartTimer = 0;
       this.benchChatIdx = 0;
@@ -389,6 +393,18 @@ window.PixelWorld = window.PixelWorld || {};
       return this.getActiveCharacter().state === STATES.SITTING;
     }
 
+    isBothSwinging() {
+      return this.boy.state === STATES.SWINGING && this.girl.state === STATES.SWINGING;
+    }
+
+    isActiveSwinging() {
+      return this.getActiveCharacter().state === STATES.SWINGING;
+    }
+
+    hasAnySwinging() {
+      return this.boy.state === STATES.SWINGING || this.girl.state === STATES.SWINGING;
+    }
+
     isEating() {
       return this.boy.state === STATES.EATING || this.girl.state === STATES.EATING;
     }
@@ -414,6 +430,8 @@ window.PixelWorld = window.PixelWorld || {};
       if (sean.state === STATES.EATING) return false;
       if (sean.state === STATES.SITTING) {
         this.standUpFromBench(sean, false);
+      } else if (sean.state === STATES.SWINGING) {
+        this.dismountSwing(sean, false);
       }
 
       sean.vx = 0;
@@ -480,7 +498,7 @@ window.PixelWorld = window.PixelWorld || {};
     /** Start the eating takoyaki sprite animation on whichever character interacted with the stall */
     startEatingTakoyaki(char) {
       if (!char || this.isInteracting() || this.isCarrying()) return false;
-      if (char.state === STATES.SITTING || char.state === STATES.EATING) return false;
+      if (char.state === STATES.SITTING || char.state === STATES.SWINGING || char.state === STATES.EATING) return false;
       char.vx = 0;
       char.vy = 0;
       char.y = char.groundY;
@@ -609,6 +627,93 @@ window.PixelWorld = window.PixelWorld || {};
         this.audio.playJump();
       }
       return stood;
+    }
+
+    /** Hop a character onto the Fairy-Light Couple Swing! */
+    mountSwing(char, swing) {
+      if (!char || !swing || this.isInteracting() || this.isCarrying()) return false;
+      if (char.state === STATES.SWINGING || char.state === STATES.EATING || char.state === STATES.MEDICINE) {
+        return false;
+      }
+      if (char.state === STATES.SITTING) {
+        this.standUpFromBench(char, false);
+      }
+      char.state = STATES.SWINGING;
+      char.vx = 0;
+      char.vy = 0;
+      char.onGround = false;
+      char.sitTime = 0.6; // Already settled seated frame
+      char.throwTimer = 0;
+      char.fetchCheerTimer = 0;
+      const both = this.isBothSwinging();
+      const pt = swing.getSeatPointFor(char.id, char.groundY, both);
+      char.x = pt.x;
+      char.y = pt.y;
+      char.swingAngle = pt.angle;
+      swing.push(char.facing || 1, 0.72);
+      this.audio.playJump?.();
+      this.particles.spawnSparkles(char.x, char.y - 110, 8, "#ffd166");
+      if (both) {
+        this.boy.sittingTogether = true;
+        this.girl.sittingTogether = true;
+        this.particles.spawnHearts(swing.worldX, char.groundY - 155, 8, false);
+        this.particles.spawnFloatingText(
+          swing.worldX,
+          char.groundY - 196,
+          "Swinging under the fairy lights together ♥✨",
+          "#ffe3ec"
+        );
+      }
+      return true;
+    }
+
+    /** Call partner to walk over and hop onto the Fairy-Light Swing beside you! */
+    callPartnerToSwing(swing) {
+      if (!swing || this.isInteracting() || this.isCarrying()) return false;
+      const partner = this.getPartnerCharacter();
+      if (partner.state === STATES.SWINGING) return false;
+      if (partner.state === STATES.SITTING) {
+        this.standUpFromBench(partner, false);
+      }
+      this.partnerWalkToSwing = true;
+      this.swingTargetX = swing.worldX + (partner.id === "boy" ? -26 : 26);
+      this.audio.playOpen?.();
+      return true;
+    }
+
+    /** Pump the Fairy-Light Swing higher with joyful sparkles & hearts! */
+    pushSwing(swing, dir = 0) {
+      if (!swing || !this.hasAnySwinging()) return false;
+      swing.push(dir, 1.05);
+      this.audio.playJump?.();
+      const tf = swing.getSeatTransform(this.boy.groundY);
+      this.particles.spawnSparkles(tf.seatX, tf.seatY - 40, 8, "#ffd166");
+      this.particles.spawnHearts(tf.seatX, tf.seatY - 82, 4, false);
+      return true;
+    }
+
+    /** Hop off the Fairy-Light Swing back onto the path */
+    dismountSwing(char, dismountBoth = false) {
+      const list = dismountBoth ? [this.boy, this.girl] : [char];
+      let hopped = false;
+      list.forEach((c) => {
+        if (c.state === STATES.SWINGING) {
+          c.state = STATES.JUMPING;
+          c.vy = -240;
+          c.vx = (c.id === "boy" ? -1 : 1) * 55;
+          c.onGround = false;
+          c.swingAngle = 0;
+          c.sittingTogether = false;
+          hopped = true;
+        }
+      });
+      if (hopped) {
+        this.partnerWalkToSwing = false;
+        this.boy.sittingTogether = false;
+        this.girl.sittingTogether = false;
+        this.audio.playJump?.();
+      }
+      return hopped;
     }
 
     /** Trigger adorable reaction ONLY on the character currently controlled who petted Cloud */
@@ -857,7 +962,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
     }
 
-    update(dt, input, lockedByUI, bench) {
+    update(dt, input, lockedByUI, bench, swing = null) {
       this.boy.updateTimers(dt);
       this.girl.updateTimers(dt);
       if (this.carryCooldown > 0) {
@@ -954,6 +1059,18 @@ window.PixelWorld = window.PixelWorld || {};
         if (!lockedByUI && (input.jumpPressed || moveDir !== 0)) {
           this.standUpFromBench(active, false);
         }
+      } else if (active.state === STATES.SWINGING && swing) {
+        active.sitTime += dt;
+        active.vx = 0;
+        active.vy = 0;
+        // Pressing Left/Right gently pumps the swing; pressing Jump hops off!
+        if (!lockedByUI && moveDir !== 0) {
+          swing.angVel += moveDir * 2.2 * dt;
+          swing.angVel = Math.max(-2.1, Math.min(2.1, swing.angVel));
+        }
+        if (!lockedByUI && input.jumpPressed) {
+          this.dismountSwing(active, this.isBothSwinging() && this.followMode);
+        }
       } else {
         if (!lockedByUI && input.jumpPressed && active.onGround) {
           if (active.jump()) {
@@ -1002,6 +1119,20 @@ window.PixelWorld = window.PixelWorld || {};
         partner.sitTime += dt;
         partner.vx = 0;
         partner.vy = 0;
+      } else if (partner.state === STATES.SWINGING) {
+        partner.sitTime += dt;
+        partner.vx = 0;
+        partner.vy = 0;
+      } else if (this.partnerWalkToSwing && swing) {
+        const dx = this.swingTargetX - partner.x;
+        if (Math.abs(dx) <= 14) {
+          this.partnerWalkToSwing = false;
+          this.mountSwing(partner, swing);
+        } else {
+          const dir = Math.sign(dx);
+          partner.applyMovement(dt, dir, 0.9);
+          partner.state = STATES.WALKING;
+        }
       } else if (this.partnerWalkToBench && bench) {
         const dx = this.benchTargetX - partner.x;
         if (Math.abs(dx) <= 10) {
@@ -1012,7 +1143,7 @@ window.PixelWorld = window.PixelWorld || {};
           partner.applyMovement(dt, dir, 0.85);
           partner.state = STATES.WALKING;
         }
-      } else if (this.followMode && active.state !== STATES.SITTING) {
+      } else if (this.followMode && active.state !== STATES.SITTING && active.state !== STATES.SWINGING) {
         // Explore Together: active character ALWAYS leads in front when walking,
         // and when idle the partner stays on whichever side they are already on (no awkward side-swap!)
         const handHoldGap = 42;
@@ -1098,8 +1229,28 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Sync cuddling state & automatic couple conversation pop-ups when BOTH sit together
       const bothSitting = this.isBothSitting();
-      this.boy.sittingTogether = bothSitting;
-      this.girl.sittingTogether = bothSitting;
+      const bothSwinging = this.isBothSwinging();
+      this.boy.sittingTogether = bothSitting || bothSwinging;
+      this.girl.sittingTogether = bothSitting || bothSwinging;
+      if (swing && this.hasAnySwinging()) {
+        [this.boy, this.girl].forEach((c) => {
+          if (c.state === STATES.SWINGING) {
+            const pt = swing.getSeatPointFor(c.id, c.groundY, bothSwinging);
+            c.x = pt.x;
+            c.y = pt.y;
+            c.prevY = pt.y;
+            c.swingAngle = pt.angle;
+          }
+        });
+        if (bothSwinging) {
+          this.swingHeartTimer -= dt;
+          if (this.swingHeartTimer <= 0) {
+            this.swingHeartTimer = 2.1;
+            const tf = swing.getSeatTransform(this.boy.groundY);
+            this.particles.spawnHearts(tf.seatX, tf.seatY - 90, 2, false);
+          }
+        }
+      }
       if (bothSitting) {
         this.benchChatTimer -= dt;
         if (this.benchChatTimer <= 0) {
@@ -1273,6 +1424,8 @@ window.PixelWorld = window.PixelWorld || {};
         syncedHeight &&
         this.boy.state !== STATES.SITTING &&
         this.girl.state !== STATES.SITTING &&
+        this.boy.state !== STATES.SWINGING &&
+        this.girl.state !== STATES.SWINGING &&
         this.boy.catReactTimer <= 0 &&
         this.girl.catReactTimer <= 0 &&
         this.boy.throwTimer <= 0 &&

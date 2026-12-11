@@ -14,6 +14,7 @@ window.PixelWorld.STATES = Object.freeze({
   CARRIED: "CARRIED",
   CARRYING: "CARRYING",
   SITTING: "SITTING",
+  SWINGING: "SWINGING",
   EATING: "EATING",
   MEDICINE: "MEDICINE",
 });
@@ -75,8 +76,11 @@ window.PixelWorld.CONFIG = Object.freeze({
 
   // ---- Extra World Attractions ----
   MILESTONE_X: 105,             // Live "Days Together" milestone signpost near start
-  ARCADE_X: 2000,               // Retro Tulip & Takoyaki Catch arcade cabinet
+  TREAT_STAND_X: 1810,          // Cozy wooden Pet Treat Cart for Cloud, Chope & Panda
+  ARCADE_X: 2000,               // Retro Arcade Cabinet (Catch Game + Couple Memory Match!)
   LANTERN_PIER_X: 2760,         // Tangled-style floating sky lantern release stand
+  SWING_X: 3520,                // Romantic Fairy-Light Couple Swing under twinkling lights
+  SWING_INTERACT_RANGE: 104,    // Distance to hop onto the Fairy-Light Swing
 
   // ---- Camera & Loop ----
   CAMERA_LERP: 6.5,             // Smooth horizontal camera follow speed

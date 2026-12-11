@@ -58,6 +58,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.targetX = this.x;
       this.zzzTimer = 0;
       this.petCooldown = 0;
+      this.treatTarget = null;
 
       // Preload & pre-decode all 5 cat animation strips silently during intro
       this.strips = {};
@@ -107,6 +108,16 @@ window.PixelWorld = window.PixelWorld || {};
       return true;
     }
 
+    /** Send Cloud happily running over to munch a tossed fish treat! */
+    startTreatChase(treat) {
+      if (!treat) return;
+      this.treatTarget = treat;
+      this.state = CAT_STATES.WALK;
+      this.animTime = 0;
+      this.audio?.playMeow?.();
+      this.particles.spawnFloatingText(this.x, this.y - this.drawH - 12, `${this.name}: Fishy!! 🐟`, "#a0e7e5");
+    }
+
     _pickNextIdleState(anchorX) {
       const roll = Math.random();
       if (roll < 0.28) {
@@ -148,6 +159,38 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.y >= this.groundY) {
           this.y = this.groundY;
           this.vy = 0;
+        }
+      }
+
+      // Excited fish-treat chase override!
+      if (this.treatTarget) {
+        if (this.treatTarget.eaten || this.treatTarget.life <= 0) {
+          this.treatTarget = null;
+        } else {
+          const dx = this.treatTarget.x - this.x;
+          if (Math.abs(dx) <= 24 && this.treatTarget.y >= this.groundY - 36) {
+            this.treatTarget.eaten = true;
+            this.treatTarget = null;
+            this.state = CAT_STATES.LICK;
+            this.stateTimer = 2.5;
+            this.animTime = 0;
+            this.vy = -215;
+            this.audio?.playMeow?.();
+            this.audio?.playNom?.();
+            this.particles.spawnHearts(this.x, this.y - this.drawH, 7, false);
+            this.particles.spawnSparkles(this.x, this.y - this.drawH + 6, 8, "#ffd166");
+            this.particles.spawnFloatingText(this.x, this.y - this.drawH - 16, "Purr~ yummy fish!! 🐟♥", "#fff0f5");
+          } else {
+            const dir = Math.sign(dx) || 1;
+            this.facing = dir;
+            this.state = CAT_STATES.WALK;
+            this.x += dir * (this.walkSpeed * 1.65) * dt;
+            this.x = Math.max(
+              CONFIG.WORLD_PADDING_LEFT + 10,
+              Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 10, this.x)
+            );
+          }
+          return;
         }
       }
 

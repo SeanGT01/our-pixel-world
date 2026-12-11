@@ -369,7 +369,10 @@ window.PixelWorld = window.PixelWorld || {};
       if (char.state === STATES.EATING && this._isReady(charSheets.eat)) {
         return { sheet: charSheets.eat, anim: "eat" };
       }
-      if (char.state === STATES.SITTING && this._isReady(charSheets.sit)) {
+      if (
+        (char.state === STATES.SITTING || char.state === STATES.SWINGING) &&
+        this._isReady(charSheets.sit)
+      ) {
         return { sheet: charSheets.sit, anim: "sit" };
       }
       if (char.throwTimer > 0 && this._isReady(charSheets.throw)) {
@@ -420,8 +423,12 @@ window.PixelWorld = window.PixelWorld || {};
       const img = sheet ? sheet.img : this.baseImages[char.id];
       if (!img || !img.complete || img.naturalWidth === 0) return;
 
-      // Ground shadow (skip when carried high or seated on bench)
-      if (char.state !== STATES.CARRIED && char.state !== STATES.SITTING) {
+      // Ground shadow (skip when carried high, seated on bench, or swinging)
+      if (
+        char.state !== STATES.CARRIED &&
+        char.state !== STATES.SITTING &&
+        char.state !== STATES.SWINGING
+      ) {
         const jumpLift = Math.max(0, char.groundY - char.y);
         const shadowScale = Math.max(0.45, 1 - jumpLift / 220);
         ctx.save();
@@ -480,6 +487,10 @@ window.PixelWorld = window.PixelWorld || {};
         const breath = Math.sin(time * 2.4 + (char.id === "boy" ? 0 : 0.8));
         scaleY = 1 + breath * 0.012;
         offsetY = sitT < 0.2 ? -4 * (1 - sitT / 0.2) : -2;
+      } else if (char.state === STATES.SWINGING) {
+        // Smooth pendulum sway & joyful lean on the Fairy-Light Couple Swing!
+        tilt = (char.swingAngle || 0) * 0.65;
+        offsetY = -2;
       } else if (char.state === STATES.MEDICINE) {
         // Gentle relieved lift once Cetirizine kicks in (Frame 3 thumbs-up!)
         const mt = char.medicineElapsed || 0;

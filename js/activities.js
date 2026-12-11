@@ -29,6 +29,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.arcadeX = CONFIG.ARCADE_X || 2000;
       this.milestoneX = CONFIG.MILESTONE_X || 105;
+      this.treatStandX = CONFIG.TREAT_STAND_X || 1810;
 
       // Collectible tulips
       this.tulips = TULIP_SPOTS.map((spot, idx) => ({
@@ -41,6 +42,10 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Active fetch tennis ball for Chope & Panda
       this.ball = null; // { x, y, vx, vy, state: "flying"|"carried", carrierDog, throwerChar, life }
+
+      // Active tossed pet treats for Cloud (fish) & Chope/Panda (bones)
+      this.treats = [];
+      this._nextTreatPetIdx = 0;
     }
 
     getTulipProgress() {
@@ -60,6 +65,73 @@ window.PixelWorld = window.PixelWorld || {};
         screenY >= groundY - 122 &&
         screenY <= groundY + 4
       );
+    }
+
+    isNearTreatStand(playerX) {
+      return Math.abs(playerX - this.treatStandX) <= 104;
+    }
+
+    hitTestTreatStand(screenX, screenY, cameraX, groundY) {
+      const sx = this.treatStandX - cameraX;
+      return (
+        screenX >= sx - 46 &&
+        screenX <= sx + 46 &&
+        screenY >= groundY - 118 &&
+        screenY <= groundY + 4
+      );
+    }
+
+    /** Toss a yummy pixel fish (Cloud) or bone treat (Chope / Panda)! */
+    tossTreat(targetId, throwerChar, cat, dogs = []) {
+      if (!throwerChar) return null;
+      const order = ["cloud", "chope", "panda"];
+      let chosen = targetId;
+      if (!chosen || chosen === "auto") {
+        chosen = order[this._nextTreatPetIdx % order.length];
+        this._nextTreatPetIdx += 1;
+      }
+
+      const isFish = chosen === "cloud";
+      const dir = throwerChar.facing || 1;
+      const treat = {
+        kind: isFish ? "fish" : "bone",
+        targetId: chosen,
+        x: throwerChar.x + dir * 20,
+        y: throwerChar.y - 78,
+        vx: dir * (145 + Math.random() * 55),
+        vy: -245,
+        eaten: false,
+        life: 12.0,
+      };
+      this.treats.push(treat);
+      if (this.treats.length > 6) this.treats.shift();
+
+      this.audio?.playJump?.();
+      this.particles?.spawnSparkles?.(treat.x, treat.y, 5, isFish ? "#a0e7e5" : "#ffe3b3");
+
+      if (isFish && cat) {
+        if (Math.abs(cat.x - treat.x) > 760) {
+          cat.x = Math.max(
+            CONFIG.WORLD_PADDING_LEFT + 30,
+            Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 30, treat.x - dir * 320)
+          );
+        }
+        cat.startTreatChase?.(treat);
+        return "Cloud";
+      }
+
+      const targetDog = dogs.find((d) => d.id === chosen) || dogs[0];
+      if (targetDog) {
+        if (Math.abs(targetDog.x - treat.x) > 760) {
+          targetDog.x = Math.max(
+            CONFIG.WORLD_PADDING_LEFT + 40,
+            Math.min(CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 40, treat.x + dir * 360)
+          );
+        }
+        targetDog.startTreatChase?.(treat);
+        return targetDog.name;
+      }
+      return null;
     }
 
     /** Toss a bouncy pixel tennis ball for Chope or Panda to fetch! */
@@ -197,6 +269,39 @@ window.PixelWorld = window.PixelWorld || {};
           this.ball = null;
         }
       }
+
+      // 3. Update active tossed pet treats (fish for Cloud, bones for Chope & Panda)
+      for (let i = this.treats.length - 1; i >= 0; i--) {
+        const tr = this.treats[i];
+        tr.life -= dt;
+        if (tr.eaten || tr.life <= 0) {
+          this.treats.splice(i, 1);
+          continue;
+        }
+        tr.vy += 940 * dt;
+        tr.x += tr.vx * dt;
+        tr.y += tr.vy * dt;
+        const minX = CONFIG.WORLD_PADDING_LEFT + 18;
+        const maxX = CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 18;
+        if (tr.x < minX) {
+          tr.x = minX;
+          tr.vx = Math.abs(tr.vx) * 0.5;
+        } else if (tr.x > maxX) {
+          tr.x = maxX;
+          tr.vx = -Math.abs(tr.vx) * 0.5;
+        }
+        if (tr.y >= groundY - 6) {
+          tr.y = groundY - 6;
+          if (Math.abs(tr.vy) > 55) {
+            tr.vy = -tr.vy * 0.42;
+            tr.vx *= 0.72;
+          } else {
+            tr.vy = 0;
+            tr.vx *= Math.pow(0.05, dt);
+            if (Math.abs(tr.vx) < 4) tr.vx = 0;
+          }
+        }
+      }
     }
 
     _getDaysTogetherText() {
@@ -261,6 +366,96 @@ window.PixelWorld = window.PixelWorld || {};
         const bob = Math.sin(time * 3) * 2.5;
         PW.drawPixelHeart(ctx, sx, groundY - 132 + bob, 2, "#ff7597", 0.95);
       }
+    }
+
+    /** Draw Cozy Wooden Pet Treat Stand for Cloud, Chope & Panda (x=1810) */
+    drawTreatStand(ctx, cameraX, viewW, groundY, time, isHighlighted) {
+      const sx = Math.round(this.treatStandX - cameraX);
+      if (sx < -120 || sx > viewW + 120) return;
+
+      ctx.save();
+      // Warm cozy halo
+      const glow = ctx.createRadialGradient(sx, groundY - 62, 6, sx, groundY - 62, 74);
+      glow.addColorStop(0, "rgba(255, 224, 150, 0.25)");
+      glow.addColorStop(1, "rgba(255, 224, 150, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(sx, groundY - 62, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Wooden posts holding pastel awning
+      ctx.fillStyle = "#5c392a";
+      ctx.fillRect(sx - 34, groundY - 102, 6, 102);
+      ctx.fillRect(sx + 28, groundY - 102, 6, 102);
+      ctx.fillStyle = "#855640";
+      ctx.fillRect(sx - 32, groundY - 102, 2, 102);
+      ctx.fillRect(sx + 30, groundY - 102, 2, 102);
+
+      // Striped pastel awning (mint & cream-pink)
+      const awningCols = ["#72efdd", "#fff0f5", "#ff9ebb", "#fff0f5", "#72efdd", "#fff0f5", "#ff9ebb"];
+      for (let i = 0; i < awningCols.length; i++) {
+        ctx.fillStyle = awningCols[i];
+        ctx.fillRect(sx - 42 + i * 12, groundY - 114, 12, 16);
+      }
+      ctx.strokeStyle = "#2b1c36";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx - 42, groundY - 114, 84, 16);
+
+      // Wooden counter body
+      ctx.fillStyle = "#5c392a";
+      ctx.fillRect(sx - 38, groundY - 48, 76, 48);
+      ctx.fillStyle = "#8b5a42";
+      ctx.fillRect(sx - 35, groundY - 45, 70, 42);
+      ctx.fillStyle = "#a97255";
+      ctx.fillRect(sx - 40, groundY - 52, 80, 7);
+
+      // Cute sign plaque on counter front
+      ctx.fillStyle = "#2d1b3d";
+      ctx.fillRect(sx - 28, groundY - 36, 56, 22);
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx - 28, groundY - 36, 56, 22);
+      ctx.fillStyle = "#ffe5ec";
+      ctx.font = '700 8px "Press Start 2P", monospace';
+      ctx.textAlign = "center";
+      ctx.fillText("TREATS", sx, groundY - 22);
+
+      // Two cute treat jars sitting on the counter (left: Fish jar, right: Bone jar)
+      // Fish jar
+      ctx.fillStyle = "rgba(180, 240, 255, 0.72)";
+      ctx.fillRect(sx - 24, groundY - 68, 16, 16);
+      ctx.fillStyle = "#c98a5b";
+      ctx.fillRect(sx - 22, groundY - 72, 12, 4);
+      ctx.fillStyle = "#48bfe3";
+      ctx.fillRect(sx - 21, groundY - 62, 10, 5);
+      // Bone jar
+      ctx.fillStyle = "rgba(255, 244, 214, 0.78)";
+      ctx.fillRect(sx + 8, groundY - 68, 16, 16);
+      ctx.fillStyle = "#c98a5b";
+      ctx.fillRect(sx + 10, groundY - 72, 12, 4);
+      ctx.fillStyle = "#fff8e8";
+      ctx.fillRect(sx + 11, groundY - 61, 10, 4);
+
+      if (isHighlighted) {
+        const bob = Math.sin(time * 4.5) * 3;
+        const label = "🐟🦴 Pet Treats (E)";
+        ctx.font = '700 12px "Pixelify Sans", sans-serif';
+        const tw = ctx.measureText(label).width;
+        const bw = Math.max(132, tw + 22);
+        const bh = 26;
+        const bx = Math.round(sx - bw / 2);
+        const by = Math.round(groundY - 148 + bob);
+        ctx.fillStyle = "rgba(31, 20, 44, 0.94)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = "#72efdd";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.fillStyle = "#e0fbfc";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, sx, by + bh / 2 + 1);
+      }
+      ctx.restore();
     }
 
     /** Draw Retro Pixel Arcade Cabinet along the trail (x=2000) */
@@ -428,6 +623,36 @@ window.PixelWorld = window.PixelWorld || {};
             this._drawPixelTennisBall(ctx, bx, by, this.ball.angle || 0);
           }
         }
+      }
+
+      // Active tossed pet treats (crisp pixel fish & bones!)
+      for (let i = 0; i < this.treats.length; i++) {
+        const tr = this.treats[i];
+        const tx = Math.round(tr.x - cameraX);
+        const ty = Math.round(tr.y);
+        if (tx < -20 || tx > viewW + 20) continue;
+
+        ctx.save();
+        if (tr.kind === "fish") {
+          // Cute pixel fish treat
+          ctx.fillStyle = "#1d2d44";
+          ctx.fillRect(tx - 6, ty - 4, 12, 8);
+          ctx.fillStyle = "#64dfdf";
+          ctx.fillRect(tx - 4, ty - 3, 8, 6);
+          ctx.fillStyle = "#48bfe3";
+          ctx.fillRect(tx - 7, ty - 3, 3, 6);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(tx + 2, ty - 2, 2, 2);
+        } else {
+          // Cute pixel bone treat
+          ctx.fillStyle = "#3a2520";
+          ctx.fillRect(tx - 7, ty - 4, 14, 8);
+          ctx.fillStyle = "#fff8e8";
+          ctx.fillRect(tx - 5, ty - 2, 10, 4);
+          ctx.fillRect(tx - 6, ty - 3, 3, 6);
+          ctx.fillRect(tx + 3, ty - 3, 3, 6);
+        }
+        ctx.restore();
       }
     }
 
