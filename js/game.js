@@ -62,6 +62,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.obtainAnimActive = false;
       this.introCutscene = null; // { timer, stage, boyStartX, boyTargetX }
       this.introCutsceneStaging = false;
+      this._wasCarrying = false;
       this.elExplosionSubtitle = document.getElementById("explosion-subtitle");
 
       // Subsystems
@@ -83,7 +84,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.skyMagic = SkyMagicSystem ? new SkyMagicSystem(this.audio, this.particles, this.content, savedWeather) : null;
       this.activities = WorldActivities ? new WorldActivities(this.content, this.audio, this.particles) : null;
       this.sections = new SectionManager(this.content);
-      this.cutscene = SurpriseCutscene ? new SurpriseCutscene(this.audio, this.sprites, this.world) : null;
+      this.cutscene = SurpriseCutscene ? new SurpriseCutscene(this.audio, this.sprites, this.world, this.notifier) : null;
       this.bench = new ParkBench(CONFIG.BENCH_X);
       this.swing = FairySwing ? new FairySwing(CONFIG.SWING_X) : null;
       this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
@@ -142,27 +143,31 @@ window.PixelWorld = window.PixelWorld || {};
         onGetDown: () => {
           if (this.couple.dismountCarry()) {
             this.ui.showBanner(this.content.coupleMessages?.carryEnd || "Safe landing! ♥", 2000);
+            this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped off the piggyback ride ♥`, { key: "carry-end" });
           }
         },
         onSitBench: () => {
           if (!this.ui.modalOpen && !this.ui.introVisible) {
             this.audio.unlock();
             this.couple.sitCharacterOnBench(this.couple.getActiveCharacter(), this.bench);
-            this.notifier?.notify("interaction", `${this.content.herName || "Iza"} sat on the Cozy Park Bench 🪑`, { key: "bench", cooldownMs: 60000 });
+            this.notifier?.notify("interaction", `${this.content.herName || "Iza"} sat on the Cozy Park Bench 🪑`, { key: "bench-sit" });
           }
         },
         onCallPartnerBench: () => {
           this.audio.unlock();
           this.couple.callPartnerToBench(this.bench);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} called ${this.couple.getPartnerCharacter().name} to sit on the bench ♥`, { key: "bench-call" });
         },
         onBenchChat: () => {
           this.audio.unlock();
           this.audio.playOpen();
           this.couple.triggerBenchChat();
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} chatted on the Cozy Park Bench 💬♥`, { key: "bench-chat" });
         },
         onStandUp: () => {
           this.audio.unlock();
           this.couple.standUpFromBench(this.couple.getActiveCharacter(), true);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} stood up from the bench 🪑`, { key: "bench-stand" });
         },
         onTakoyaki: () => this._handleTakoyakiInteract(),
         onTakeCetirizine: () => this._handleTakeCetirizine(),
@@ -170,14 +175,17 @@ window.PixelWorld = window.PixelWorld || {};
         onSwingPush: () => {
           this.audio.unlock();
           this.couple.pushSwing(this.swing);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} pushed the Fairy-Light Swing higher! 🌿✨`, { key: "swing-push" });
         },
         onSwingCallPartner: () => {
           this.audio.unlock();
           this.couple.callPartnerToSwing(this.swing);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} called ${this.couple.getPartnerCharacter().name} to swing together! 🌿♥`, { key: "swing-call" });
         },
         onSwingHopOff: () => {
           this.audio.unlock();
           this.couple.dismountSwing(this.couple.getActiveCharacter(), this.couple.isBothSwinging());
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped off the Fairy-Light Swing 🌿`, { key: "swing-off" });
         },
         onSnapPhoto: () => this._handleSnapPhoto(),
         onSwitchChar: () => this._handleSwitchChar(),
@@ -338,12 +346,14 @@ window.PixelWorld = window.PixelWorld || {};
         const sy = (e.clientY - rect.top) / (this.zoom || 1);
         if (this.skyMagic && this.skyMagic.tryWishOnStar(sx, sy, this.cameraX)) {
           this.audio.unlock();
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} wished on a Shooting Star! 🌠✨`, { key: "wish-star" });
           return;
         }
         if (this.cat.hitTest(sx, sy, this.cameraX)) {
           this.audio.unlock();
           if (this.cat.pet()) {
             this.couple.reactToCat(this.cat);
+            this.notifier?.notify("interaction", `${this.content.herName || "Iza"} petted ${this.cat.name || "Cloud"} 🐱♥`, { key: "pet-cloud" });
           }
           return;
         }
@@ -353,6 +363,7 @@ window.PixelWorld = window.PixelWorld || {};
             this.audio.unlock();
             if (dog.pet()) {
               this.couple.reactToDog(dog);
+              this.notifier?.notify("interaction", `${this.content.herName || "Iza"} petted ${dog.name || "dog"} 🐶♥`, { key: `pet-${dog.id}` });
             }
             return;
           }
@@ -449,6 +460,12 @@ window.PixelWorld = window.PixelWorld || {};
       } else if (result === "eat") {
         if (this.couple.startEatingTakoyaki(active)) {
           this.input.resetAll();
+          const who = active.name || (active.id === "girl" ? "Iza" : "Sean");
+          this.notifier?.notify(
+            "interaction",
+            `${who} ate Takoyaki! ${active.id === "boy" ? "(uh-oh, squid allergy! 🐙🤧)" : "(yum! 🐙♥)"}`,
+            { key: `eat-tako-${active.id}` }
+          );
         }
       }
     }
@@ -458,6 +475,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.unlock();
       if (this.couple.startTakeCetirizine()) {
         this.input.resetAll();
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} cured ${this.content.hisName || "Sean"} with Cetirizine! 💊♥`, { key: "cetirizine" });
       }
     }
 
@@ -481,6 +499,7 @@ window.PixelWorld = window.PixelWorld || {};
         const label = isIza ? (this.content.herName || "Iza") : (this.content.hisName || "Sean");
         this.ui.showBanner(`Now controlling ${label}! ♥`, 1800);
         this.audio.playOpen();
+        this.notifier?.notify("interaction", `Switched character to **${label}** 🔄`, { key: `switch-${switched}` });
       } else {
         this.ui.showBanner("Finish the current moment first! ♥", 1600);
       }
@@ -506,8 +525,10 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.scissorsEquipped) {
         this.particles.spawnSparkles(active.x, active.top + 36, 10, "#ffd166");
         this.ui.showBanner("✂️ Magic Scissors equipped! Go open the Magic Box ♥", 2800);
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} equipped the Magic Scissors ✂️✨`, { key: "scissors-equip" });
       } else {
         this.ui.showBanner("Magic Scissors unequipped.", 1800);
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} unequipped the Magic Scissors ✂️`, { key: "scissors-unequip" });
       }
     }
 
@@ -519,6 +540,7 @@ window.PixelWorld = window.PixelWorld || {};
       } catch (_) {}
       this.audio.playOpen();
       this.ui.showBanner(`Sky changed to ${theme.label}`, 1600);
+      this.notifier?.notify("interaction", `Changed time of day to **${theme.label}**`, { key: `time-${theme.id}` });
     }
 
     _handleCycleWeather() {
@@ -532,6 +554,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.playOpen();
       const tip = meta.id === "stars" ? " — tap any shooting star to wish!" : "";
       this.ui.showBanner(`Weather: ${meta.label}${tip}`, 2200);
+      this.notifier?.notify("interaction", `Changed weather to **${meta.label}**`, { key: `weather-${meta.id}` });
     }
 
     _handleToggleFollow() {
@@ -544,6 +567,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.ui.showBanner(
         enabled ? `🤝 ${partner} is now walking together with you! ♥` : `Solo stroll mode — ${partner} will wait here.`,
         2100
+      );
+      this.notifier?.notify(
+        "interaction",
+        enabled ? `Turned **Together Mode ON** (holding hands! 🤝♥)` : `Turned **Together Mode OFF**`,
+        { key: `follow-${enabled}` }
       );
     }
 
@@ -559,6 +587,7 @@ window.PixelWorld = window.PixelWorld || {};
       }
       this.audio.unlock();
       const active = this.couple.getActiveCharacter();
+      this.notifier?.notify("interaction", `${active.name || "Iza"} tossed the ball to play fetch with Chope & Panda 🎾🐶`, { key: "ball-toss" });
       this.couple.startThrowBall(active, () => {
         this.activities.tossBall(active, this.dogs, (thrower, dog) => {
           this.couple.celebrateFetchReturn(thrower, dog);
@@ -581,7 +610,11 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.unlock();
       const active = this.couple.getActiveCharacter();
       this.activities.tossTreat(targetId, active, this.cat, this.dogs);
-      this.notifier?.notify("interaction", `${this.content.herName || "Iza"} fed the pets at the Pet Treat Stand 🐾`, { key: "treat-stand", cooldownMs: 45000 });
+      const petLabel =
+        targetId === "cloud" ? "Cloud 🐱" :
+        targetId === "chope" ? "Chope 🐶" :
+        targetId === "panda" ? "Panda 🐶" : "the pets 🐾";
+      this.notifier?.notify("interaction", `${this.content.herName || "Iza"} fed ${petLabel} at the Pet Treat Stand`, { key: `treat-${targetId}` });
     }
 
     _handleSwingInteract() {
@@ -598,9 +631,10 @@ window.PixelWorld = window.PixelWorld || {};
       this.audio.unlock();
       if (this.couple.isActiveSwinging()) {
         this.couple.pushSwing(this.swing);
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} pushed the Fairy-Light Swing higher! 🌿✨`, { key: "swing-push" });
       } else {
         this.couple.mountSwing(this.couple.getActiveCharacter(), this.swing);
-        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped onto the Fairy-Light Swing 🌿`, { key: "swing", cooldownMs: 60000 });
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped onto the Fairy-Light Swing 🌿`, { key: "swing-mount" });
       }
     }
 
@@ -653,6 +687,7 @@ window.PixelWorld = window.PixelWorld || {};
             ? "🔍 Wide Scenic View"
             : "🔍 Default View (100%)";
       this.ui.showBanner(bannerMsg, 1800);
+      this.notifier?.notify("interaction", `Changed camera zoom to **${bannerMsg}**`, { key: `zoom-${this.zoomMode}` });
     }
 
     _openArcade(gameType = "catch") {
@@ -696,6 +731,7 @@ window.PixelWorld = window.PixelWorld || {};
             "Only Iza can open this",
             "#ffd166"
           );
+          this.notifier?.notify("interaction", `Tried to open Magic Box as ${this.content.hisName || "Sean"} 🎁`, { key: "magicbox-sean" });
           return;
         }
         if (!this.scissorsEquipped) {
@@ -709,6 +745,7 @@ window.PixelWorld = window.PixelWorld || {};
           if (this.hasMagicScissors) {
             this.ui.pulseScissorsSlot();
           }
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} checked the Magic Box (needs Magic Scissors equipped ✂️)`, { key: "magicbox-locked" });
           return;
         }
         this._startSurpriseBoxOpening(section);
@@ -918,6 +955,13 @@ window.PixelWorld = window.PixelWorld || {};
         !skipped
       );
       this.ui.showBanner("Walk right to explore, or jump onto his back for a piggyback ride! ♥", 4200);
+      this.notifier?.notify(
+        "interaction",
+        skipped
+          ? `${this.content.herName || "Iza"} skipped the intro welcome cutscene ⏭`
+          : `${this.content.herName || "Iza"} finished watching Sean's intro welcome & clicked Explore! ✨♥`,
+        { key: "intro-cutscene-end" }
+      );
     }
 
     _finishSurpriseCutscene() {
@@ -954,6 +998,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.ui.updateTulipVisibility(isIza);
       this.particles.spawnHearts(boxX, this.groundY - 120, 12, false);
       this.ui.showBanner("♥ Our Magic Box has been opened ♥", 4200);
+      this.notifier?.notify("milestone", `${this.content.herName || "Iza"} finished the fireworks cutscene and returned to the world ♥`, { key: "cutscene-return" });
     }
 
     _clampCamera() {
@@ -1272,6 +1317,7 @@ window.PixelWorld = window.PixelWorld || {};
       if (this.input.mutePressed) {
         const muted = this.audio.toggleMute();
         this.ui.updateMuteButton(muted);
+        this.notifier?.notify("interaction", muted ? "Muted music 🔇" : "Unmuted music 🎵", { key: `mute-${muted}` });
       }
       if (this.input.switchPressed && !this.ui.modalOpen && !this.ui.introVisible && !this.obtainAnimActive) {
         this._handleSwitchChar();
@@ -1341,15 +1387,18 @@ window.PixelWorld = window.PixelWorld || {};
           // Let character finish eating or taking Cetirizine
         } else if (this.couple.isActiveSwinging()) {
           this.couple.pushSwing(this.swing);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} pushed the Fairy-Light Swing higher! 🌿✨`, { key: "swing-push" });
           this.input.endFrame();
           return;
         } else if (this.couple.isBothSitting()) {
           this.audio.playOpen();
           this.couple.triggerBenchChat();
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} chatted on the Cozy Park Bench 💬♥`, { key: "bench-chat" });
           this.input.endFrame();
           return;
         } else if (this.couple.isActiveSitting()) {
           this.couple.standUpFromBench(activeBefore, true);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} stood up from the bench 🪑`, { key: "bench-stand" });
           this.input.endFrame();
           return;
         } else if (nearSection) {
@@ -1374,14 +1423,17 @@ window.PixelWorld = window.PixelWorld || {};
           return;
         } else if (nearLanternPier) {
           this.skyMagic?.interactLanternPier(this.groundY);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} released floating Sky Lanterns at Lantern Pier! 🏮✨`, { key: "lantern-pier" });
           this.input.endFrame();
           return;
         } else if (nearSwing) {
           this.couple.mountSwing(activeBefore, this.swing);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped onto the Fairy-Light Swing 🌿`, { key: "swing-mount" });
           this.input.endFrame();
           return;
         } else if (nearBench) {
           this.couple.sitCharacterOnBench(activeBefore, this.bench);
+          this.notifier?.notify("interaction", `${this.content.herName || "Iza"} sat on the Cozy Park Bench 🪑`, { key: "bench-sit" });
           this.input.endFrame();
           return;
         } else if (this.couple.isInCoupleProximity()) {
@@ -1396,10 +1448,23 @@ window.PixelWorld = window.PixelWorld || {};
 
       // Update characters, takoyaki stall, sky magic, collectibles & pets
       this.couple.update(dt, this.input, lockedByUI, this.bench, this.swing);
+      const nowCarrying = this.couple.isCarrying();
+      if (nowCarrying && !this._wasCarrying) {
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped onto ${this.content.hisName || "Sean"}'s back for a piggyback ride! 🥰`, { key: "carry-start" });
+      } else if (!nowCarrying && this._wasCarrying) {
+        this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped off the piggyback ride ♥`, { key: "carry-end" });
+      }
+      this._wasCarrying = nowCarrying;
+
       this.takoyaki.update(dt, this.groundY);
       this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
       this.activities?.update(dt, this.groundY, this.couple, this.dogs, {
-        onTulipUpdate: (prog) => this.ui.updateTulipCounter(prog.found, prog.total),
+        onTulipUpdate: (prog) => {
+          this.ui.updateTulipCounter(prog.found, prog.total);
+          if (prog.found > 0 && prog.found < prog.total) {
+            this.notifier?.notify("interaction", `${this.content.herName || "Iza"} found a hidden tulip! (**${prog.found}/${prog.total}** 🌷)`, { key: `tulip-${prog.found}` });
+          }
+        },
         onAllTulipsFound: (wx, gy) => {
           this.hasMagicScissors = true;
           this.scissorsEquipped = false;

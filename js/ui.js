@@ -389,7 +389,10 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _bindEvents() {
-      this.elBtnIntroOkay?.addEventListener("click", () => this._proceedFromIntroGate());
+      this.elBtnIntroOkay?.addEventListener("click", () => {
+        this.callbacks.onNotify?.("quiz_step", `${this.content.herName || "Iza"} tapped "Okay ♥" to start the 3 questions`, { key: "intro-gate-okay" });
+        this._proceedFromIntroGate();
+      });
       this.elBtnIntroSkip?.addEventListener("click", () => this.callbacks.onIntroCutsceneEnd?.(true));
       this.elBtnIntroExplore?.addEventListener("click", () => this.callbacks.onIntroCutsceneEnd?.(false));
       this.elQuizForm?.addEventListener("submit", (e) => this._handleQuizSubmit(e));
@@ -426,6 +429,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elBtnMute?.addEventListener("click", () => {
         const muted = this.audio.toggleMute();
         this.updateMuteButton(muted);
+        this.callbacks.onNotify?.("interaction", muted ? "Muted music 🔇" : "Unmuted music 🎵", { key: `mute-${muted}` });
       });
 
       this.elBtnCloseModal?.addEventListener("click", () => this.closeModal());
@@ -461,6 +465,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.elYtMiniStop?.addEventListener("click", () => {
         this.audio.playOpen?.();
         this.stopBackgroundYouTube();
+        this.callbacks.onNotify?.("interaction", `${this.content.herName || "Iza"} closed the YouTube music player 🎵`, { key: "yt-stop" });
       });
 
       this._bindYtMiniDrag();
@@ -1288,6 +1293,7 @@ window.PixelWorld = window.PixelWorld || {};
           a.click();
           a.remove();
           this.audio.playHeart?.();
+          this.callbacks.onNotify?.("interaction", `${this.content.herName || "Iza"} downloaded a Polaroid photo (${zoneName})! 📸💾`, { key: "polaroid-download" });
           if (tipEl) {
             tipEl.textContent = "Saved to your downloads! ♥";
             tipEl.classList.remove("hidden");
@@ -1483,6 +1489,7 @@ window.PixelWorld = window.PixelWorld || {};
                     } catch (_) {}
                   }
                   this.audio.playSurprise?.();
+                  this.callbacks.onNotify?.("interaction", `${this.content.herName || "Iza"} won Couple Memory Match in **${moves} moves**! 🃏🎉`, { key: "memory-win" });
                   if (winEl) {
                     winEl.textContent = `🎉 You matched all 6 pairs in ${moves} moves!! ♥🎆`;
                     winEl.classList.remove("hidden");

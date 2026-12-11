@@ -192,10 +192,11 @@ window.PixelWorld = window.PixelWorld || {};
   ];
 
   class SurpriseCutscene {
-    constructor(audio, sprites, world) {
+    constructor(audio, sprites, world, notifier) {
       this.audio = audio;
       this.sprites = sprites;
       this.world = world || null;
+      this.notifier = notifier || null;
 
       this.overlay = document.getElementById("cutscene-overlay");
       this.canvas = document.getElementById("cutscene-canvas");
@@ -509,6 +510,7 @@ window.PixelWorld = window.PixelWorld || {};
         link.click();
         link.remove();
       } catch (_) {}
+      this.notifier?.notify("milestone", `${her} downloaded the fireworks Polaroid keepsake! 📸🎆`, { key: "cutscene-save-moment" });
 
       if (this.elBtnSnap) {
         this.elBtnSnap.textContent = "✓ Saved! ♥";

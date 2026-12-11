@@ -16,6 +16,7 @@ window.PixelWorld = window.PixelWorld || {};
   const SESSION_PREFIX = "pixelLoveWorld_notify_";
   const VISIT_COUNT_KEY = "pixelLoveWorld_visitCount";
   const LAST_ACTIVE_KEY = "pixelLoveWorld_lastActiveTs";
+  const DEVICE_ID_KEY = "pixelLoveWorld_deviceId";
   const VISIT_WINDOW_MS = 30 * 60 * 1000; // 30 minutes of inactivity counts as a new visit!
 
   function formatOrdinal(n) {
@@ -45,7 +46,36 @@ window.PixelWorld = window.PixelWorld || {};
       this._draining = false;
       this._lastSendTs = 0;
       this.visitCount = this._readVisitCount();
+      this.deviceId = this._getOrCreateDeviceId();
       this._bindReturnListener();
+    }
+
+    _getOrCreateDeviceId() {
+      try {
+        const existing = window.localStorage.getItem(DEVICE_ID_KEY);
+        if (existing && /^DEV-[A-Z0-9]{4,8}$/.test(existing)) {
+          return existing;
+        }
+      } catch (_) {}
+
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      try {
+        const buf = new Uint8Array(4);
+        window.crypto.getRandomValues(buf);
+        for (let i = 0; i < 4; i++) {
+          code += chars[buf[i] % chars.length];
+        }
+      } catch (_) {
+        for (let i = 0; i < 4; i++) {
+          code += chars[Math.floor(Math.random() * chars.length)];
+        }
+      }
+      const id = `DEV-${code}`;
+      try {
+        window.localStorage.setItem(DEVICE_ID_KEY, id);
+      } catch (_) {}
+      return id;
     }
 
     _readLastActiveTs() {
@@ -140,8 +170,20 @@ window.PixelWorld = window.PixelWorld || {};
       return true;
     }
 
+    _getBrowserName(ua) {
+      if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) return "Messenger";
+      if (/Instagram/i.test(ua)) return "Instagram";
+      if (/EdgA?|EdgiOS/i.test(ua)) return "Edge";
+      if (/OPR|Opera/i.test(ua)) return "Opera";
+      if (/FxiOS|Firefox/i.test(ua)) return "Firefox";
+      if (/CriOS|Chrome/i.test(ua)) return "Chrome";
+      if (/Safari/i.test(ua)) return "Safari";
+      return "Browser";
+    }
+
     _getDeviceLabel() {
       const ua = navigator.userAgent || "";
+      const browser = this._getBrowserName(ua);
       const orient = window.innerWidth >= window.innerHeight ? "Landscape" : "Portrait";
       const minSide = Math.min(window.innerWidth || 0, window.innerHeight || 0);
       const hasCoarse = Boolean(
@@ -149,16 +191,27 @@ window.PixelWorld = window.PixelWorld || {};
       );
       const isIPad =
         /iPad/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      const isIPhone = /iPhone|iPod/i.test(ua);
+      const isAndroid = /Android/i.test(ua);
       const isAndroidTablet =
-        (/Android/i.test(ua) && !/Mobile/i.test(ua)) ||
+        (isAndroid && !/Mobile/i.test(ua)) ||
         /Tablet|PlayBook|Silk/i.test(ua) ||
         (hasCoarse && minSide >= 600);
-      const isPhone = /iPhone|iPod|Android.*Mobile|Mobile/i.test(ua) || (hasCoarse && minSide < 600);
 
-      if (isIPad) return `📱 iPad (${orient})`;
-      if (isAndroidTablet) return `📱 Tablet (${orient})`;
-      if (isPhone) return `📱 Phone (${orient})`;
-      return `💻 Desktop`;
+      if (isIPad) return `📱 iPad · ${browser} (${orient})`;
+      if (isIPhone) return `📱 iPhone · ${browser} (${orient})`;
+      if (isAndroidTablet) return `📱 Android Tablet · ${browser} (${orient})`;
+      if (isAndroid) return `📱 Android · ${browser} (${orient})`;
+      if (hasCoarse && minSide < 600) return `📱 Phone · ${browser} (${orient})`;
+
+      const os = /Windows/i.test(ua)
+        ? "Windows"
+        : /Macintosh|Mac OS/i.test(ua)
+        ? "Mac"
+        : /Linux/i.test(ua)
+        ? "Linux"
+        : "Desktop";
+      return `💻 ${os} · ${browser}`;
     }
 
     _getScreenSizeLabel() {
@@ -184,7 +237,7 @@ window.PixelWorld = window.PixelWorld || {};
       } catch (_) {}
     }
 
-    /** Send a ping on a new session OR after >= 30 minutes of inactivity on this device */
+    /** Send a ping on every open (new session / >=30m increments Opens; same-session refresh logs as Page Refreshed) */
     notifyVisit() {
       const lastTs = this._readLastActiveTs();
       const timedOut = lastTs > 0 && Date.now() - lastTs >= VISIT_WINDOW_MS;
@@ -200,7 +253,6 @@ window.PixelWorld = window.PixelWorld || {};
           {
             title: "💌 Website Opened",
             key: `site-visit-${count}`,
-            once: true,
             color: 0xff7597,
           }
         );
@@ -209,30 +261,35 @@ window.PixelWorld = window.PixelWorld || {};
           this.visitCount = Math.max(1, this._readVisitCount());
         }
         this._touchLastActive();
+        this.notify(
+          "visit",
+          `${this.herName} refreshed Pixel Love World 🔄 (${formatOrdinal(this.visitCount)} visit on this device)`,
+          {
+            title: "🔄 Page Refreshed",
+            key: `site-refresh-${Date.now()}`,
+            color: 0xffb3c6,
+          }
+        );
       }
     }
 
     /**
-     * Queue a rate-limit-safe Discord webhook embed notification.
+     * Queue every action/interaction cleanly so repeated opens & post-refresh actions are ALWAYS logged.
+     * Uses a spaced FIFO queue + 429 retry so Discord rate limits never drop an event.
      * @param {string} category - "visit" | "quiz_step" | "quiz_complete" | "interaction" | "milestone"
      * @param {string} description - Human-readable message
-     * @param {Object} opts - { title, key, once, cooldownMs, color }
+     * @param {Object} opts - { title, key, color }
      */
     notify(category, description, opts = {}) {
       if (!this.enabled || !description) return;
       this._touchLastActive();
 
+      // Tiny 400ms double-click hardware bounce guard only — intentional repeats & refreshes ALWAYS record!
       const key = opts.key || `${category}:${description}`;
-      if (opts.once) {
-        if (this._onceSent.has(key) || this._hasSessionFlag(key)) return;
-        this._setSessionFlag(key);
-      } else {
-        const cd = opts.cooldownMs != null ? opts.cooldownMs : 45000;
-        const now = Date.now();
-        const prev = this._cooldowns.get(key) || 0;
-        if (now - prev < cd) return;
-        this._cooldowns.set(key, now);
-      }
+      const now = Date.now();
+      const prev = this._cooldowns.get(key) || 0;
+      if (now - prev < 400) return;
+      this._cooldowns.set(key, now);
 
       const defaultTitles = {
         visit: "💌 Website Opened",
@@ -264,6 +321,11 @@ window.PixelWorld = window.PixelWorld || {};
                 inline: true,
               },
               {
+                name: "Device ID",
+                value: `\`${this.deviceId}\``,
+                inline: true,
+              },
+              {
                 name: "Screen Size",
                 value: this._getScreenSizeLabel(),
                 inline: true,
@@ -279,21 +341,21 @@ window.PixelWorld = window.PixelWorld || {};
         ],
       };
 
-      this._queue.push(payload);
-      if (this._queue.length > 12) {
+      this._queue.push({ payload, retried: false });
+      if (this._queue.length > 40) {
         this._queue.shift(); // Keep queue bounded cleanly
       }
       this._drain();
     }
 
-    _drain() {
+    _drain(extraDelayMs = 0) {
       if (this._draining || this._queue.length === 0) return;
       this._draining = true;
 
-      const waitMs = Math.max(0, 1400 - (Date.now() - this._lastSendTs));
+      const waitMs = Math.max(extraDelayMs, 1100 - (Date.now() - this._lastSendTs));
       window.setTimeout(() => {
-        const next = this._queue.shift();
-        if (!next) {
+        const item = this._queue.shift();
+        if (!item) {
           this._draining = false;
           return;
         }
@@ -302,11 +364,29 @@ window.PixelWorld = window.PixelWorld || {};
           fetch(this.webhookUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(next),
+            body: JSON.stringify(item.payload),
             keepalive: true,
           })
-            .catch(() => {})
-            .finally(() => {
+            .then((res) => {
+              if (res && res.status === 429 && !item.retried) {
+                return res
+                  .json()
+                  .then((data) => {
+                    const retryMs = Math.min(8000, Math.ceil(((data && data.retry_after) || 1.5) * 1000) + 250);
+                    item.retried = true;
+                    this._queue.unshift(item);
+                    this._draining = false;
+                    this._drain(retryMs);
+                  })
+                  .catch(() => {
+                    this._draining = false;
+                    if (this._queue.length > 0) this._drain(2000);
+                  });
+              }
+              this._draining = false;
+              if (this._queue.length > 0) this._drain();
+            })
+            .catch(() => {
               this._draining = false;
               if (this._queue.length > 0) this._drain();
             });
