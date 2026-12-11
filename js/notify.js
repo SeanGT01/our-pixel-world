@@ -15,6 +15,8 @@ window.PixelWorld = window.PixelWorld || {};
 (function (PW) {
   const SESSION_PREFIX = "pixelLoveWorld_notify_";
   const VISIT_COUNT_KEY = "pixelLoveWorld_visitCount";
+  const LAST_ACTIVE_KEY = "pixelLoveWorld_lastActiveTs";
+  const VISIT_WINDOW_MS = 30 * 60 * 1000; // 30 minutes of inactivity counts as a new visit!
 
   function formatOrdinal(n) {
     const num = Math.max(1, Math.floor(n || 1));
@@ -43,6 +45,58 @@ window.PixelWorld = window.PixelWorld || {};
       this._draining = false;
       this._lastSendTs = 0;
       this.visitCount = this._readVisitCount();
+      this._bindReturnListener();
+    }
+
+    _readLastActiveTs() {
+      try {
+        const raw = parseInt(window.localStorage.getItem(LAST_ACTIVE_KEY) || "0", 10);
+        return Number.isFinite(raw) && raw > 0 ? raw : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    _touchLastActive() {
+      try {
+        window.localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+      } catch (_) {}
+    }
+
+    _bindReturnListener() {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          this._touchLastActive();
+          return;
+        }
+        // She brought an already-open tab back to the foreground — if >= 30 mins passed, log a return visit!
+        const lastTs = this._readLastActiveTs();
+        if (lastTs > 0 && Date.now() - lastTs >= VISIT_WINDOW_MS) {
+          const count = this._bumpVisitCount();
+          this._touchLastActive();
+          this.notify(
+            "visit",
+            `${this.herName} returned to Pixel Love World! 🌸 (${formatOrdinal(count)} time on this device)`,
+            {
+              title: "💌 Returned to Website",
+              key: `site-return-${count}`,
+              once: true,
+              color: 0xff7597,
+            }
+          );
+        } else {
+          this._touchLastActive();
+        }
+      });
+    }
+
+    _bumpVisitCount() {
+      const next = this._readVisitCount() + 1;
+      this.visitCount = next;
+      try {
+        window.localStorage.setItem(VISIT_COUNT_KEY, String(next));
+      } catch (_) {}
+      return next;
     }
 
     _readVisitCount() {
@@ -117,19 +171,32 @@ window.PixelWorld = window.PixelWorld || {};
       } catch (_) {}
     }
 
-    /** Send a one-time-per-session ping when she opens the website */
+    /** Send a ping on a new session OR after >= 30 minutes of inactivity on this device */
     notifyVisit() {
-      const count = this._incrementVisitCountOncePerSession();
-      this.notify(
-        "visit",
-        `${this.herName} just opened Pixel Love World! 🌸 (${formatOrdinal(count)} time on this device)`,
-        {
-          title: "💌 Website Opened",
-          key: "site-visit",
-          once: true,
-          color: 0xff7597,
+      const lastTs = this._readLastActiveTs();
+      const timedOut = lastTs > 0 && Date.now() - lastTs >= VISIT_WINDOW_MS;
+      const isNewSession = !this._hasSessionFlag("visit-counted");
+
+      if (isNewSession || timedOut) {
+        const count = this._bumpVisitCount();
+        this._setSessionFlag("visit-counted");
+        this._touchLastActive();
+        this.notify(
+          "visit",
+          `${this.herName} just opened Pixel Love World! 🌸 (${formatOrdinal(count)} time on this device)`,
+          {
+            title: "💌 Website Opened",
+            key: `site-visit-${count}`,
+            once: true,
+            color: 0xff7597,
+          }
+        );
+      } else {
+        if (this.visitCount < 1) {
+          this.visitCount = Math.max(1, this._readVisitCount());
         }
-      );
+        this._touchLastActive();
+      }
     }
 
     /**
@@ -140,6 +207,7 @@ window.PixelWorld = window.PixelWorld || {};
      */
     notify(category, description, opts = {}) {
       if (!this.enabled || !description) return;
+      this._touchLastActive();
 
       const key = opts.key || `${category}:${description}`;
       if (opts.once) {
