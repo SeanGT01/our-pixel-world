@@ -66,10 +66,10 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       swing: {
-        src: "assets/sprites/boy_swing.png?v=4",
-        frameWidth: 128,
+        src: "assets/sprites/boy_swing.png?v=5",
+        frameWidth: 144,
         frameHeight: 264,
-        drawWidth: SINGLE_DRAW_W,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 4,
@@ -182,10 +182,10 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       swing: {
-        src: "assets/sprites/girl_swing.png?v=4",
-        frameWidth: 128,
+        src: "assets/sprites/girl_swing.png?v=5",
+        frameWidth: 144,
         frameHeight: 264,
-        drawWidth: SINGLE_DRAW_W,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 4,
@@ -666,72 +666,38 @@ window.PixelWorld = window.PixelWorld || {};
           else if (et < 3.80) frameIdx = 2;
           else frameIdx = 3;
         } else if (anim === "swing") {
-          // Body (legs & arms) tracks swing Z depth instantaneously;
-          // Head & hair track damped spring-physics `hairFlow` for real follow-through & apex float!
+          // Seamless unified Nano Banana solo swing frames driven by 3D Z depth + spring-damper follow-through!
           const z = char.swingZ || 0;
-          let bodyIdx = 1;
-          if (z < -0.18) bodyIdx = 0;
-          else if (z <= 0.14) bodyIdx = 1;
-          else if (z <= 0.34) bodyIdx = 2;
-          else bodyIdx = 3;
-
           const hf = char.hairFlow || 0;
-          let hairIdx = 1;
-          if (hf < -0.22) hairIdx = 0;
-          else if (hf <= 0.28) hairIdx = 1;
-          else if (hf <= 0.88) hairIdx = 2;
-          else hairIdx = 3;
-
-          const headDys = [4, 0, -2, -4];
-          const baseSplit = char.id === "boy" ? 134 : 138;
-          const bodySplitSrc = baseSplit + headDys[bodyIdx];
-          const hairSplitSrc = baseSplit + headDys[hairIdx];
-          const srcToDrawY = drawH / sheet.frameHeight;
-
-          // 1. Draw lower body (torso, rope-gripping arms & kicking sneakers) from bodyIdx
-          const bodySrcH = sheet.frameHeight - bodySplitSrc;
-          const bodyDrawY = -drawH + bodySplitSrc * srcToDrawY;
-          const bodyDrawH = bodySrcH * srcToDrawY;
-          ctx.drawImage(
-            img,
-            bodyIdx * sheet.frameWidth,
-            bodySplitSrc,
-            sheet.frameWidth,
-            bodySrcH,
-            -drawW / 2,
-            bodyDrawY,
-            drawW,
-            bodyDrawH
-          );
-
-          // 2. Draw head & windswept hair from spring-driven hairIdx, locked cleanly onto the neck!
-          const neckAlignDy = (headDys[bodyIdx] - headDys[hairIdx]) * srcToDrawY;
-          const hairDrawH = hairSplitSrc * srcToDrawY;
           const flutter = char.hairFlutter || 0;
-          const breezeSwayX = Math.sin(flutter) * Math.min(1.1, Math.max(0, hf) * 0.45);
+          const drive = z * 0.68 + hf * 0.24;
+          if (drive < -0.14) frameIdx = 0;
+          else if (drive <= 0.14) frameIdx = 1;
+          else if (drive <= 0.36) frameIdx = 2;
+          else frameIdx = 3;
+
           ctx.drawImage(
             img,
-            hairIdx * sheet.frameWidth,
+            frameIdx * sheet.frameWidth,
             0,
             sheet.frameWidth,
-            hairSplitSrc,
-            -drawW / 2 + breezeSwayX,
-            -drawH + neckAlignDy,
+            sheet.frameHeight,
+            -drawW / 2,
+            -drawH,
             drawW,
-            hairDrawH
+            drawH
           );
 
-          // 3. Real-time 60 FPS fluttering stray hair wisps at Iza's bob ends / Sean's side curls
-          //    for silky continuous wind motion between discrete pixel-art hair frames!
-          if (hf > 0.22) {
-            const windMag = Math.min(1, (hf - 0.22) / 1.1);
-            const wispWave1 = Math.sin(flutter * 1.15) * 2.2 * windMag;
+          // Real-time 60 FPS fluttering stray hair wisps at Iza's bob ends / Sean's side curls
+          if (hf > 0.24) {
+            const windMag = Math.min(1, (hf - 0.24) / 1.1);
+            const wispWave1 = Math.sin(flutter * 1.15) * 2.1 * windMag;
             const wispWave2 = Math.cos(flutter * 1.45 + 0.8) * 1.8 * windMag;
             if (char.id === "girl") {
-              const tipY = -drawH + (116 + headDys[bodyIdx]) * srcToDrawY - windMag * 3.5;
-              const spread = 27 + windMag * 7.5;
+              const tipY = -drawH * 0.56 - windMag * 3.2;
+              const spread = 28 + windMag * 6.5;
               for (const side of [-1, 1]) {
-                const wx = Math.round(side * spread + side * wispWave1 * 0.5);
+                const wx = Math.round(side * spread + side * wispWave1 * 0.45);
                 const wy = Math.round(tipY + (side === -1 ? wispWave1 : wispWave2));
                 ctx.fillStyle = "#2e1417";
                 ctx.fillRect(wx - 2, wy - 1, 5, 4);
@@ -741,7 +707,7 @@ window.PixelWorld = window.PixelWorld || {};
                 ctx.fillRect(wx, wy, 1, 1);
               }
             } else {
-              const tipY = -drawH + (64 + headDys[bodyIdx]) * srcToDrawY - windMag * 2.2;
+              const tipY = -drawH * 0.72 - windMag * 2.2;
               const spread = 24 + windMag * 3.5;
               for (const side of [-1, 1]) {
                 const wx = Math.round(side * spread + side * wispWave1 * 0.4);
@@ -753,7 +719,7 @@ window.PixelWorld = window.PixelWorld || {};
               }
             }
           }
-          frameIdx = -1; // Already rendered cleanly in two depth-synced layers
+          frameIdx = -1; // Already drawn above
         } else if (anim === "sit") {
           const st = char.sitTime || 0;
           if (st < 0.22) {

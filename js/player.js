@@ -1082,7 +1082,7 @@ window.PixelWorld = window.PixelWorld || {};
         active.vy = 0;
         // Pressing Jump or moving Left/Right smoothly hops off the bench
         if (!lockedByUI && (input.jumpPressed || moveDir !== 0)) {
-          this.standUpFromBench(active, false);
+          this.standUpFromBench(active, this.isBothSitting() && this.followMode);
         }
       } else if (active.state === STATES.SWINGING && swing) {
         active.sitTime += dt;
@@ -1135,7 +1135,42 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Partner handling (medicine, eating, seated, walking over to sit on bench, or idle)
+      // Together mode auto-sync: if one character is on the bench/swing and Together is ON,
+      // the partner automatically hops off any other spot and walks over to join them!
+      if (
+        this.followMode &&
+        partner.state !== STATES.MEDICINE &&
+        partner.state !== STATES.EATING
+      ) {
+        if (active.state === STATES.SITTING && bench) {
+          this.partnerWalkToSwing = false;
+          if (partner.state === STATES.SWINGING) {
+            this.dismountSwing(partner, false);
+          } else if (partner.state !== STATES.SITTING && !this.partnerWalkToBench) {
+            this.partnerWalkToBench = true;
+            this.benchTargetX = bench.getSeatX(partner.id, true);
+          }
+        } else if (active.state === STATES.SWINGING && swing) {
+          this.partnerWalkToBench = false;
+          if (partner.state === STATES.SITTING) {
+            this.standUpFromBench(partner, false);
+          } else if (partner.state !== STATES.SWINGING && !this.partnerWalkToSwing) {
+            this.partnerWalkToSwing = true;
+            this.swingTargetX = swing.worldX + (partner.id === "boy" ? -26 : 26);
+          }
+        } else {
+          // Active character is walking/standing free -> partner hops off bench or swing to join!
+          this.partnerWalkToBench = false;
+          this.partnerWalkToSwing = false;
+          if (partner.state === STATES.SITTING) {
+            this.standUpFromBench(partner, false);
+          } else if (partner.state === STATES.SWINGING) {
+            this.dismountSwing(partner, false);
+          }
+        }
+      }
+
+      // Partner handling (medicine, eating, seated, walking over to sit on bench/swing, or idle)
       if (partner.state === STATES.MEDICINE) {
         this._updateMedicineChar(partner, dt);
       } else if (partner.state === STATES.EATING) {
