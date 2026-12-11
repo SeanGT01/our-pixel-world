@@ -59,11 +59,13 @@ window.PixelWorld = window.PixelWorld || {};
       this.zzzTimer = 0;
       this.petCooldown = 0;
 
-      // Preload all 5 cat animation strips
+      // Preload & pre-decode all 5 cat animation strips silently during intro
       this.strips = {};
       for (const [key, spec] of Object.entries(CAT_STRIPS)) {
         const img = new Image();
+        img.decoding = "async";
         img.src = spec.src;
+        if (typeof img.decode === "function") img.decode().catch(() => {});
         this.strips[key] = { ...spec, img };
       }
     }

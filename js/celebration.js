@@ -75,6 +75,36 @@ window.PixelWorld = window.PixelWorld || {};
       this.running = false;
       this.particles = [];
       this.rafId = null;
+      this._stampCache = new Map();
+    }
+
+    /** Pre-render each particle type/color onto a tiny offscreen canvas stamp once for locked 60 FPS */
+    _getStamp(kind, color, highlight) {
+      const key = `${kind}|${color}|${highlight || ""}`;
+      const cached = this._stampCache.get(key);
+      if (cached) return cached;
+
+      const stampSize = 48;
+      const off = document.createElement("canvas");
+      off.width = stampSize;
+      off.height = stampSize;
+      const octx = off.getContext("2d");
+      octx.imageSmoothingEnabled = false;
+      octx.translate(stampSize / 2, stampSize / 2);
+
+      const baseSize = 30;
+      if (kind === "tulip") {
+        drawTulip(octx, baseSize, color, highlight);
+      } else if (kind === "blossom") {
+        drawBlossom(octx, baseSize, color, "#ffd166");
+      } else if (kind === "heart") {
+        drawHeart(octx, baseSize, color);
+      } else {
+        drawSparkle(octx, baseSize, color);
+      }
+
+      this._stampCache.set(key, off);
+      return off;
     }
 
     /**
@@ -91,7 +121,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.running = true;
       this.canvas.classList.remove("hidden");
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const viewW = window.innerWidth;
       const viewH = window.innerHeight;
       this.canvas.width = Math.floor(viewW * dpr);
@@ -112,7 +142,7 @@ window.PixelWorld = window.PixelWorld || {};
       ];
       const blossomColors = ["#ffc8dd", "#ffafcc", "#ffd6a5", "#fff1f5", "#e0aaff"];
 
-      // Spawn 6 lush concentric 360-degree radial waves (~440 particles, ~4.6x density) to blanket the full screen
+      // Spawn 6 lush concentric 360-degree radial waves (~440 particles, ~4.6x density) using fast cached stamps
       this.particles = [];
       const waves = [
         { count: 95, delay: 0.0, speedMin: 0.78, speedMax: 1.08, sizeMin: 20, sizeMax: 34 },
@@ -125,7 +155,6 @@ window.PixelWorld = window.PixelWorld || {};
 
       waves.forEach((wave, wIdx) => {
         for (let i = 0; i < wave.count; i++) {
-          // Even circular angular spacing + natural jitter so flowers & hearts fill the whole screen smoothly
           const baseAngle = (i / wave.count) * Math.PI * 2 + wIdx * 0.21;
           const angle = baseAngle + (Math.random() - 0.5) * 0.22;
           const speedFactor = wave.speedMin + Math.random() * (wave.speedMax - wave.speedMin);
@@ -139,25 +168,27 @@ window.PixelWorld = window.PixelWorld || {};
           else kind = "sparkle";
 
           const tulipPair = tulipColors[Math.floor(Math.random() * tulipColors.length)];
+          const color =
+            kind === "heart"
+              ? heartColors[Math.floor(Math.random() * heartColors.length)]
+              : kind === "tulip"
+              ? tulipPair[0]
+              : kind === "blossom"
+              ? blossomColors[Math.floor(Math.random() * blossomColors.length)]
+              : "#ffd166";
+          const highlight = kind === "tulip" ? tulipPair[1] : "";
+          const size = wave.sizeMin + Math.random() * (wave.sizeMax - wave.sizeMin);
+
           this.particles.push({
-            kind,
+            stamp: this._getStamp(kind, color, highlight),
             angle,
             distTarget,
             delay: wave.delay + Math.random() * 0.1,
             duration: 1.85 + Math.random() * 0.55,
-            size: wave.sizeMin + Math.random() * (wave.sizeMax - wave.sizeMin),
+            drawSize: (size / 30) * 48,
             rot: (Math.random() - 0.5) * 0.6,
             rotSpeed: (Math.random() - 0.5) * 3.4,
             swirl: (Math.random() - 0.5) * 0.24,
-            color:
-              kind === "heart"
-                ? heartColors[Math.floor(Math.random() * heartColors.length)]
-                : kind === "tulip"
-                ? tulipPair[0]
-                : kind === "blossom"
-                ? blossomColors[Math.floor(Math.random() * blossomColors.length)]
-                : "#ffd166",
-            highlight: tulipPair[1],
           });
         }
       });
@@ -196,7 +227,6 @@ window.PixelWorld = window.PixelWorld || {};
           if (localT <= 0 || localT >= p.duration) continue;
 
           const u = localT / p.duration; // 0 -> 1
-          // Smooth cubic ease-out radially from center across full screen
           const eased = 1 - Math.pow(1 - u, 2.6);
           const dist = eased * p.distTarget;
           const curAngle = p.angle + p.swirl * eased;
@@ -204,27 +234,17 @@ window.PixelWorld = window.PixelWorld || {};
           const x = cx + Math.cos(curAngle) * dist;
           const y = cy + Math.sin(curAngle) * dist;
 
-          // Gentle pop-in scale, then gradual smooth fade out in second half
           const popScale = u < 0.12 ? u / 0.12 : 1;
           const alpha = u < 0.12 ? u / 0.12 : u > 0.52 ? Math.max(0, 1 - (u - 0.52) / 0.48) : 1;
           const rot = p.rot + p.rotSpeed * localT;
+          const drawS = p.drawSize * popScale;
+          const half = drawS * 0.5;
 
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.translate(x, y);
           ctx.rotate(rot);
-          ctx.scale(popScale, popScale);
-
-          if (p.kind === "tulip") {
-            drawTulip(ctx, p.size, p.color, p.highlight);
-          } else if (p.kind === "blossom") {
-            drawBlossom(ctx, p.size, p.color, "#ffd166");
-          } else if (p.kind === "heart") {
-            drawHeart(ctx, p.size, p.color);
-          } else {
-            drawSparkle(ctx, p.size, p.color);
-          }
-
+          ctx.drawImage(p.stamp, -half, -half, drawS, drawS);
           ctx.restore();
         }
 

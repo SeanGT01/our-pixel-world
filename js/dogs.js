@@ -93,7 +93,9 @@ window.PixelWorld = window.PixelWorld || {};
       this.strips = {};
       for (const [key, spec] of Object.entries(manifest)) {
         const img = new Image();
+        img.decoding = "async";
         img.src = spec.src;
+        if (typeof img.decode === "function") img.decode().catch(() => {});
         this.strips[key] = { ...spec, img };
       }
     }

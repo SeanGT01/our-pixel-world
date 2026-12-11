@@ -30,9 +30,13 @@ window.PixelWorld = window.PixelWorld || {};
       this.drawH = 216;
 
       this.img = new Image();
+      this.img.decoding = "async";
       this.img.src = "assets/sprites/takoyaki_stall.png?v=1";
+      if (typeof this.img.decode === "function") this.img.decode().catch(() => {});
       this.blinkImg = new Image();
+      this.blinkImg.decoding = "async";
       this.blinkImg.src = "assets/sprites/takoyaki_stall_blink.png?v=1";
+      if (typeof this.blinkImg.decode === "function") this.blinkImg.decode().catch(() => {});
 
       this.state = "idle"; // "idle" | "cooking" | "ready"
       this.cookTimer = 0;

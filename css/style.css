@@ -802,6 +802,10 @@ body.force-touch #controls-hint {
   display: none;
 }
 
+#intro-overlay.fading-card {
+  pointer-events: none;
+}
+
 /* ---- Pause Overlay ---- */
 #pause-overlay {
   position: absolute;

@@ -321,23 +321,32 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.elIntro?.classList.add("celebrating");
 
+      let worldEntered = false;
+      const enterWorldNow = () => {
+        if (worldEntered) return;
+        worldEntered = true;
+        this.introVisible = false;
+        this.callbacks.onStart?.();
+      };
+
       if (this.celebration) {
         this.celebration.play({
           onMidFade: () => {
-            // Smoothly fade the intro card & backdrop while radial flowers/hearts cover the screen
+            // Unlock controls IMMEDIATELY as the intro fades so you can move right away while flowers drift out!
             this.elIntro?.classList.add("fading-card");
+            enterWorldNow();
             window.setTimeout(() => {
               this.elIntro?.classList.add("hidden");
             }, 350);
           },
           onComplete: () => {
             this.hideIntro();
-            this.callbacks.onStart?.();
+            enterWorldNow();
           },
         });
       } else {
         this.hideIntro();
-        this.callbacks.onStart?.();
+        enterWorldNow();
       }
     }
 

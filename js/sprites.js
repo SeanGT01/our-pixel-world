@@ -353,7 +353,12 @@ window.PixelWorld = window.PixelWorld || {};
 
     _loadImage(src) {
       const img = new Image();
+      img.decoding = "async";
       img.src = src;
+      // Pre-decode silently during intro so first-frame world entry has zero GPU upload stutter
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => {});
+      }
       return img;
     }
 

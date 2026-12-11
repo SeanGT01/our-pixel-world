@@ -18,9 +18,11 @@ window.PixelWorld = window.PixelWorld || {};
         ...s,
         visited: false,
       }));
-      // Preload crisp pixel jar sprite for the Quotes world landmark
+      // Preload & pre-decode crisp pixel jar sprite for the Quotes world landmark
       this.jarImg = new Image();
+      this.jarImg.decoding = "async";
       this.jarImg.src = "assets/sprites/quote_jar.png?v=16";
+      if (typeof this.jarImg.decode === "function") this.jarImg.decode().catch(() => {});
 
       // Preload up to 3 real gallery photos (pixel-art versions) for tiny Polaroid previews on the in-world trellis
       const gallerySec = this.sections.find((s) => s.id === "gallery" || s.theme === "gallery");
@@ -30,7 +32,9 @@ window.PixelWorld = window.PixelWorld || {};
         .slice(0, 3);
       this.photoWallThumbs = previewSources.map((src) => {
         const img = new Image();
+        img.decoding = "async";
         img.src = src;
+        if (typeof img.decode === "function") img.decode().catch(() => {});
         return img;
       });
     }
