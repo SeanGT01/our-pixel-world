@@ -1779,7 +1779,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       const sub = document.createElement("p");
       sub.className = "quotes-pick-sub";
-      sub.textContent = section.jarHint || "Click any folded paper in the jar to open a random quote!";
+      sub.textContent = section.jarHint || "Click any folded paper in the jar to open a little note!";
 
       // Interactive Pixel Jar Stage with clickable folded papers inside
       const stage = document.createElement("div");
@@ -1789,7 +1789,7 @@ window.PixelWorld = window.PixelWorld || {};
       jarSprite.className = "quotes-jar-sprite frame-0";
       jarSprite.setAttribute("role", "button");
       jarSprite.setAttribute("tabindex", "0");
-      jarSprite.setAttribute("aria-label", "Quotes jar — click to pick a random paper");
+      jarSprite.setAttribute("aria-label", "Little Notes jar — click to pick a random paper");
       jarSprite.title = "Click a paper inside the jar!";
 
       // 6 clickable folded pastel paper hotspots layered directly over the notes inside the jar
@@ -1854,7 +1854,7 @@ window.PixelWorld = window.PixelWorld || {};
       // Unfolded Quote Paper Display Card
       const quoteCard = document.createElement("div");
       quoteCard.className = "quote-reveal-card empty";
-      quoteCard.innerHTML = `<p class="quote-placeholder">✨ Tap a paper in the jar to unfold a quote for you ♥</p>`;
+      quoteCard.innerHTML = `<p class="quote-placeholder">✨ Tap a paper in the jar to unfold a little note for you ♥</p>`;
 
       const setJarFrame = (f) => {
         jarSprite.classList.remove("frame-0", "frame-1", "frame-2", "frame-3");

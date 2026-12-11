@@ -186,16 +186,16 @@ window.SITE_CONTENT = {
   sections: [
     {
       id: "quotes",
-      title: "Quotes",
-      shortTitle: "Quotes",
+      title: "Little Notes",
+      shortTitle: "Little Notes",
       icon: "💌",
       signSubtitle: "Pick One ♥",
       accentColor: "#ff8fab",
-      promptText: "Open Quotes Jar",
+      promptText: "Open Little Notes Jar",
       worldX: 880,
       theme: "quotes",
       intro: "Pick one ♥",
-      jarHint: "Click any folded paper in the jar to open a random quote!",
+      jarHint: "Click any folded paper in the jar to open a little note!",
       izaOnly: true,
       blockedMessage: "This section is for Iza to see ♥ (Switch to Play: Iza)",
       quotes: [
@@ -204,23 +204,23 @@ window.SITE_CONTENT = {
           tag: "For Iza ♥",
         },
         {
-          text: "I am far from perfect but it's one thing I can promise it's that my love is genuine always.",
+          text: "I am far from perfect, but if there's one thing I can promise, it's that my love is genuine always.",
           tag: "Always Genuine ♥",
         },
         {
-          text: "At the end of every hard day, I still want you, Not someone new, Just you and the love we're building. Through every season of life. I am yours, completely and sincerely.",
+          text: "At the end of every hard day, I still want you — not someone new, just you and the love we're building through every season of life. I am yours, completely and sincerely.",
           tag: "Yours Completely ♥",
         },
         {
-          text: "I may not be able to hold you in my arms right now but I hold you in my heart every minute of every day.",
+          text: "I may not be able to hold you in my arms right now, but I hold you in my heart every minute of every day.",
           tag: "In My Heart ♥",
         },
         {
-          text: "How could I ever stop loving you when loving you made me love me",
+          text: "How could I ever stop loving you when loving you made me love me?",
           tag: "For Bebe ♥",
         },
         {
-          text: "Even if we sit in silence and do nothing, I would still enjoy it because it's with you",
+          text: "Even if we sit in silence and do nothing, I would still enjoy it because it's with you.",
           tag: "Peace With You ♥",
         },
         {
@@ -228,7 +228,7 @@ window.SITE_CONTENT = {
           tag: "From Sean ♥",
         },
         {
-          text: "\"I love you\" is such a delicate phrase to me, so everytime I tell you I love you, I mean every word of it.",
+          text: "\"I love you\" is such a delicate phrase to me, so every time I tell you I love you, I mean every word of it.",
           tag: "Every Word ♥",
         },
         {

@@ -73,7 +73,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 1,
         fps: 1,
-        noFlip: true,
       },
       blink: {
         src: "assets/sprites/boy_blink.png?v=30",
@@ -92,7 +91,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
-        noFlip: true,
       },
       allergy: {
         src: "assets/sprites/boy_allergy.png?v=1",
@@ -102,7 +100,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2.5,
-        noFlip: true,
       },
       medicine: {
         src: "assets/sprites/boy_medicine.png?v=1",
@@ -112,7 +109,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
-        noFlip: true,
       },
       throw: {
         src: "assets/sprites/boy_throw.png?v=3",
@@ -132,7 +128,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 3,
-        noFlip: true,
       },
       jump: null,
     },
@@ -184,7 +179,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 1,
         fps: 1,
-        noFlip: true,
       },
       blink: {
         src: "assets/sprites/girl_blink.png?v=31",
@@ -203,7 +197,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
-        noFlip: true,
       },
       worried: {
         src: "assets/sprites/girl_worried.png?v=1",
@@ -213,7 +206,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2.2,
-        noFlip: true,
       },
       relief: {
         src: "assets/sprites/girl_relief.png?v=1",
@@ -223,7 +215,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 2,
-        noFlip: true,
       },
       throw: {
         src: "assets/sprites/girl_throw.png?v=3",
@@ -243,7 +234,6 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 4,
         fps: 3,
-        noFlip: true,
       },
       jump: null,
     },
