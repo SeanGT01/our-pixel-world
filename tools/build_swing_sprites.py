@@ -35,10 +35,11 @@ def draw_pixel_block(px, x, y, w, h, color):
                     px[xx, yy] = color
 
 
-def draw_bent_rope_arm(canvas, side, sh_x, sh_y, elb_x, elb_y, hand_x, hand_y, sleeve_col, sleeve_hi, pal):
+def draw_bent_rope_arm(canvas, side, sh_x, sh_y, elb_x, elb_y, hand_x, hand_y, pal):
     """
     Draw a cute natural bent-elbow pixel-art arm (shoulder -> lower elbow -> raised fist)
-    gripping the swing rope cleanly, snapped to a 2px pixel grid with smooth rounded corners.
+    in pure matching warm skin (no extra sleeve blobs!) so the character's real native
+    short sleeve on torso_part transitions seamlessly into bare skin upper arm & forearm.
     side: -1 (left) or +1 (right)
     """
     draw = ImageDraw.Draw(canvas)
@@ -64,29 +65,29 @@ def draw_bent_rope_arm(canvas, side, sh_x, sh_y, elb_x, elb_y, hand_x, hand_y, s
             draw.rectangle([cx - r + 2, cy - r, cx + r - 3, cy + r - 1], fill=col)
             draw.rectangle([cx - r, cy - r + 2, cx + r - 1, cy + r - 3], fill=col)
 
-    # 1. Outer crisp pixel outline
-    draw_capsule(sx, sy, ex, ey, 8, outline)
+    # 1. Outer crisp pixel outline for upper arm, elbow, forearm & fist
+    draw_capsule(sx, sy, ex, ey, 7, outline)
     draw_capsule(ex, ey, hx, hy, 7, outline)
-    # Rounded fist outline
     draw.rectangle([hx - 6, hy - 8, hx + 5, hy + 7], fill=outline)
     draw.rectangle([hx - 8, hy - 6, hx + 7, hy + 5], fill=outline)
 
-    # 2. Upper arm sleeve
-    mid_se_x = snap((sx + ex) * 0.52)
-    mid_se_y = snap((sy + ey) * 0.52)
+    # 2. Pure matching bare skin from upper arm -> elbow -> forearm (zero sleeve remnants!)
     draw_capsule(sx, sy, ex, ey, 5, skin_sh)
-    draw_capsule(sx, sy, mid_se_x, mid_se_y, 6, sleeve_col)
-    draw_capsule(sx, sy - 2, mid_se_x, mid_se_y - 2, 4, sleeve_hi)
+    draw_capsule(sx - side * 1, sy - 1, ex - side * 1, ey - 1, 4, skin)
 
-    # 3. Forearm rising from elbow up to the rope grip
     draw_capsule(ex, ey, hx, hy, 5, skin_sh)
     draw_capsule(ex - side * 1, ey - 2, hx - side * 1, hy - 2, 4, skin)
 
-    # 4. Cute rounded pixel fist gripping the rope
+    # Smooth skin highlight along inner upper forearm curve
+    mid_eh_x = snap((ex + hx) * 0.5 - side * 1)
+    mid_eh_y = snap((ey + hy) * 0.5 - 2)
+    draw.rectangle([mid_eh_x - 2, mid_eh_y - 2, mid_eh_x + 1, mid_eh_y + 1], fill=skin_hi)
+
+    # 3. Cute rounded pixel fist gripping the rope
     draw.rectangle([hx - 6, hy - 6, hx + 5, hy + 5], fill=skin)
     draw.rectangle([hx - 4, hy + 2, hx + 5, hy + 5], fill=skin_sh)
     draw.rectangle([hx - 4, hy - 6, hx + 3, hy - 3], fill=skin_hi)
-    # Knuckle/finger line on outer edge gripping the rope
+    # Subtle knuckle crease on outer edge gripping the rope
     fx = hx + side * 2
     draw.rectangle([fx - 2, hy - 2, fx + 1, hy + 1], fill=skin_sh)
 
@@ -155,9 +156,9 @@ def extract_clean_seated_hips(frame_sit, is_boy):
 
 def paint_windswept_hair(head_img, is_boy, breeze_level):
     """
-    Smoothly deform ONLY the hair pixels using continuous inverse-mapping so there
-    are ZERO gaps, ZERO spiky artifacts, and 100% native pixel-art shading/outlines!
-    Face features (eyes, glasses, cheeks, mouth, ears) stay 100% locked & crisp.
+    Smoothly deform ONLY hair pixels using continuous inverse-mapping so there
+    are ZERO gaps, ZERO spiky artifacts, ZERO ear/face distortion, and 100%
+    native pixel-art shading/outlines!
 
     breeze_level:
       -1 = backswing (hair gently tucks slightly inward/downward, subtle crown settle)
@@ -175,8 +176,27 @@ def paint_windswept_hair(head_img, is_boy, breeze_level):
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     dst_px = out.load()
 
+    def is_skin_pixel(col):
+        r, g, b, a = col
+        if a < 20:
+            return False
+        # Matches warm face/ear/cheek skin + sclera whites (distinct from dark brown/black hair)
+        is_peach = (r > 165 and g > 102 and (r - b) > 16)
+        is_bright_eye = (r > 200 and g > 195 and b > 195)
+        return is_peach or is_bright_eye
+
+    # Pre-build a protected face+ears mask (any skin pixel + 2px immediate ear outline)
+    protected = [[False] * h for _ in range(w)]
+    for y in range(72, min(h, 138)):
+        for x in range(28, min(w, 102)):
+            if is_skin_pixel(src_px[x, y]):
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        nx, ny = x + dx, y + dy
+                        if 0 <= nx < w and 0 <= ny < h:
+                            protected[nx][ny] = True
+
     cx = 64.0
-    # Expand inverse-mapped lookup safely across full head canvas
     for y in range(h):
         for x in range(w):
             dx_from_c = x - cx
@@ -187,55 +207,46 @@ def paint_windswept_hair(head_img, is_boy, breeze_level):
             off_y = 0.0
 
             if is_boy:
-                # Sean: short fluffy tousled hair (top crown y=28..76, outer side hair abs_dx > 28)
-                # Keep face + glasses (abs_dx <= 34, y >= 72) 100% untouched!
                 if y < 74:
-                    # Smooth vertical weight peaking near top of fluffy curls
                     wt = max(0.0, min(1.0, (74.0 - y) / 38.0)) ** 1.35
                     wave = math.sin(x * 0.14 + breeze_level * 1.1)
                     if breeze_level == -1:
-                        # Subtle forward/downward breeze settle on backswing
                         off_y = 1.6 * wt
                         off_x = -side * 0.8 * wt
                     else:
                         amp = 1.0 if breeze_level == 1 else 1.75
-                        # Gentle upward fluffy wind-lift + natural curl tousle
                         off_y = -(2.4 * amp * wt + 1.0 * amp * wt * wave)
                         off_x = side * (1.8 * amp * wt) + 1.2 * amp * wt * wave
-                elif abs_dx > 34 and y < 102:
-                    # Outer fluffy side-hair beside ears/temples gently puffs outward
-                    wx = max(0.0, min(1.0, (abs_dx - 34.0) / 18.0))
-                    wy = max(0.0, min(1.0, (102.0 - y) / 28.0))
+                elif abs_dx > 36 and y < 98:
+                    wx = max(0.0, min(1.0, (abs_dx - 36.0) / 16.0))
+                    wy = max(0.0, min(1.0, (98.0 - y) / 24.0))
                     w_side = wx * wy
                     if breeze_level > 0:
                         amp = 1.0 if breeze_level == 1 else 1.65
                         off_x = side * 2.5 * amp * w_side
                         off_y = -1.6 * amp * w_side
             else:
-                # Iza: lush wavy shoulder-length bob!
-                # Face core (abs_dx <= 26, y=72..132) stays 100% untouched!
-                # Lower bob curtains (y=76..140, abs_dx > 24) billow gracefully outward & upward!
-                if y >= 74 and abs_dx > 24:
-                    # Smooth radial transition outside cheeks -> full wave flow at hair ends
-                    wx = max(0.0, min(1.0, (abs_dx - 24.0) / 18.0)) ** 1.15
-                    wy = max(0.0, min(1.0, (y - 74.0) / 52.0)) ** 1.25
+                # Iza: protect face AND both ears (her ear reaches x=97 on right side at y=98..116!)
+                # Start side-bob billowing safely outside the ear line (left x<38, right x>98 at ear height,
+                # and smoothly widening below ear level y>=116 so her full lower bob flows cleanly!)
+                in_ear_band = (92 <= y <= 118)
+                min_edge = (34.0 if side > 0 else 28.0) if in_ear_band else 26.0
+                if y >= 74 and abs_dx > min_edge:
+                    wx = max(0.0, min(1.0, (abs_dx - min_edge) / 16.0)) ** 1.15
+                    wy = max(0.0, min(1.0, (y - 74.0) / 50.0)) ** 1.25
                     w_bob = wx * wy
                     wave = math.sin(y * 0.13) * 0.35 + 0.65
 
                     if breeze_level == -1:
-                        # Backswing: hair swings slightly inward & drapes softly downward
-                        off_x = -side * 3.0 * w_bob
-                        off_y = 2.0 * w_bob
+                        off_x = -side * 2.8 * w_bob
+                        off_y = 1.8 * w_bob
                     elif breeze_level == 1:
-                        # Forward swoop: graceful billowing flare outward & slightly up!
                         off_x = side * (6.2 * w_bob * wave + 1.8 * wx * wy)
                         off_y = -(3.4 * w_bob)
                     elif breeze_level == 2:
-                        # High forward peak: buoyant floating wavy bob billowing wide & lifted!
-                        off_x = side * (10.5 * w_bob * wave + 2.4 * wx * wy)
-                        off_y = -(6.8 * w_bob)
+                        off_x = side * (10.2 * w_bob * wave + 2.2 * wx * wy)
+                        off_y = -(6.6 * w_bob)
                 elif y < 74:
-                    # Subtle buoyant crown lift in the wind
                     wt = max(0.0, min(1.0, (74.0 - y) / 26.0)) ** 1.5
                     if breeze_level == -1:
                         off_y = 1.2 * wt
@@ -246,20 +257,26 @@ def paint_windswept_hair(head_img, is_boy, breeze_level):
                         off_y = -2.6 * wt
                         off_x = side * 2.2 * wt
 
-            # Inverse map: destination (x, y) pulls from source (x - off_x, y - off_y)
-            # Snap to nearest 2px pixel-art cell for razor-sharp native pixels!
             sx = int(round((x - off_x) / 2.0)) * 2 + (x % 2)
             sy = int(round((y - off_y) / 2.0)) * 2 + (y % 2)
             if 0 <= sx < w and 0 <= sy < h:
-                dst_px[x, y] = src_px[sx, sy]
+                # Never stretch a face/ear skin pixel outward into the hair region!
+                if (abs(off_x) > 0.5 or abs(off_y) > 0.5) and protected[sx][sy]:
+                    dst_px[x, y] = src_px[x, y]
+                else:
+                    dst_px[x, y] = src_px[sx, sy]
 
-    # Re-stamp the untouched central face oval cleanly on top so eyes/glasses/mouth stay razor sharp
+    # Re-stamp ALL protected face & ear pixels (and central face oval) untouched on top
+    for y in range(h):
+        for x in range(w):
+            if protected[x][y] and src_px[x, y][3] > 20:
+                dst_px[x, y] = src_px[x, y]
     if is_boy:
         face_crop = head_img.crop((32, 74, 96, 134))
         out.alpha_composite(face_crop, (32, 74))
     else:
-        face_crop = head_img.crop((36, 76, 92, 136))
-        out.alpha_composite(face_crop, (36, 76))
+        face_crop = head_img.crop((34, 76, 98, 136))
+        out.alpha_composite(face_crop, (34, 76))
 
     return out
 
@@ -348,11 +365,11 @@ def build_character_swing_sheet(src_name, dst_name, is_boy):
                 bx = 64 + sx_off
                 draw_pixel_block(cpx, bx, sole_y - 2, 10, 2, (238, 232, 240, 255))
 
-        # 2. Draw natural bent-elbow arms reaching out & UP to grip the swing ropes!
-        sh_y = (152 if is_boy else 154) + torso_dy
+        # 2. Draw natural bent-elbow arms in pure matching warm skin (no sleeve remnants!)
+        sh_y = (154 if is_boy else 156) + torso_dy
         elb_y = (174 if is_boy else 174) + torso_dy + elb_dy
-        draw_bent_rope_arm(canvas, -1, 40, sh_y, 28, elb_y, 64 - hand_span, hand_y, sleeve_col, sleeve_hi, pal)
-        draw_bent_rope_arm(canvas,  1, 88, sh_y, 100, elb_y, 64 + hand_span, hand_y, sleeve_col, sleeve_hi, pal)
+        draw_bent_rope_arm(canvas, -1, 40, sh_y, 28, elb_y, 64 - hand_span, hand_y, pal)
+        draw_bent_rope_arm(canvas,  1, 88, sh_y, 100, elb_y, 64 + hand_span, hand_y, pal)
 
         # 3. Clean torso + crisp native head layered on top
         canvas.alpha_composite(torso_part, (0, split_head_y - 4 + torso_dy))

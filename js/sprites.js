@@ -66,7 +66,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       swing: {
-        src: "assets/sprites/boy_swing.png?v=3",
+        src: "assets/sprites/boy_swing.png?v=4",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
@@ -182,7 +182,7 @@ window.PixelWorld = window.PixelWorld || {};
         noFlip: true,
       },
       swing: {
-        src: "assets/sprites/girl_swing.png?v=3",
+        src: "assets/sprites/girl_swing.png?v=4",
         frameWidth: 128,
         frameHeight: 264,
         drawWidth: SINGLE_DRAW_W,
