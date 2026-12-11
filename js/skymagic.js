@@ -57,12 +57,16 @@ window.PixelWorld = window.PixelWorld || {};
       this.fireworkRockets = [];
       this.fireworkSparks = [];
       this.shootingStarTimer = 3.5;
+      this._lastViewW = 0;
+      this._lastGroundY = 0;
+      this._activeRainCount = 85;
+      this._activePetalCount = 60;
 
       this._seedWeatherPools();
     }
 
     _seedWeatherPools() {
-      for (let i = 0; i < 95; i++) {
+      for (let i = 0; i < 115; i++) {
         this.rainDrops.push({
           x: Math.random() * 1600,
           y: Math.random() * 700,
@@ -71,7 +75,7 @@ window.PixelWorld = window.PixelWorld || {};
         });
       }
       const petalColors = ["#ffb3c6", "#ffc8dd", "#ffe5ec", "#ff8fab", "#fff0f5"];
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < 85; i++) {
         this.breezePetals.push({
           x: Math.random() * 1600,
           y: Math.random() * 680,
@@ -81,6 +85,30 @@ window.PixelWorld = window.PixelWorld || {};
           size: 3 + Math.floor(Math.random() * 3),
           color: petalColors[i % petalColors.length],
         });
+      }
+    }
+
+    /** Keep rain & petal density and spawn area proportional to phone/tablet/desktop viewport! */
+    _syncWeatherViewport(viewW, groundY) {
+      const w = Math.max(240, viewW || 800);
+      const h = Math.max(180, groundY || 420);
+      const targetRain = Math.max(28, Math.min(this.rainDrops.length, Math.round(w * 0.082)));
+      const targetPetals = Math.max(22, Math.min(this.breezePetals.length, Math.round(w * 0.058)));
+      this._activeRainCount = targetRain;
+      this._activePetalCount = targetPetals;
+
+      // On first frame, orientation change, or zoom switch, redistribute cleanly across visible sky
+      if (Math.abs(w - this._lastViewW) > 36 || Math.abs(h - this._lastGroundY) > 36) {
+        this._lastViewW = w;
+        this._lastGroundY = h;
+        for (let i = 0; i < this.rainDrops.length; i++) {
+          this.rainDrops[i].x = Math.random() * (w + 90);
+          this.rainDrops[i].y = Math.random() * h;
+        }
+        for (let i = 0; i < this.breezePetals.length; i++) {
+          this.breezePetals[i].x = Math.random() * (w + 100);
+          this.breezePetals[i].y = Math.random() * h;
+        }
       }
     }
 
@@ -146,8 +174,8 @@ window.PixelWorld = window.PixelWorld || {};
         x: worldX,
         y: groundY - 40,
         vx: (Math.random() - 0.5) * 40,
-        vy: -(340 + Math.random() * 90),
-        targetY: Math.max(70, groundY - (210 + Math.random() * 130)),
+        vy: -(320 + Math.random() * 90),
+        targetY: Math.max(46, Math.min(groundY - 120, groundY * (0.18 + Math.random() * 0.24))),
         palette: palettes[Math.floor(Math.random() * palettes.length)],
       });
     }
@@ -163,28 +191,32 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     _spawnShootingStar(viewW, groundY) {
-      const startX = viewW * (0.18 + Math.random() * 0.72);
-      const startY = 26 + Math.random() * Math.max(60, groundY * 0.34);
+      const startX = viewW * (0.16 + Math.random() * 0.68);
+      const minY = viewW < 560 ? 64 : 30;
+      const bandH = Math.max(48, groundY * 0.34 - minY);
+      const startY = minY + Math.random() * bandH;
       const dir = Math.random() < 0.65 ? -1 : 1;
+      const speedScale = viewW < 520 ? 0.78 : 1.0;
       this.shootingStars.push({
         x: startX,
         y: startY,
-        vx: dir * (280 + Math.random() * 140),
-        vy: 85 + Math.random() * 65,
-        life: 1.55,
-        maxLife: 1.55,
+        vx: dir * (280 + Math.random() * 140) * speedScale,
+        vy: (80 + Math.random() * 60) * speedScale,
+        life: 1.65,
+        maxLife: 1.65,
         wished: false,
       });
     }
 
     /** Tap/click near a shooting star in screen coordinates to make a wish! */
     tryWishOnStar(screenX, screenY, cameraX) {
+      const hitRadius = (this._lastViewW || 800) < 760 ? 64 : 48;
       for (let i = this.shootingStars.length - 1; i >= 0; i--) {
         const s = this.shootingStars[i];
         if (s.wished) continue;
         const dx = screenX - s.x;
         const dy = screenY - s.y;
-        if (dx * dx + dy * dy <= 48 * 48) {
+        if (dx * dx + dy * dy <= hitRadius * hitRadius) {
           s.wished = true;
           s.life = 0.05;
           const worldX = s.x + cameraX;
@@ -200,22 +232,27 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     update(dt, viewW, groundY, timeOfDay) {
+      this._syncWeatherViewport(viewW, groundY);
       if (this.lanternCooldown > 0) {
         this.lanternCooldown = Math.max(0, this.lanternCooldown - dt);
       }
 
-      // 1. Weather: Cozy Rain
+      const compact = viewW < 560 || groundY < 380;
+      const speedScale = compact ? 0.84 : 1.0;
+
+      // 1. Weather: Cozy Rain (count & respawn bounds scale cleanly with viewport!)
       if (this.weather === "rain") {
-        for (let i = 0; i < this.rainDrops.length; i++) {
+        const rainCount = this._activeRainCount;
+        for (let i = 0; i < rainCount; i++) {
           const d = this.rainDrops[i];
-          d.x -= 62 * dt;
-          d.y += d.speed * dt;
+          d.x -= 62 * speedScale * dt;
+          d.y += d.speed * speedScale * dt;
           if (d.y >= groundY) {
-            if (Math.random() < 0.38) {
+            if (Math.random() < (compact ? 0.28 : 0.38)) {
               this.rainSplashes.push({ x: d.x, y: groundY, life: 0.24, maxLife: 0.24 });
             }
-            d.y = -Math.random() * 90;
-            d.x = Math.random() * (viewW + 140);
+            d.y = -Math.random() * 70;
+            d.x = Math.random() * (viewW + 90);
           }
           if (d.x < -30) d.x = viewW + 20;
         }
@@ -225,16 +262,17 @@ window.PixelWorld = window.PixelWorld || {};
         if (this.rainSplashes[i].life <= 0) this.rainSplashes.splice(i, 1);
       }
 
-      // 2. Weather: Sakura Petal Breeze
+      // 2. Weather: Sakura Petal Breeze (responsive density & soft speed on phone screens)
       if (this.weather === "petals") {
-        for (let i = 0; i < this.breezePetals.length; i++) {
+        const petalCount = this._activePetalCount;
+        for (let i = 0; i < petalCount; i++) {
           const p = this.breezePetals[i];
           p.phase += dt * 3.4;
-          p.x += (p.vx + Math.sin(p.phase) * 18) * dt;
-          p.y += p.vy * dt;
+          p.x += (p.vx + Math.sin(p.phase) * 18) * speedScale * dt;
+          p.y += p.vy * speedScale * dt;
           if (p.y > groundY + 6 || p.x < -20) {
-            p.x = Math.random() * (viewW + 160);
-            p.y = -10 - Math.random() * 60;
+            p.x = Math.random() * (viewW + 100);
+            p.y = -10 - Math.random() * 50;
           }
         }
       }
@@ -492,15 +530,18 @@ window.PixelWorld = window.PixelWorld || {};
 
     /** Draw foreground weather overlay (rain streaks + splashes or lush petal breeze) */
     drawForegroundWeather(ctx) {
+      const compact = (this._lastViewW || 800) < 560 || (this._lastGroundY || 450) < 380;
       if (this.weather === "rain") {
+        const rainCount = this._activeRainCount;
+        const lenScale = compact ? 0.8 : 1.0;
         ctx.save();
-        ctx.strokeStyle = "rgba(186, 224, 255, 0.58)";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(186, 224, 255, 0.56)";
+        ctx.lineWidth = compact ? 1.25 : 1.5;
         ctx.beginPath();
-        for (let i = 0; i < this.rainDrops.length; i++) {
+        for (let i = 0; i < rainCount; i++) {
           const d = this.rainDrops[i];
           ctx.moveTo(Math.round(d.x), Math.round(d.y));
-          ctx.lineTo(Math.round(d.x - 2), Math.round(d.y + d.len));
+          ctx.lineTo(Math.round(d.x - 2), Math.round(d.y + d.len * lenScale));
         }
         ctx.stroke();
 
@@ -509,18 +550,21 @@ window.PixelWorld = window.PixelWorld || {};
           const u = 1 - sp.life / sp.maxLife;
           ctx.globalAlpha = Math.max(0, 1 - u) * 0.7;
           ctx.fillStyle = "#cdeeff";
-          const spread = Math.round(u * 7);
+          const spread = Math.round(u * (compact ? 5.5 : 7));
           ctx.fillRect(Math.round(sp.x - spread), Math.round(sp.y - 2), 2, 2);
           ctx.fillRect(Math.round(sp.x + spread), Math.round(sp.y - 2), 2, 2);
         }
         ctx.restore();
       } else if (this.weather === "petals") {
+        const petalCount = this._activePetalCount;
+        const sizeDelta = compact ? -1 : 0;
         ctx.save();
-        for (let i = 0; i < this.breezePetals.length; i++) {
+        for (let i = 0; i < petalCount; i++) {
           const p = this.breezePetals[i];
+          const sz = Math.max(2, p.size + sizeDelta);
           ctx.globalAlpha = 0.85;
           ctx.fillStyle = p.color;
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size + 1, p.size);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), sz + 1, sz);
         }
         ctx.restore();
       }

@@ -123,9 +123,11 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     update(dt, canvasHeight, groundH = CONFIG.GROUND_HEIGHT) {
-      const groundY = canvasHeight - groundH;
+      const groundY = Math.max(120, canvasHeight - groundH);
+      const minY = Math.min(54, groundY * 0.16);
+      const maxY = Math.max(minY + 30, groundY - 18);
 
-      // Update ambient fireflies & petals
+      // Update ambient fireflies & petals (keep cleanly distributed inside visible sky on short phones!)
       for (let i = 0; i < this.ambient.length; i++) {
         const a = this.ambient[i];
         a.phase += dt * 2.2;
@@ -135,12 +137,18 @@ window.PixelWorld = window.PixelWorld || {};
         if (a.x < 0) a.x = CONFIG.WORLD_WIDTH;
         if (a.x > CONFIG.WORLD_WIDTH) a.x = 0;
         if (a.kind === "petal" && a.y > groundY) {
-          a.y = 30 + Math.random() * 80;
+          a.y = 14 + Math.random() * Math.max(36, groundY * 0.24);
           a.x = Math.random() * CONFIG.WORLD_WIDTH;
         }
         if (a.kind === "firefly") {
-          if (a.y < 60) a.vy = Math.abs(a.vy);
-          if (a.y > groundY - 20) a.vy = -Math.abs(a.vy);
+          if (a.y < minY) {
+            a.y = minY;
+            a.vy = Math.abs(a.vy) || 6;
+          }
+          if (a.y > maxY) {
+            a.y = minY + Math.random() * (maxY - minY);
+            a.vy = -Math.abs(a.vy) || -6;
+          }
         }
       }
 
@@ -233,22 +241,28 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Draw floating love messages above characters (clamped inside viewport for narrow mobile screens)
+      // Draw floating love messages above characters (clamped inside viewport & below HUD for mobile screens)
       for (let i = 0; i < this.floatingTexts.length; i++) {
         const ft = this.floatingTexts[i];
         const rawX = Math.round(ft.x - cameraX);
-        const sy = Math.round(ft.y);
+        const minSy = viewWidth < 560 ? 118 : 66;
+        const sy = Math.round(Math.max(minSy, ft.y));
         const alpha = Math.min(1, ft.life / 0.6);
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        const fontSize = viewWidth < 480 ? 11 : 13;
+        let fontSize = viewWidth < 480 ? 10.5 : 13;
         ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
         ctx.textAlign = "center";
-        const padX = 10;
-        const textW = ctx.measureText(ft.text).width;
-        const boxW = textW + padX * 2;
-        const sx = Math.round(Math.max(boxW / 2 + 8, Math.min(viewWidth - boxW / 2 - 8, rawX)));
+        const padX = viewWidth < 480 ? 8 : 10;
+        let textW = ctx.measureText(ft.text).width;
+        if (textW + padX * 2 > viewWidth - 16 && fontSize > 9) {
+          fontSize = 9;
+          ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
+          textW = ctx.measureText(ft.text).width;
+        }
+        const boxW = Math.min(viewWidth - 14, textW + padX * 2);
+        const sx = Math.round(Math.max(boxW / 2 + 7, Math.min(viewWidth - boxW / 2 - 7, rawX)));
 
         ctx.fillStyle = "rgba(30, 18, 44, 0.9)";
         ctx.fillRect(sx - boxW / 2, sy - 16, boxW, 24);
@@ -257,7 +271,7 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.strokeRect(sx - boxW / 2, sy - 16, boxW, 24);
 
         ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, sx, sy);
+        ctx.fillText(ft.text, sx, sy, boxW - 8);
         ctx.restore();
       }
     }

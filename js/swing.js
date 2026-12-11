@@ -372,16 +372,19 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Floating interactive prompt when nearby (and not currently swinging)
+      // Floating interactive prompt when nearby (clamped inside viewport for narrow/short phone screens)
       if (isHighlighted) {
         const bob = Math.sin(time * 4.2) * 3;
         const label = "🌿 Fairy-Light Swing (E)";
-        ctx.font = '700 12px "Pixelify Sans", sans-serif';
+        const fontSize = viewW < 480 ? 11 : 12;
+        ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
         const tw = ctx.measureText(label).width;
-        const bw = Math.max(150, tw + 22);
+        const bw = Math.max(144, Math.ceil(tw) + 22);
         const bh = 26;
-        const bx = Math.round(sx - bw / 2);
-        const by = Math.round(topY - 46 + bob);
+        const clampedCx = Math.round(Math.max(bw / 2 + 8, Math.min(viewW - bw / 2 - 8, sx)));
+        const bx = Math.round(clampedCx - bw / 2);
+        const minBy = viewW < 560 ? 108 : 54;
+        const by = Math.round(Math.max(minBy, topY - 46 + bob));
 
         ctx.fillStyle = "rgba(24, 15, 38, 0.90)";
         ctx.fillRect(bx, by, bw, bh);
@@ -391,7 +394,7 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.fillStyle = "#fff5f8";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, sx, by + bh / 2 + 1);
+        ctx.fillText(label, clampedCx, by + bh / 2 + 1);
       }
 
       ctx.restore();

@@ -743,9 +743,17 @@ window.PixelWorld = window.PixelWorld || {};
       // Update ambient & burst particles
       this.particles.update(dt, this.viewH, this.groundHeight);
 
-      // Smoothly follow active character with camera
+      // Smoothly follow active character with camera; auto-center Bench or Fairy-Light Swing when seated/swinging!
       const active = this.couple.getActiveCharacter();
-      const targetCam = active.x - this.viewW * 0.48 + active.facing * CONFIG.CAMERA_LOOKAHEAD;
+      let targetCam;
+      if (this.couple.isActiveSwinging() && this.swing) {
+        targetCam = this.swing.worldX - this.viewW * 0.5;
+      } else if (this.couple.isActiveSitting() && this.bench) {
+        targetCam = this.bench.worldX - this.viewW * 0.5;
+      } else {
+        const lookahead = this.viewW < 640 ? Math.min(28, CONFIG.CAMERA_LOOKAHEAD) : CONFIG.CAMERA_LOOKAHEAD;
+        targetCam = active.x - this.viewW * 0.48 + active.facing * lookahead;
+      }
       const lerpFactor = 1 - Math.exp(-CONFIG.CAMERA_LERP * dt);
       this.cameraX += (targetCam - this.cameraX) * lerpFactor;
       this._clampCamera();

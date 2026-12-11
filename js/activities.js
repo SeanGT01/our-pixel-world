@@ -499,12 +499,15 @@ window.PixelWorld = window.PixelWorld || {};
       if (isHighlighted) {
         const bob = Math.sin(time * 4.5) * 3;
         const label = "🐟🦴 Pet Treats (E)";
-        ctx.font = '700 12px "Pixelify Sans", sans-serif';
+        const fontSize = viewW < 480 ? 11 : 12;
+        ctx.font = `700 ${fontSize}px "Pixelify Sans", sans-serif`;
         const tw = ctx.measureText(label).width;
-        const bw = Math.max(138, tw + 22);
+        const bw = Math.max(132, Math.ceil(tw) + 22);
         const bh = 26;
-        const bx = Math.round(sx - bw / 2);
-        const by = Math.round(groundY - drawH - 22 + bob);
+        const clampedCx = Math.round(Math.max(bw / 2 + 8, Math.min(viewW - bw / 2 - 8, sx)));
+        const bx = Math.round(clampedCx - bw / 2);
+        const minBy = viewW < 560 ? 108 : 54;
+        const by = Math.round(Math.max(minBy, groundY - drawH - 22 + bob));
         ctx.fillStyle = "rgba(31, 20, 44, 0.94)";
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = "#ffd166";
@@ -513,7 +516,7 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.fillStyle = "#fff5f8";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(label, sx, by + bh / 2 + 1);
+        ctx.fillText(label, clampedCx, by + bh / 2 + 1);
       }
       ctx.restore();
     }
