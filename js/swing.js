@@ -118,7 +118,7 @@ window.PixelWorld = window.PixelWorld || {};
 
     update(dt, riderCount = 0) {
       const hasRiders = Boolean(riderCount);
-      const targetSpan = riderCount >= 2 ? 44 : riderCount === 1 ? 27 : 34;
+      const targetSpan = riderCount >= 2 ? 47 : riderCount === 1 ? 27 : 34;
       this.currentRopeSpan += (targetSpan - this.currentRopeSpan) * Math.min(1, dt * 8);
 
       this.breezePhase += dt * 1.55;

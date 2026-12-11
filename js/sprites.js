@@ -326,6 +326,15 @@ window.PixelWorld = window.PixelWorld || {};
       frames: 4,
       fps: 7.5,
     },
+    swing: {
+      src: "assets/sprites/couple_swing.png?v=1",
+      frameWidth: 256,
+      frameHeight: 264,
+      drawWidth: COUPLE_DRAW_W,
+      drawHeight: STRIP_DRAW_H,
+      frames: 4,
+      fps: 4,
+    },
   };
 
   class SpriteManager {
@@ -855,6 +864,82 @@ window.PixelWorld = window.PixelWorld || {};
         ctx.fillStyle = "rgba(255, 86, 138, 0.45)";
         ctx.fillRect(-10, -drawH * 0.65, 8, 4);
         ctx.fillRect(6, -drawH * 0.63, 8, 4);
+      }
+
+      ctx.restore();
+      return true;
+    }
+
+    /**
+     * Draw the dedicated unified Couple Swinging Together sprite sheet (couple_swing.png)
+     * in 3D front-and-back perspective with spring-driven follow-through & breeze hair wisps!
+     */
+    drawCoupleSwing(ctx, opts) {
+      const sheet = this.coupleSheets.swing;
+      if (!this._isReady(sheet)) return false;
+
+      const drawW = sheet.drawWidth;
+      const drawH = sheet.drawHeight;
+      const sc = opts.scale || 1;
+      const z = opts.z || 0;
+      const hf = opts.hairFlow || 0;
+      const flutter = opts.hairFlutter || 0;
+
+      // Blend instantaneous Z depth with spring-damper hair/body follow-through for apex hang-time
+      const drive = z * 0.68 + hf * 0.24;
+      let frameIdx = 1;
+      if (drive < -0.14) frameIdx = 0;
+      else if (drive <= 0.14) frameIdx = 1;
+      else if (drive <= 0.36) frameIdx = 2;
+      else frameIdx = 3;
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(opts.screenX), Math.round(opts.feetY - 2 * sc));
+      ctx.scale(sc, sc * (1 + Math.max(0, z) * 0.025));
+
+      ctx.drawImage(
+        sheet.img,
+        frameIdx * sheet.frameWidth,
+        0,
+        sheet.frameWidth,
+        sheet.frameHeight,
+        -drawW / 2,
+        -drawH,
+        drawW,
+        drawH
+      );
+
+      // Subtle 60 FPS fluttering stray hair wisps on outer wind edges when swinging fast
+      if (hf > 0.25) {
+        const windMag = Math.min(1, (hf - 0.25) / 1.1);
+        const w1 = Math.sin(flutter * 1.15) * 2.0 * windMag;
+        const w2 = Math.cos(flutter * 1.45 + 0.7) * 1.7 * windMag;
+
+        // Iza's outer right wavy hair tip flutter
+        const gx = Math.round(48 + windMag * 5.5 + w1 * 0.4);
+        const gy = Math.round(-drawH * 0.56 - windMag * 3.0 + w1);
+        ctx.fillStyle = "#2e1417";
+        ctx.fillRect(gx - 2, gy - 1, 5, 4);
+        ctx.fillStyle = "#562d25";
+        ctx.fillRect(gx - 1, gy, 3, 2);
+        ctx.fillStyle = "#764234";
+        ctx.fillRect(gx, gy, 1, 1);
+
+        // Sean's outer left fluffy curl flutter
+        const bx = Math.round(-44 - windMag * 3.2 - w2 * 0.35);
+        const by = Math.round(-drawH * 0.72 - windMag * 2.0 + w2 * 0.7);
+        ctx.fillStyle = "#1d1216";
+        ctx.fillRect(bx - 1, by - 1, 4, 3);
+        ctx.fillStyle = "#3c2b2c";
+        ctx.fillRect(bx, by, 2, 1);
+      }
+
+      // Preserve Sean's allergy indicator dots if he swings before taking Cetirizine
+      if (opts.seanHasAllergy) {
+        ctx.fillStyle = "rgba(255, 72, 98, 0.78)";
+        ctx.fillRect(-26, -drawH * 0.65, 3, 3);
+        ctx.fillRect(-16, -drawH * 0.63, 3, 2);
       }
 
       ctx.restore();

@@ -1452,6 +1452,30 @@ window.PixelWorld = window.PixelWorld || {};
         return;
       }
 
+      // 2a. Dedicated Couple Swinging Together sprite sheet (holding hands in middle, outer hands gripping ropes!)
+      if (this.isBothSwinging() && sprites.hasCoupleSheet("swing")) {
+        const midX = (boyScreenX + girlScreenX) / 2;
+        const feetY = (this.boy.y + this.girl.y) / 2;
+        const sc = this.girl.swingScale || 1;
+        const z = this.girl.swingZ || 0;
+        sprites.drawCoupleSwing(ctx, {
+          screenX: midX,
+          feetY,
+          scale: sc,
+          z,
+          hairFlow: this.girl.hairFlow || 0,
+          hairFlutter: this.girl.hairFlutter || 0,
+          seanHasAllergy: this.boy.hasAllergy,
+        });
+        sprites.drawNameTag(
+          ctx,
+          `${this.boy.name} ♥ ${this.girl.name}`,
+          midX,
+          feetY - Math.round(148 * sc)
+        );
+        return;
+      }
+
       // 2b. Holding Hands (Together mode): dedicated HD sprites for jumping, walking (Sean-lead & Iza-lead) & idle!
       const pairDist = Math.abs(this.boy.x - this.girl.x);
       const activeChar = this.getActiveCharacter();
