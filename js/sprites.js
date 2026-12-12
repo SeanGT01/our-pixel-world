@@ -130,6 +130,26 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 11,
         defaultFacing: 1,
       },
+      throwFish: {
+        src: "assets/sprites/boy_throw_fish.png?v=1",
+        frameWidth: 144,
+        frameHeight: 264,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7,
+        defaultFacing: 1,
+      },
+      throwBone: {
+        src: "assets/sprites/boy_throw_bone.png?v=1",
+        frameWidth: 144,
+        frameHeight: 264,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7,
+        defaultFacing: 1,
+      },
       fetchCheer: {
         src: "assets/sprites/boy_fetch_cheer.png?v=2",
         frameWidth: 128,
@@ -264,6 +284,26 @@ window.PixelWorld = window.PixelWorld || {};
         drawHeight: STRIP_DRAW_H,
         frames: 8,
         fps: 11,
+        defaultFacing: 1,
+      },
+      throwFish: {
+        src: "assets/sprites/girl_throw_fish.png?v=1",
+        frameWidth: 144,
+        frameHeight: 264,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7,
+        defaultFacing: 1,
+      },
+      throwBone: {
+        src: "assets/sprites/girl_throw_bone.png?v=1",
+        frameWidth: 144,
+        frameHeight: 264,
+        drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
+        drawHeight: STRIP_DRAW_H,
+        frames: 4,
+        fps: 7,
         defaultFacing: 1,
       },
       fetchCheer: {
@@ -437,8 +477,16 @@ window.PixelWorld = window.PixelWorld || {};
       ) {
         return { sheet: charSheets.sit, anim: "sit" };
       }
-      if (char.throwTimer > 0 && this._isReady(charSheets.throw)) {
-        return { sheet: charSheets.throw, anim: "throw" };
+      if (char.throwTimer > 0) {
+        if (char.throwKind === "fish" && this._isReady(charSheets.throwFish)) {
+          return { sheet: charSheets.throwFish, anim: "throwTreat" };
+        }
+        if (char.throwKind === "bone" && this._isReady(charSheets.throwBone)) {
+          return { sheet: charSheets.throwBone, anim: "throwTreat" };
+        }
+        if (this._isReady(charSheets.throw)) {
+          return { sheet: charSheets.throw, anim: "throw" };
+        }
       }
       if (char.hasAllergy && char.state === STATES.IDLE && this._isReady(charSheets.allergy)) {
         return { sheet: charSheets.allergy, anim: "allergy" };
@@ -617,10 +665,10 @@ window.PixelWorld = window.PixelWorld || {};
         } else if (rt >= 2.05) {
           offsetY -= Math.abs(Math.sin((rt - 2.05) * 7.0)) * 3.2;
         }
-      } else if (anim === "throw") {
-        // Subtle hop accent right on the Frame 4 release beat (poses already have full athletic lean!)
+      } else if (anim === "throw" || anim === "throwTreat") {
+        // Subtle hop accent right on the release beat (poses already have full athletic lean!)
         const tt = char.throwElapsed || 0;
-        if (tt >= 0.29 && tt < 0.40) {
+        if (tt >= 0.28 && tt < 0.41) {
           offsetY -= 1.8;
         }
       } else if (anim === "fetchCheer") {
@@ -676,6 +724,13 @@ window.PixelWorld = window.PixelWorld || {};
           if (rt < 0.55) frameIdx = 0;
           else if (rt < 1.35) frameIdx = 1;
           else if (rt < 2.05) frameIdx = 2;
+          else frameIdx = 3;
+        } else if (anim === "throwTreat") {
+          // Crisp 4-frame pet-treat throw (fish or bone): Raise (0) -> Wind-up (1) -> Release! (2 @ 0.28s) -> Follow-through smile (3)
+          const tt = char.throwElapsed || 0;
+          if (tt < 0.14) frameIdx = 0;
+          else if (tt < 0.28) frameIdx = 1;
+          else if (tt < 0.46) frameIdx = 2;
           else frameIdx = 3;
         } else if (anim === "throw") {
           // Smooth 7-step throw from the 8-frame HD sheet: Hold (0) -> Big Wind-up (2) -> Swing (3) -> Release! (4) -> Follow-through (5, 6) -> Recover (7)

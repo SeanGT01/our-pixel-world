@@ -66,6 +66,17 @@ window.PixelWorld = window.PixelWorld || {};
       this.treatStallBlinkImg.src = "assets/sprites/pet_treat_stall_blink.png?v=7";
       if (typeof this.treatStallBlinkImg.decode === "function") this.treatStallBlinkImg.decode().catch(() => {});
 
+      // Exact horizontal 1:1 fish & bone sprites extracted from Sean & Iza's treat-throw hands!
+      this.treatFishImg = new Image();
+      this.treatFishImg.decoding = "async";
+      this.treatFishImg.src = "assets/sprites/treat_fish.png?v=2";
+      if (typeof this.treatFishImg.decode === "function") this.treatFishImg.decode().catch(() => {});
+
+      this.treatBoneImg = new Image();
+      this.treatBoneImg.decoding = "async";
+      this.treatBoneImg.src = "assets/sprites/treat_bone.png?v=2";
+      if (typeof this.treatBoneImg.decode === "function") this.treatBoneImg.decode().catch(() => {});
+
       // Natural organic idle movement, randomized eye blinking & feeding reaction state
       this.treatIdlePose = 0; // 0 = upright smile, 1 = cute tilted head + ponytail sway + lifted bone
       this.treatIdleTimer = 2.6 + Math.random() * 1.8;
@@ -134,25 +145,34 @@ window.PixelWorld = window.PixelWorld || {};
       this.particles?.spawnSparkles?.(this.treatStandX, gy - 130, 7, "#ffd166");
     }
 
+    /** Resolve which pet gets the next treat (consumes the auto rotation once). */
+    resolveTreatTarget(targetId) {
+      const order = ["cloud", "chope", "panda"];
+      if (!targetId || targetId === "auto") {
+        const chosen = order[this._nextTreatPetIdx % order.length];
+        this._nextTreatPetIdx += 1;
+        return chosen;
+      }
+      return targetId;
+    }
+
     /** Toss a yummy pixel fish (Cloud) or bone treat (Chope / Panda)! */
     tossTreat(targetId, throwerChar, cat, dogs = []) {
       if (!throwerChar) return null;
-      const order = ["cloud", "chope", "panda"];
-      let chosen = targetId;
-      if (!chosen || chosen === "auto") {
-        chosen = order[this._nextTreatPetIdx % order.length];
-        this._nextTreatPetIdx += 1;
-      }
+      const chosen = this.resolveTreatTarget(targetId);
 
       const isFish = chosen === "cloud";
       const dir = throwerChar.facing || 1;
+      const releaseY = throwerChar.id === "boy" ? throwerChar.y - 92 : throwerChar.y - 82;
       const treat = {
         kind: isFish ? "fish" : "bone",
         targetId: chosen,
-        x: throwerChar.x + dir * 20,
-        y: throwerChar.y - 78,
-        vx: dir * (145 + Math.random() * 55),
-        vy: -245,
+        x: throwerChar.x + dir * 28,
+        y: releaseY,
+        vx: dir * (165 + Math.random() * 55),
+        vy: -255,
+        facing: dir,
+        angle: -0.68 * dir,
         eaten: false,
         life: 12.0,
       };
@@ -332,6 +352,14 @@ window.PixelWorld = window.PixelWorld || {};
         tr.vy += 940 * dt;
         tr.x += tr.vx * dt;
         tr.y += tr.vy * dt;
+        const airborne = tr.y < groundY - 7 || Math.abs(tr.vy) > 15;
+        if (airborne) {
+          tr.angle = (tr.angle || 0) + (tr.vx >= 0 ? 1 : -1) * dt * 8.5;
+        } else {
+          // Gently settle flat on the ground once landed
+          tr.angle = (tr.angle || 0) * Math.pow(0.002, dt);
+          if (Math.abs(tr.angle) < 0.03) tr.angle = 0;
+        }
         const minX = CONFIG.WORLD_PADDING_LEFT + 18;
         const maxX = CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 18;
         if (tr.x < minX) {
@@ -838,35 +866,143 @@ window.PixelWorld = window.PixelWorld || {};
         }
       }
 
-      // Active tossed pet treats (crisp pixel fish & bones!)
+      // Active tossed pet treats (detailed pixel mackerel fish & rounded dog bones!)
       for (let i = 0; i < this.treats.length; i++) {
         const tr = this.treats[i];
         const tx = Math.round(tr.x - cameraX);
         const ty = Math.round(tr.y);
-        if (tx < -20 || tx > viewW + 20) continue;
+        if (tx < -28 || tx > viewW + 28) continue;
 
+        // Soft elliptical ground shadow scaled by height above ground
+        const lift = Math.max(0, groundY - 6 - ty);
+        const shScale = Math.max(0.45, 1 - lift / 220);
         ctx.save();
-        if (tr.kind === "fish") {
-          // Cute pixel fish treat
-          ctx.fillStyle = "#1d2d44";
-          ctx.fillRect(tx - 6, ty - 4, 12, 8);
-          ctx.fillStyle = "#64dfdf";
-          ctx.fillRect(tx - 4, ty - 3, 8, 6);
-          ctx.fillStyle = "#48bfe3";
-          ctx.fillRect(tx - 7, ty - 3, 3, 6);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(tx + 2, ty - 2, 2, 2);
-        } else {
-          // Cute pixel bone treat
-          ctx.fillStyle = "#3a2520";
-          ctx.fillRect(tx - 7, ty - 4, 14, 8);
-          ctx.fillStyle = "#fff8e8";
-          ctx.fillRect(tx - 5, ty - 2, 10, 4);
-          ctx.fillRect(tx - 6, ty - 3, 3, 6);
-          ctx.fillRect(tx + 3, ty - 3, 3, 6);
-        }
+        ctx.fillStyle = "rgba(16, 10, 28, 0.30)";
+        ctx.beginPath();
+        ctx.ellipse(tx, groundY - 1, 8.5 * shScale, 2.5 * shScale, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
+
+        if (tr.kind === "fish") {
+          this._drawPixelFish(ctx, tx, ty, tr.angle || 0, tr.facing || 1);
+        } else {
+          this._drawPixelBone(ctx, tx, ty, tr.angle || 0, tr.facing || 1);
+        }
       }
+    }
+
+    _drawPixelFish(ctx, cx, cy, angle, facing) {
+      // Exact horizontal 1:1 sprite extracted from Sean & Iza's fish-throw hands (42x24 -> 25x14 world px)
+      const img = this.treatFishImg;
+      if (img && img.complete && img.naturalWidth > 0) {
+        const scale = 158 / 264; // Exact same pixel density & size as Sean & Iza's sprite strips!
+        const dw = Math.round(img.naturalWidth * scale);
+        const dh = Math.round(img.naturalHeight * scale);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(cx, cy);
+        if (angle) ctx.rotate(angle);
+        if (facing < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+        return;
+      }
+      // Fallback pixel mackerel while image loads
+      const rows = [
+        ".......ooo......",
+        ".....ooddmo.....",
+        ".oo.odddmmmoo...",
+        "omooddmwllmmmo..",
+        ".omoodmlldmweoo.",
+        ".omoodllbbmbdoo.",
+        "omoo.ombbbbmmo..",
+        ".oo..oombbboo...",
+        ".......oooo.....",
+      ];
+      const pal = {
+        o: "#14263d",
+        d: "#247ea6",
+        m: "#4fb3d4",
+        l: "#8be0ee",
+        b: "#eaf7fb",
+        w: "#ffffff",
+        e: "#0c1424",
+      };
+      const px = 1.45;
+      const w = rows[0].length * px;
+      const h = rows.length * px;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (angle) ctx.rotate(angle);
+      if (facing < 0) ctx.scale(-1, 1);
+      const ox = -w / 2;
+      const oy = -h / 2;
+      for (let r = 0; r < rows.length; r++) {
+        const line = rows[r];
+        for (let c = 0; c < line.length; c++) {
+          const ch = line[c];
+          if (ch === ".") continue;
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(ox + c * px, oy + r * px, px + 0.15, px + 0.15);
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawPixelBone(ctx, cx, cy, angle, facing) {
+      // Exact horizontal 1:1 sprite extracted from Sean & Iza's bone-throw hands (34x19 -> 20x11 world px)
+      const img = this.treatBoneImg;
+      if (img && img.complete && img.naturalWidth > 0) {
+        const scale = 158 / 264;
+        const dw = Math.round(img.naturalWidth * scale);
+        const dh = Math.round(img.naturalHeight * scale);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(cx, cy);
+        if (angle) ctx.rotate(angle);
+        if (facing < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+        return;
+      }
+      // Fallback pixel bone while image loads
+      const rows = [
+        ".oo........oo.",
+        "ohho......ohho",
+        "ohcoo....oocbo",
+        ".oohccccccbbo.",
+        ".oobbbbbbbbso.",
+        "ocboo....oobso",
+        "obso......obso",
+        ".oo........oo.",
+      ];
+      const pal = {
+        o: "#3a2318",
+        h: "#ffffff",
+        c: "#fff7e4",
+        b: "#f3e2be",
+        s: "#d9bd8c",
+      };
+      const px = 1.4;
+      const w = rows[0].length * px;
+      const h = rows.length * px;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (angle) ctx.rotate(angle);
+      const ox = -w / 2;
+      const oy = -h / 2;
+      for (let r = 0; r < rows.length; r++) {
+        const line = rows[r];
+        for (let c = 0; c < line.length; c++) {
+          const ch = line[c];
+          if (ch === ".") continue;
+          ctx.fillStyle = pal[ch];
+          ctx.fillRect(ox + c * px, oy + r * px, px + 0.15, px + 0.15);
+        }
+      }
+      ctx.restore();
     }
 
     _drawPixelTennisBall(ctx, cx, cy, angle) {

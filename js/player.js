@@ -61,6 +61,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.reliefStage = 0;
       this.throwTimer = 0;
       this.throwElapsed = 0;
+      this.throwKind = "ball"; // "ball" | "fish" | "bone"
       this.throwReleased = false;
       this.throwPendingCallback = null;
       this.fetchCheerTimer = 0;
@@ -115,6 +116,7 @@ window.PixelWorld = window.PixelWorld || {};
         this.throwTimer = Math.max(0, this.throwTimer - dt);
         if (this.throwTimer === 0) {
           this.throwElapsed = 0;
+          this.throwKind = "ball";
           if (!this.throwReleased) {
             this.throwReleased = true;
             const cb = this.throwPendingCallback;
@@ -304,8 +306,8 @@ window.PixelWorld = window.PixelWorld || {};
       return this.followMode;
     }
 
-    /** Start a crisp 4-frame ball-throw animation; launches the ball right on the release beat! */
-    startThrowBall(char, onRelease) {
+    /** Start a crisp throw animation (ball, fish, or bone); launches right on the release beat! */
+    startThrowBall(char, onRelease, kind = "ball") {
       if (!char || char.throwTimer > 0) return false;
       if (this.isInteracting() || this.isActiveEating() || this.isActiveTakingMedicine()) return false;
       if (this.isCarrying()) {
@@ -318,7 +320,8 @@ window.PixelWorld = window.PixelWorld || {};
       }
       char.fetchCheerTimer = 0;
       char.fetchCheerElapsed = 0;
-      char.throwTimer = 0.66;
+      char.throwKind = kind || "ball";
+      char.throwTimer = kind === "ball" ? 0.66 : 0.64;
       char.throwElapsed = 0;
       char.throwReleased = false;
       char.throwPendingCallback = onRelease || null;

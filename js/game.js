@@ -609,12 +609,23 @@ window.PixelWorld = window.PixelWorld || {};
       }
       this.audio.unlock();
       const active = this.couple.getActiveCharacter();
-      this.activities.tossTreat(targetId, active, this.cat, this.dogs);
+      if (!active || active.throwTimer > 0) return;
+
+      const chosen = this.activities.resolveTreatTarget(targetId);
+      const treatKind = chosen === "cloud" ? "fish" : "bone";
       const petLabel =
-        targetId === "cloud" ? "Cloud 🐱" :
-        targetId === "chope" ? "Chope 🐶" :
-        targetId === "panda" ? "Panda 🐶" : "the pets 🐾";
-      this.notifier?.notify("interaction", `${this.content.herName || "Iza"} fed ${petLabel} at the Pet Treat Stand`, { key: `treat-${targetId}` });
+        chosen === "cloud" ? "Cloud 🐱" :
+        chosen === "chope" ? "Chope 🐶" :
+        chosen === "panda" ? "Panda 🐶" : "the pets 🐾";
+      this.notifier?.notify("interaction", `${active.name || "Iza"} tossed a ${treatKind === "fish" ? "fish 🐟" : "bone 🦴"} to ${petLabel} at the Pet Treat Stand`, { key: `treat-${chosen}` });
+
+      this.couple.startThrowBall(
+        active,
+        () => {
+          this.activities.tossTreat(chosen, active, this.cat, this.dogs);
+        },
+        treatKind
+      );
     }
 
     _handleSwingInteract() {
