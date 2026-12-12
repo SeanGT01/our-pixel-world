@@ -277,7 +277,7 @@ window.PixelWorld = window.PixelWorld || {};
         fps: 2,
       },
       throw: {
-        src: "assets/sprites/girl_throw.png?v=3",
+        src: "assets/sprites/girl_throw.png?v=5",
         frameWidth: 144,
         frameHeight: 264,
         drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
@@ -287,7 +287,7 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       throwFish: {
-        src: "assets/sprites/girl_throw_fish.png?v=1",
+        src: "assets/sprites/girl_throw_fish.png?v=3",
         frameWidth: 144,
         frameHeight: 264,
         drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
@@ -297,7 +297,7 @@ window.PixelWorld = window.PixelWorld || {};
         defaultFacing: 1,
       },
       throwBone: {
-        src: "assets/sprites/girl_throw_bone.png?v=1",
+        src: "assets/sprites/girl_throw_bone.png?v=3",
         frameWidth: 144,
         frameHeight: 264,
         drawWidth: Math.round((SINGLE_DRAW_W * 144) / 128),
@@ -733,15 +733,23 @@ window.PixelWorld = window.PixelWorld || {};
           else if (tt < 0.46) frameIdx = 2;
           else frameIdx = 3;
         } else if (anim === "throw") {
-          // Smooth 7-step throw from the 8-frame HD sheet: Hold (0) -> Big Wind-up (2) -> Swing (3) -> Release! (4) -> Follow-through (5, 6) -> Recover (7)
           const tt = char.throwElapsed || 0;
-          if (tt < 0.10) frameIdx = 0;
-          else if (tt < 0.21) frameIdx = 2;
-          else if (tt < 0.29) frameIdx = 3;
-          else if (tt < 0.40) frameIdx = 4;
-          else if (tt < 0.49) frameIdx = 5;
-          else if (tt < 0.58) frameIdx = 6;
-          else frameIdx = 7;
+          if (sheet.frames <= 4) {
+            // Crisp 4-frame ball throw (Iza): Raise (0) -> Wind-up (1) -> Release! (2 @ 0.28s) -> Follow-through (3)
+            if (tt < 0.14) frameIdx = 0;
+            else if (tt < 0.28) frameIdx = 1;
+            else if (tt < 0.46) frameIdx = 2;
+            else frameIdx = 3;
+          } else {
+            // Smooth 7-step throw from the 8-frame HD sheet (Sean): Hold (0) -> Wind-up (2) -> Swing (3) -> Release! (4) -> Follow-through (5, 6) -> Recover (7)
+            if (tt < 0.10) frameIdx = 0;
+            else if (tt < 0.21) frameIdx = 2;
+            else if (tt < 0.29) frameIdx = 3;
+            else if (tt < 0.40) frameIdx = 4;
+            else if (tt < 0.49) frameIdx = 5;
+            else if (tt < 0.58) frameIdx = 6;
+            else frameIdx = 7;
+          }
         } else if (anim === "fetchCheer") {
           // Joyful "Good girl!!" celebration: Excited grin -> Happy hop -> Proud cheer -> Heart bounce!
           const ft = char.fetchCheerElapsed || 0;

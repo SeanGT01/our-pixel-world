@@ -69,12 +69,12 @@ window.PixelWorld = window.PixelWorld || {};
       // Exact horizontal 1:1 fish & bone sprites extracted from Sean & Iza's treat-throw hands!
       this.treatFishImg = new Image();
       this.treatFishImg.decoding = "async";
-      this.treatFishImg.src = "assets/sprites/treat_fish.png?v=2";
+      this.treatFishImg.src = "assets/sprites/treat_fish.png?v=3";
       if (typeof this.treatFishImg.decode === "function") this.treatFishImg.decode().catch(() => {});
 
       this.treatBoneImg = new Image();
       this.treatBoneImg.decoding = "async";
-      this.treatBoneImg.src = "assets/sprites/treat_bone.png?v=2";
+      this.treatBoneImg.src = "assets/sprites/treat_bone.png?v=3";
       if (typeof this.treatBoneImg.decode === "function") this.treatBoneImg.decode().catch(() => {});
 
       // Natural organic idle movement, randomized eye blinking & feeding reaction state
