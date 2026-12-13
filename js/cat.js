@@ -24,7 +24,7 @@ window.PixelWorld = window.PixelWorld || {};
   const CAT_STRIPS = {
     sit: { src: "assets/sprites/cat_sit.png?v=6", fw: 80, fh: 72, frames: 4, fps: 3.2 },
     walk: { src: "assets/sprites/cat_walk.png?v=6", fw: 80, fh: 72, frames: 4, fps: 8.5 },
-    lick: { src: "assets/sprites/cat_lick.png?v=6", fw: 80, fh: 72, frames: 4, fps: 3.4 },
+    lick: { src: "assets/sprites/cat_lick.png?v=7", fw: 80, fh: 72, frames: 4, fps: 3.4 },
     stretch: { src: "assets/sprites/cat_stretch.png?v=6", fw: 80, fh: 72, frames: 2, fps: 1 },
     nap: { src: "assets/sprites/cat_nap.png?v=6", fw: 80, fh: 72, frames: 2, fps: 1.4 },
   };
