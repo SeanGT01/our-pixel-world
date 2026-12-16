@@ -260,19 +260,30 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     update(dt, groundY, couple, dogs, callbacks = {}) {
-      // 1. Check Hidden Pixel Tulip pickups — ONLY Iza can see and collect the 8 tulips!
+      // 1. Check Hidden Pixel Tulip pickups — Iza can collect tulips when active OR riding piggyback!
       const active = couple.getActiveCharacter();
-      if (active && active.id === "girl") {
+      const carrying = couple.isCarrying();
+      if ((active && active.id === "girl") || carrying) {
         const ch = couple.girl;
+        const boy = couple.boy;
         const charCx = ch.x;
         const charCy = ch.y - ch.hitboxH * 0.5;
         for (let i = 0; i < this.tulips.length; i++) {
           const t = this.tulips[i];
           if (t.collected) continue;
           const ty = groundY - t.yOff - 14;
-          const dx = Math.abs(charCx - t.x);
-          const dy = Math.abs(charCy - ty);
-          if (dx <= 40 && dy <= ch.hitboxH * 0.55 + 22) {
+          let hit = false;
+          if (carrying) {
+            const dx = Math.min(Math.abs(ch.x - t.x), Math.abs(boy.x - t.x));
+            const topY = ch.y - ch.hitboxH - 22;
+            const bottomY = boy.y + 14;
+            hit = dx <= 44 && ty >= topY && ty <= bottomY;
+          } else {
+            const dx = Math.abs(charCx - t.x);
+            const dy = Math.abs(charCy - ty);
+            hit = dx <= 40 && dy <= ch.hitboxH * 0.55 + 22;
+          }
+          if (hit) {
             t.collected = true;
             const prog = this.getTulipProgress();
             this.audio?.playTulipCollect?.();
@@ -288,7 +299,7 @@ window.PixelWorld = window.PixelWorld || {};
 
             if (prog.found === prog.total && !this.allTulipsRewarded) {
               this.allTulipsRewarded = true;
-              callbacks.onAllTulipsFound?.(ch.x, groundY);
+              callbacks.onAllTulipsFound?.(carrying ? boy.x : ch.x, groundY);
             }
           }
         }

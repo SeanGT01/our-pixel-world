@@ -1462,8 +1462,25 @@ window.PixelWorld = window.PixelWorld || {};
       const nowCarrying = this.couple.isCarrying();
       if (nowCarrying && !this._wasCarrying) {
         this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped onto ${this.content.hisName || "Sean"}'s back for a piggyback ride! 🥰`, { key: "carry-start" });
+        this.ui.updateTulipVisibility(true);
+        if (this.scissorsEquipped) {
+          this.scissorsEquipped = false;
+          this.couple.girl.scissorsEquipped = false;
+        }
+        this.ui.updateScissorsSlot({
+          owned: this.hasMagicScissors && !this.surpriseOpened,
+          equipped: false,
+          isIza: false,
+        });
       } else if (!nowCarrying && this._wasCarrying) {
         this.notifier?.notify("interaction", `${this.content.herName || "Iza"} hopped off the piggyback ride ♥`, { key: "carry-end" });
+        const isIzaNow = this.couple.getActiveCharacter().id === "girl";
+        this.ui.updateTulipVisibility(isIzaNow);
+        this.ui.updateScissorsSlot({
+          owned: this.hasMagicScissors && !this.surpriseOpened,
+          equipped: this.scissorsEquipped,
+          isIza: isIzaNow,
+        });
       }
       this._wasCarrying = nowCarrying;
 
@@ -1491,13 +1508,19 @@ window.PixelWorld = window.PixelWorld || {};
           this.audio.playSurprise?.();
           this.ui.playScissorsObtainAnimation(() => {
             this.obtainAnimActive = false;
+            const carryingNow = this.couple.isCarrying();
             const isIza = this.couple.getActiveCharacter().id === "girl";
             this.ui.updateScissorsSlot({
               owned: !this.surpriseOpened,
               equipped: this.scissorsEquipped,
-              isIza,
+              isIza: isIza && !carryingNow,
             });
-            this.ui.showBanner("✂️ Tap the Magic Scissors on the right to equip them, then open the Magic Box! ♥", 5200);
+            this.ui.showBanner(
+              carryingNow
+                ? "✂️ Magic Scissors unlocked! Hop off piggyback to equip them & open the Magic Box! ♥"
+                : "✂️ Tap the Magic Scissors on the right to equip them, then open the Magic Box! ♥",
+              5200
+            );
           });
         },
       });
@@ -1637,7 +1660,14 @@ window.PixelWorld = window.PixelWorld || {};
       for (let i = 0; i < this.dogs.length; i++) {
         this.dogs[i].draw(ctx, this.sprites, this.cameraX);
       }
-      this.activities?.drawCollectiblesAndBall(ctx, this.cameraX, this.viewW, this.groundY, this.time, active.id === "girl");
+      this.activities?.drawCollectiblesAndBall(
+        ctx,
+        this.cameraX,
+        this.viewW,
+        this.groundY,
+        this.time,
+        active.id === "girl" || this.couple.isCarrying()
+      );
 
       // 6. Foreground weather (cozy rain + ripples or sakura wind), hearts, sparkles & messages
       this.skyMagic?.drawForegroundWeather(ctx);
