@@ -21,7 +21,7 @@ window.PixelWorld.STATES = Object.freeze({
 
 window.PixelWorld.CONFIG = Object.freeze({
   // ---- World Dimensions ----
-  WORLD_WIDTH: 4380,          // Total scrollable horizontal distance (world px)
+  WORLD_WIDTH: 4684,          // Total scrollable horizontal distance (world px)
   WORLD_PADDING_LEFT: 70,     // Left wall boundary
   WORLD_PADDING_RIGHT: 70,    // Right wall boundary
   GROUND_HEIGHT: 108,         // Height of the pixel grass/path ground strip
@@ -67,8 +67,15 @@ window.PixelWorld.CONFIG = Object.freeze({
   BENCH_SEAT_OFFSET: 24,        // Distance left/right from bench center for Sean & Iza
   BENCH_CHAT_INTERVAL: 3.3,     // Seconds between couple pop-up bubbles when both are sitting
 
+  // ---- CHRA Exam Stork Delivery & Countdown Bulletin (Dedicated Open Meadow Clearing!) ----
+  CHRA_TRIGGER_X: 715,          // Triggers stork delivery cutscene once Iza walks well past the bench
+  CHRA_BOX_X: 822,              // Care package sits naturally right beside the Countdown Bulletin Board
+  CHRA_BOX_INTERACT_RANGE: 58,  // Distance to open the CHRA care package
+  CHRA_BULLETIN_X: 892,         // Wooden CHRA Countdown Bulletin Board beside the box
+  CHRA_BULLETIN_INTERACT_RANGE: 58, // Distance to pull a pep-talk sticky note from the board
+
   // ---- Takoyaki Stall Tuning ----
-  TAKOYAKI_X: 1250,             // Cozy Japanese takoyaki stall between Quotes & Photo Gallery
+  TAKOYAKI_X: 1554,             // Cozy Japanese takoyaki stall between Quotes & Photo Gallery
   TAKOYAKI_INTERACT_RANGE: 112, // Distance to order or eat takoyaki
   TAKOYAKI_COOK_DURATION: 4.6,  // Seconds the chubby chef cooks fresh takoyaki
   TAKOYAKI_EAT_DURATION: 4.4,   // Seconds for the eating takoyaki sprite animation
@@ -76,11 +83,11 @@ window.PixelWorld.CONFIG = Object.freeze({
 
   // ---- Extra World Attractions ----
   MILESTONE_X: 105,             // Live "Days Together" milestone signpost near start
-  TREAT_STAND_X: 1810,          // Cozy wooden Pet Treat Cart for Cloud, Chope & Panda
-  ARCADE_X: 2000,               // Retro Arcade Cabinet (Tulip & Takoyaki Catch)
-  MEMORY_ARCADE_X: 2155,        // Pastel Card-Parlor Arcade Cabinet (Couple Memory Match!)
-  LANTERN_PIER_X: 2760,         // Tangled-style floating sky lantern release stand
-  SWING_X: 3520,                // Romantic Fairy-Light Couple Swing under twinkling lights
+  TREAT_STAND_X: 2114,          // Cozy wooden Pet Treat Cart for Cloud, Chope & Panda
+  ARCADE_X: 2304,               // Retro Arcade Cabinet (Tulip & Takoyaki Catch)
+  MEMORY_ARCADE_X: 2459,        // Pastel Card-Parlor Arcade Cabinet (Couple Memory Match!)
+  LANTERN_PIER_X: 3064,         // Tangled-style floating sky lantern release stand
+  SWING_X: 3824,                // Romantic Fairy-Light Couple Swing under twinkling lights
   SWING_INTERACT_RANGE: 104,    // Distance to hop onto the Fairy-Light Swing
 
   // ---- Camera & Loop ----

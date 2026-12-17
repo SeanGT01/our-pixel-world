@@ -56,6 +56,10 @@ window.PixelWorld = window.PixelWorld || {};
     }
 
     getCurrentZoneName(playerX) {
+      const chraMidX = ((CONFIG.CHRA_BOX_X || 840) + (CONFIG.CHRA_BULLETIN_X || 955)) * 0.5;
+      if (Math.abs(playerX - chraMidX) < 145) {
+        return "💌 CHRA Care Drop";
+      }
       if (Math.abs(playerX - CONFIG.TAKOYAKI_X) < 175) {
         return "🐙 Takoyaki Stall";
       }

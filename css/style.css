@@ -3286,7 +3286,14 @@ body.intro-cutscene-active #touch-controls,
 body.intro-cutscene-active #controls-hint,
 body.intro-cutscene-active #status-banner,
 body.intro-cutscene-active #scissors-slot,
-body.intro-cutscene-active #rotate-hint {
+body.intro-cutscene-active #rotate-hint,
+body.chra-cutscene-active #hud-top,
+body.chra-cutscene-active #couple-menu,
+body.chra-cutscene-active #touch-controls,
+body.chra-cutscene-active #controls-hint,
+body.chra-cutscene-active #status-banner,
+body.chra-cutscene-active #scissors-slot,
+body.chra-cutscene-active #rotate-hint {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -3296,11 +3303,11 @@ body.intro-cutscene-active #rotate-hint {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 65;
+  z-index: 75;
 }
 
 .intro-cutscene-ui.hidden {
-  display: none;
+  display: none !important;
 }
 
 .intro-letterbox {
@@ -3341,6 +3348,10 @@ body.intro-cutscene-active #rotate-hint {
   z-index: 68;
   opacity: 0.92;
   transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.intro-skip-btn.hidden {
+  display: none !important;
 }
 
 .intro-skip-btn:hover {
@@ -3567,5 +3578,663 @@ body.intro-cutscene-active #rotate-hint {
   body.touch-device #couple-menu,
   body.force-touch #couple-menu {
     top: calc(env(safe-area-inset-top, 0px) + 116px);
+  }
+}
+
+/* ============================================================================
+ *  CHRA EXAM SURPRISE — CLEAN PIXEL ENVELOPE, NATURAL WAX SEAL & LETTER
+ * ============================================================================ */
+
+.chra-cutscene-ui.hidden {
+  display: none !important;
+}
+
+.chra-mail-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 4px 12px;
+}
+
+.chra-envelope-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 102px 0 12px;
+  width: 100%;
+  overflow: visible;
+}
+
+.chra-envelope-scene.hidden,
+.chra-letter-card.hidden {
+  display: none;
+}
+
+.chra-mail-hint {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e8d8df;
+  text-align: center;
+  letter-spacing: 0.3px;
+}
+
+/* Crisp Pixel-Art Full Envelope — sized so flipped-open flap + full body fit cleanly in modal */
+.chra-px-envelope {
+  position: relative;
+  width: min(296px, 78vw);
+  aspect-ratio: 170 / 108;
+  perspective: 900px;
+  margin-top: 0;
+  box-shadow: 0 10px 0 rgba(22, 12, 34, 0.45), 0 18px 34px rgba(0, 0, 0, 0.48);
+}
+
+.px-env-pocket {
+  position: absolute;
+  inset: 0;
+  background: #d9b892;
+  border: 4px solid #5c3828;
+  box-shadow: inset 0 6px 0 rgba(120, 74, 46, 0.28);
+  z-index: 1;
+}
+
+.px-env-paper {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 12px;
+  bottom: 12px;
+  background: #fffaf0;
+  border: 3px solid #9e7350;
+  box-shadow: inset 0 0 0 3px #f6e7ce;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: default;
+  z-index: 2;
+  transform: translateY(8px);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  font-family: inherit;
+}
+
+.chra-px-envelope.state-opened .px-env-paper {
+  transform: translateY(-48px);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 3px #f6e7ce, 0 -4px 14px rgba(255, 214, 130, 0.28);
+}
+
+.chra-px-envelope.state-opened .px-env-paper:hover {
+  transform: translateY(-56px);
+}
+
+.chra-px-envelope.state-pulled .px-env-paper {
+  transform: translateY(-135px);
+  opacity: 0;
+}
+
+.px-paper-line {
+  display: block;
+  height: 4px;
+  background: #d8c3ab;
+}
+
+.px-paper-line.w45 { width: 45%; background: #c5a485; }
+.px-paper-line.w90 { width: 90%; }
+.px-paper-line.w78 { width: 78%; }
+.px-paper-line.w60 { width: 60%; }
+
+.px-env-front {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border: 4px solid #5c3828;
+  border-top: none;
+}
+
+.px-env-front svg,
+.px-env-flap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.px-env-flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 59.5%;
+  z-index: 4;
+  pointer-events: none;
+  transform-origin: top center;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), z-index 0.2s;
+  padding: 4px 4px 0;
+}
+
+.chra-px-envelope.state-opened .px-env-flap,
+.chra-px-envelope.state-pulled .px-env-flap {
+  transform: rotateX(-168deg);
+  z-index: 1;
+}
+
+/* Natural Pixel Wax Seal right at the point of the top flap */
+.px-wax-seal {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 54px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 6;
+  touch-action: manipulation;
+  transition: transform 0.14s ease;
+}
+
+.px-wax-seal:hover {
+  transform: translate(-50%, -50%) scale(1.07);
+}
+
+.px-seal-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 rgba(56, 20, 26, 0.45));
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
+}
+
+/* Hairline crack appears first on tap before the two wax halves pop off naturally */
+.px-seal-crack {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  bottom: 14%;
+  width: 3px;
+  transform: translateX(-50%) scaleY(0);
+  background: #420916;
+  opacity: 0;
+  transition: transform 0.12s ease-out, opacity 0.12s ease-out;
+}
+
+.chra-px-envelope.seal-cracking .px-seal-crack {
+  transform: translateX(-50%) scaleY(1);
+  opacity: 1;
+}
+
+.chra-px-envelope.seal-cracking .px-seal-left {
+  transform: translateX(-2px) rotate(-2deg);
+}
+
+.chra-px-envelope.seal-cracking .px-seal-right {
+  transform: translateX(2px) rotate(2deg);
+}
+
+.chra-px-envelope.seal-broken .px-seal-left {
+  transform: translate(-18px, 14px) rotate(-22deg);
+  opacity: 0;
+}
+
+.chra-px-envelope.seal-broken .px-seal-right {
+  transform: translate(18px, 14px) rotate(22deg);
+  opacity: 0;
+}
+
+.chra-px-envelope.seal-broken .px-seal-crack {
+  opacity: 0;
+}
+
+.chra-px-envelope.state-opened .px-wax-seal,
+.chra-px-envelope.state-pulled .px-wax-seal {
+  display: none;
+}
+
+/* Stage 3: Clean Warm Pixel-Bordered Letter Paper */
+.chra-letter-card {
+  width: 100%;
+  background: #fffaf0;
+  color: #462b22;
+  border: 4px solid #6b4432;
+  box-shadow: 0 8px 0 rgba(22, 12, 34, 0.42);
+  padding: 6px;
+}
+
+.chra-letter-frame {
+  border: 2px solid #d4b48c;
+  padding: 20px 22px 18px;
+  background: repeating-linear-gradient(180deg, transparent 0 28px, rgba(180, 140, 102, 0.11) 28px 29px);
+}
+
+.chra-letter-enter {
+  animation: chraLetterSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes chraLetterSlideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chra-letter-salutation {
+  margin: 0 0 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 19px;
+  color: #8f2d47;
+}
+
+.chra-letter-body p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #3f261e;
+}
+
+.chra-letter-sign {
+  margin: 16px 0 18px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #7d2c42;
+  line-height: 1.5;
+  min-height: 46px;
+}
+
+.chra-sign-line {
+  display: block;
+  min-height: 1.5em;
+}
+
+.chra-fade-block {
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chra-fade-block.fade-pending {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+.chra-fade-block.fade-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.chra-letter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  padding-top: 12px;
+  border-top: 2px solid rgba(180, 140, 102, 0.35);
+}
+
+.chra-charm-btn {
+  background: #332049;
+  border-color: #d6b87a;
+  color: #fff5df;
+}
+
+.chra-charm-btn.active {
+  background: #2f7d57;
+  border-color: #cdebd9;
+  color: #ffffff;
+}
+
+/* Handcrafted Pixel Wooden Corkboard Bulletin Modal */
+.chra-corkboard {
+  background: #8a5a3c;
+  border: 4px solid #4d2f20;
+  box-shadow: inset 0 4px 0 #a8734f, inset 0 -4px 0 #663f28, 0 8px 0 rgba(20, 12, 32, 0.42);
+  padding: 10px;
+  width: 100%;
+}
+
+.chra-cork-inner {
+  background-color: #c99768;
+  background-image:
+    radial-gradient(rgba(110, 68, 38, 0.24) 1px, transparent 1px),
+    radial-gradient(rgba(255, 232, 198, 0.22) 1px, transparent 1px);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+  border: 3px solid #6b422a;
+  box-shadow: inset 0 4px 0 rgba(90, 52, 28, 0.28);
+  padding: 20px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.chra-pin {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  border: 2px solid #4d1b24;
+  box-shadow: 0 2px 0 rgba(50, 26, 16, 0.35);
+}
+
+.chra-pin.pin-red {
+  background: #d93856;
+}
+
+.chra-pin.pin-gold {
+  background: #e8b343;
+  border-color: #6b4416;
+}
+
+.chra-countdown-slip {
+  position: relative;
+  background: #fffaf0;
+  border: 3px solid #8a5f40;
+  box-shadow: 0 4px 0 rgba(74, 44, 24, 0.32);
+  padding: 14px 20px 12px;
+  text-align: center;
+  width: min(350px, 92%);
+}
+
+.chra-cb-big {
+  font-family: "Press Start 2P", monospace;
+  font-size: 11px;
+  line-height: 1.65;
+  color: #8f2d47;
+}
+
+.chra-sticky-note {
+  position: relative;
+  width: min(300px, 88%);
+  color: #422d19;
+  border: 3px solid #9e7a30;
+  box-shadow: 0 5px 0 rgba(74, 44, 24, 0.32);
+  padding: 24px 20px 18px;
+  text-align: center;
+  transform: rotate(-1deg);
+}
+
+.chra-sticky-note.note-yellow {
+  background: #fff2a6;
+  border-color: #b58d35;
+}
+
+.chra-sticky-note.note-pink {
+  background: #ffdce5;
+  border-color: #bd7489;
+  transform: rotate(1deg);
+}
+
+.chra-sticky-note.note-mint {
+  background: #d9f5e4;
+  border-color: #66a381;
+  transform: rotate(-0.8deg);
+}
+
+.chra-sticky-note::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.12) 50%, rgba(120, 76, 46, 0.35) 50%);
+}
+
+.chra-sticky-note.pop {
+  animation: chraNotePop 0.22s ease-out;
+}
+
+@keyframes chraNotePop {
+  0% { transform: scale(0.95); }
+  100% { transform: scale(1) rotate(-1deg); }
+}
+
+.chra-sticky-text {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.chra-sticky-from {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 14px;
+  font-weight: 700;
+  color: #7d3246;
+}
+
+.chra-sticky-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chra-notes-pane,
+.chra-breath-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.chra-notes-pane.hidden,
+.chra-breath-pane.hidden {
+  display: none;
+}
+
+.chra-special-card {
+  position: relative;
+  width: min(330px, 90%);
+  background: #fff7e6;
+  color: #462b22;
+  border: 3px solid #8f633e;
+  box-shadow: 0 4px 0 rgba(74, 44, 24, 0.3);
+  padding: 16px 16px 14px;
+  text-align: center;
+}
+
+.chra-special-label {
+  font-family: "Press Start 2P", monospace;
+  font-size: 8px;
+  color: #8f2d47;
+  margin-bottom: 8px;
+}
+
+.chra-special-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #462a20;
+}
+
+.chra-breath-open-btn,
+.chra-breath-back-btn {
+  background: #5c3828;
+  border-color: #e6ccb2;
+  color: #fff8eb;
+}
+
+.chra-breath-card {
+  background: #fffaf0;
+  border: 3px solid #8a5f40;
+  box-shadow: 0 5px 0 rgba(74, 44, 24, 0.32);
+  padding: 18px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chra-breath-ring {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chra-breath-orb {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #f5dfb8;
+  border: 3px solid #9c6a44;
+  transform: scale(0.84);
+  transition: transform 4s ease-in-out, background-color 1s ease;
+}
+
+.chra-breath-orb.phase-inhale {
+  transform: scale(1.52);
+  background: #ffe8a3;
+}
+
+.chra-breath-orb.phase-hold {
+  transform: scale(1.52);
+  background: #d9f5e4;
+}
+
+.chra-breath-orb.phase-exhale {
+  transform: scale(0.84);
+  background: #ffdce5;
+}
+
+.chra-breath-center {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
+}
+
+.chra-breath-phase {
+  font-size: 13px;
+  font-weight: 800;
+  color: #4d2e22;
+}
+
+.chra-breath-count {
+  font-family: "Press Start 2P", monospace;
+  font-size: 17px;
+  color: #8f2d47;
+  margin-top: 6px;
+}
+
+@media (max-width: 520px) {
+  .chra-envelope-scene {
+    padding: 86px 0 8px;
+    gap: 14px;
+  }
+  .chra-px-envelope {
+    width: min(260px, 76vw);
+  }
+  .px-wax-seal {
+    width: 48px;
+    height: 48px;
+  }
+  .chra-px-envelope.state-opened .px-env-paper {
+    transform: translateY(-40px);
+  }
+  .chra-letter-frame {
+    padding: 16px 14px;
+  }
+  .chra-letter-body p {
+    font-size: 14px;
+    line-height: 1.62;
+  }
+  .chra-corkboard {
+    padding: 7px;
+  }
+  .chra-cork-inner {
+    padding: 16px 10px 14px;
+    gap: 14px;
+  }
+  .chra-countdown-slip {
+    padding: 12px 12px 10px;
+  }
+  .chra-cb-big {
+    font-size: 9.5px;
+  }
+  .chra-sticky-note {
+    width: 92%;
+    padding: 20px 14px 14px;
+  }
+  .chra-sticky-text {
+    font-size: 14px;
+  }
+}
+
+/* Compact phone landscape screens: keep full opened envelope & corkboard visible without crowding */
+@media (max-height: 540px) {
+  .chra-mail-stage {
+    padding: 4px 2px 6px;
+    gap: 8px;
+  }
+  .chra-envelope-scene {
+    padding: 66px 0 4px;
+    gap: 10px;
+  }
+  .chra-px-envelope {
+    width: min(210px, 48vw);
+  }
+  .px-wax-seal {
+    width: 42px;
+    height: 42px;
+  }
+  .chra-px-envelope.state-opened .px-env-paper {
+    transform: translateY(-34px);
+  }
+  .chra-mail-hint {
+    font-size: 12px;
+  }
+  .chra-corkboard {
+    padding: 6px;
+  }
+  .chra-cork-inner {
+    padding: 12px 10px;
+    gap: 10px;
+  }
+  .chra-countdown-slip {
+    padding: 9px 12px 8px;
+  }
+  .chra-cb-big {
+    font-size: 9px;
+  }
+  .chra-sticky-note {
+    padding: 16px 14px 12px;
+  }
+  .chra-sticky-text {
+    font-size: 13.5px;
+    margin-bottom: 8px;
+  }
+  .chra-breath-card {
+    padding: 12px 18px;
+  }
+  .chra-breath-ring {
+    width: 112px;
+    height: 112px;
+  }
+  .chra-breath-orb {
+    width: 62px;
+    height: 62px;
+  }
+  .chra-breath-phase {
+    font-size: 11px;
+  }
+  .chra-breath-count {
+    font-size: 14px;
   }
 }

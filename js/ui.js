@@ -614,6 +614,7 @@ window.PixelWorld = window.PixelWorld || {};
         this.elIntroCutsceneText.classList.remove("fade-in");
       }
       this.elBtnIntroExplore?.classList.add("hidden");
+      this.elBtnIntroSkip?.classList.remove("hidden");
       this.elIntroCutscene.classList.remove("hidden", "bars-in");
       window.requestAnimationFrame(() => {
         this.elIntroCutscene?.classList.add("bars-in");
@@ -667,6 +668,7 @@ window.PixelWorld = window.PixelWorld || {};
 
     hideIntroCutscene() {
       this._cancelIntroTypewriter();
+      this.elBtnIntroSkip?.classList.add("hidden");
       this.elBtnIntroExplore?.classList.add("hidden");
       if (this.elIntroCutsceneText) {
         this.elIntroCutsceneText.innerHTML = "";
@@ -1147,6 +1149,8 @@ window.PixelWorld = window.PixelWorld || {};
         this.audio.stopPlaylistTrack();
       }
       this._clearQuoteTimers();
+      this._cancelChraLetterWrite();
+      this._cancelChraBreath();
       this.quoteAnimating = false;
       this.callbacks.onModalToggle?.(false);
     }
@@ -2383,6 +2387,8 @@ window.PixelWorld = window.PixelWorld || {};
     _renderQuotes(section) {
       const quotes = section.quotes || [];
       this._clearQuoteTimers();
+      this._cancelChraLetterWrite();
+      this._cancelChraBreath();
       this.quoteAnimating = false;
 
       const wrap = document.createElement("div");
@@ -3146,6 +3152,499 @@ window.PixelWorld = window.PixelWorld || {};
       }
 
       this.elModalBody.appendChild(area);
+    }
+
+    /** Show dramatic letterbox cutscene UI for the CHRA Stork Delivery (matches Intro & Closing Cutscenes!) */
+    showChraCutscene({ onSkip, onContinue } = {}) {
+      const wrap = document.getElementById("chra-cutscene-ui");
+      const textEl = document.getElementById("chra-cutscene-text");
+      const skipBtn = document.getElementById("btn-chra-skip");
+      const contBtn = document.getElementById("btn-chra-continue");
+      if (!wrap) return;
+      this._cancelChraTypewriter();
+      if (textEl) {
+        textEl.innerHTML = "";
+        textEl.classList.remove("fade-in");
+      }
+      contBtn?.classList.add("hidden");
+      skipBtn?.classList.remove("hidden");
+      if (skipBtn) skipBtn.onclick = typeof onSkip === "function" ? onSkip : null;
+      if (contBtn) contBtn.onclick = typeof onContinue === "function" ? onContinue : null;
+
+      wrap.classList.remove("hidden", "bars-in");
+      window.requestAnimationFrame(() => {
+        wrap.classList.add("bars-in");
+      });
+    }
+
+    _cancelChraTypewriter() {
+      if (this._chraTypeTimer) {
+        window.clearInterval(this._chraTypeTimer);
+        this._chraTypeTimer = null;
+      }
+    }
+
+    setChraCutsceneLine(speaker, text, tone = "sean") {
+      const textEl = document.getElementById("chra-cutscene-text");
+      if (!textEl) return;
+      this._cancelChraTypewriter();
+
+      const safeSpeaker = escapeHtml(speaker);
+      const fullText = String(text || "");
+      const isGirl = tone === "iza";
+
+      textEl.innerHTML = `<span class="explosion-speaker ${tone}">${safeSpeaker}:</span> "<span class="intro-typed"></span>"`;
+      const typedEl = textEl.querySelector(".intro-typed");
+      textEl.classList.remove("fade-in");
+      void textEl.offsetWidth;
+      textEl.classList.add("fade-in");
+
+      let idx = 0;
+      let nonSpaceCount = 0;
+      this._chraTypeTimer = window.setInterval(() => {
+        idx += 1;
+        if (typedEl) {
+          typedEl.textContent = fullText.slice(0, idx);
+        }
+        const ch = fullText[idx - 1];
+        if (ch && ch !== " ") {
+          nonSpaceCount += 1;
+          if (nonSpaceCount % 3 === 1) {
+            this.audio?.playTypeBlip?.(isGirl);
+          }
+        }
+        if (idx >= fullText.length) {
+          this._cancelChraTypewriter();
+        }
+      }, 32);
+    }
+
+    showChraContinueButton() {
+      const contBtn = document.getElementById("btn-chra-continue");
+      contBtn?.classList.remove("hidden");
+    }
+
+    hideChraCutscene() {
+      this._cancelChraTypewriter();
+      const wrap = document.getElementById("chra-cutscene-ui");
+      const textEl = document.getElementById("chra-cutscene-text");
+      const skipBtn = document.getElementById("btn-chra-skip");
+      const contBtn = document.getElementById("btn-chra-continue");
+      skipBtn?.classList.add("hidden");
+      contBtn?.classList.add("hidden");
+      if (textEl) {
+        textEl.innerHTML = "";
+        textEl.classList.remove("fade-in");
+      }
+      if (!wrap) return;
+      wrap.classList.remove("bars-in");
+      window.setTimeout(() => {
+        if (!wrap.classList.contains("bars-in")) {
+          wrap.classList.add("hidden");
+        }
+      }, 380);
+    }
+
+    _cancelChraBreath() {
+      if (this._chraBreathTimer) {
+        window.clearInterval(this._chraBreathTimer);
+        this._chraBreathTimer = null;
+      }
+    }
+
+    _cancelChraLetterWrite() {
+      if (this._chraLetterRaf) {
+        window.cancelAnimationFrame(this._chraLetterRaf);
+        this._chraLetterRaf = null;
+      }
+      if (this._chraLetterTimer) {
+        window.clearTimeout(this._chraLetterTimer);
+        this._chraLetterTimer = null;
+      }
+    }
+
+    /** Interactive 3-Step Pixel Envelope Modal: Break Seal -> Flap Opens -> Pull Out Clean Letter */
+    openChraMailModal({
+      countdownInfo,
+      alreadyOpened = false,
+      luckyCharmActive = false,
+      onSealBroken,
+      onLetterPulled,
+      onToggleCharm,
+      onFinaleHug,
+    } = {}) {
+      if (this.modalOpen) return;
+      this._cancelChraLetterWrite();
+      const cfg = (this.content && this.content.chraExam) || {};
+      this.modalOpen = true;
+      this.elModalIcon.textContent = "✉";
+      this.elModalTitle.textContent = cfg.letterTitle || "A Letter for You";
+      this.elModalBody.innerHTML = "";
+
+      const stageWrap = document.createElement("div");
+      stageWrap.className = "chra-mail-stage";
+
+      const envelopeScene = document.createElement("div");
+      envelopeScene.className = "chra-envelope-scene";
+
+      const hintEl = document.createElement("p");
+      hintEl.className = "chra-mail-hint";
+      hintEl.textContent = "Tap the wax seal to open";
+
+      const env = document.createElement("div");
+      env.className = "chra-px-envelope state-sealed";
+      env.innerHTML = `
+        <div class="px-env-pocket"></div>
+        <button type="button" class="px-env-paper" aria-label="Pull out letter">
+          <span class="px-paper-line w45"></span>
+          <span class="px-paper-line w90"></span>
+          <span class="px-paper-line w78"></span>
+          <span class="px-paper-line w60"></span>
+        </button>
+        <div class="px-env-front" aria-hidden="true">
+          <svg viewBox="0 0 170 108" preserveAspectRatio="none" shape-rendering="crispEdges">
+            <!-- Left side fold -->
+            <polygon points="0,0 85,58 0,108" fill="#efd8b8" />
+            <!-- Right side fold -->
+            <polygon points="170,0 85,58 170,108" fill="#e8cdA8" />
+            <!-- Bottom triangle fold -->
+            <polygon points="0,108 85,50 170,108" fill="#f7e7cf" />
+            <!-- Pixel crease lines -->
+            <line x1="0" y1="108" x2="85" y2="50" stroke="#b38862" stroke-width="2" />
+            <line x1="170" y1="108" x2="85" y2="50" stroke="#b38862" stroke-width="2" />
+            <line x1="0" y1="0" x2="66" y2="46" stroke="#c59b74" stroke-width="1.5" />
+            <line x1="170" y1="0" x2="104" y2="46" stroke="#c59b74" stroke-width="1.5" />
+          </svg>
+        </div>
+        <div class="px-env-flap" aria-hidden="true">
+          <svg viewBox="0 0 170 64" preserveAspectRatio="none" shape-rendering="crispEdges">
+            <!-- Soft shadow beneath closed flap -->
+            <polygon points="2,2 168,2 85,63" fill="#c9a17a" />
+            <!-- Main cream top triangular flap -->
+            <polygon points="0,0 170,0 85,59" fill="#fbf0de" />
+            <!-- Pixel edge outline along V of flap -->
+            <polyline points="0,0 85,59 170,0" fill="none" stroke="#8a5a3c" stroke-width="2.5" />
+          </svg>
+        </div>
+        <button type="button" class="px-wax-seal" aria-label="Break wax seal">
+          <svg class="px-seal-svg px-seal-left" viewBox="0 0 24 24" shape-rendering="crispEdges">
+            <rect x="6" y="2" width="6" height="2" fill="#8f1d32" />
+            <rect x="4" y="4" width="8" height="2" fill="#b82542" />
+            <rect x="2" y="6" width="10" height="12" fill="#c92b49" />
+            <rect x="4" y="18" width="8" height="2" fill="#9e1f37" />
+            <rect x="6" y="20" width="6" height="2" fill="#731426" />
+            <rect x="4" y="6" width="8" height="2" fill="#e64966" />
+            <rect x="4" y="8" width="2" height="6" fill="#e64966" />
+            <!-- Left half of embossed pixel heart -->
+            <rect x="8" y="9" width="2" height="2" fill="#f5a3b5" />
+            <rect x="7" y="10" width="5" height="3" fill="#f5a3b5" />
+            <rect x="9" y="13" width="3" height="2" fill="#f5a3b5" />
+            <rect x="11" y="15" width="1" height="1" fill="#f5a3b5" />
+          </svg>
+          <svg class="px-seal-svg px-seal-right" viewBox="0 0 24 24" shape-rendering="crispEdges">
+            <rect x="12" y="2" width="6" height="2" fill="#8f1d32" />
+            <rect x="12" y="4" width="8" height="2" fill="#b82542" />
+            <rect x="12" y="6" width="10" height="12" fill="#b82542" />
+            <rect x="12" y="18" width="8" height="2" fill="#8f1d32" />
+            <rect x="12" y="20" width="6" height="2" fill="#731426" />
+            <rect x="12" y="6" width="6" height="2" fill="#d93856" />
+            <!-- Right half of embossed pixel heart -->
+            <rect x="14" y="9" width="2" height="2" fill="#f5a3b5" />
+            <rect x="12" y="10" width="5" height="3" fill="#f5a3b5" />
+            <rect x="12" y="13" width="3" height="2" fill="#f5a3b5" />
+            <rect x="12" y="15" width="1" height="1" fill="#f5a3b5" />
+          </svg>
+          <span class="px-seal-crack" aria-hidden="true"></span>
+        </button>
+      `;
+
+      envelopeScene.appendChild(env);
+      envelopeScene.appendChild(hintEl);
+      stageWrap.appendChild(envelopeScene);
+
+      // Stage 3: Clean, genuine cream letter paper with smooth line-by-line handwriting transition
+      const letterCard = document.createElement("div");
+      letterCard.className = "chra-letter-card hidden";
+
+      const salutationText = cfg.letterSalutation !== undefined ? String(cfg.letterSalutation) : "Dear Baby,";
+      const bodyParagraphs = Array.isArray(cfg.letterBody)
+        ? cfg.letterBody.map((p) => String(p))
+        : [String(cfg.letterBody || "You've got this.")];
+      const signLines = String(cfg.letterSignOff || "— Sean").split("\n");
+
+      letterCard.innerHTML = `
+        <div class="chra-letter-frame">
+          ${salutationText ? `<h3 class="chra-letter-salutation chra-fade-block">${escapeHtml(salutationText)}</h3>` : ""}
+          <div class="chra-letter-body">
+            ${bodyParagraphs.map((p) => `<p class="chra-fade-block">${escapeHtml(p)}</p>`).join("")}
+          </div>
+          <p class="chra-letter-sign chra-fade-block">${signLines.map((l) => `<span class="chra-sign-line">${escapeHtml(l)}</span>`).join("")}</p>
+          <div class="chra-letter-actions chra-fade-block">
+            <button type="button" class="pixel-btn chra-charm-btn${luckyCharmActive ? " active" : ""}">
+              ${luckyCharmActive ? "Lucky Charm On" : "Wear Lucky Charm"}
+            </button>
+            <button type="button" class="pixel-btn gold chra-finale-btn">
+              ${escapeHtml(cfg.finaleButtonLabel || "I got this ♥")}
+            </button>
+          </div>
+        </div>
+      `;
+      stageWrap.appendChild(letterCard);
+      this.elModalBody.appendChild(stageWrap);
+
+      const sealBtn = env.querySelector(".px-wax-seal");
+      const peekBtn = env.querySelector(".px-env-paper");
+      const charmBtn = letterCard.querySelector(".chra-charm-btn");
+      const finaleBtn = letterCard.querySelector(".chra-finale-btn");
+      const fadeBlocks = Array.from(letterCard.querySelectorAll(".chra-fade-block"));
+
+      let isFadingIn = false;
+
+      const revealAllImmediately = () => {
+        this._cancelChraLetterWrite();
+        isFadingIn = false;
+        fadeBlocks.forEach((el) => {
+          el.classList.remove("fade-pending");
+          el.classList.add("fade-shown");
+        });
+      };
+
+      const startSoftParagraphFadeIn = () => {
+        this._cancelChraLetterWrite();
+        isFadingIn = true;
+        fadeBlocks.forEach((el) => {
+          el.classList.remove("fade-shown");
+          el.classList.add("fade-pending");
+        });
+
+        let idx = 0;
+        const showNext = () => {
+          if (!this.modalOpen || !isFadingIn) {
+            this._cancelChraLetterWrite();
+            return;
+          }
+          if (idx >= fadeBlocks.length) {
+            isFadingIn = false;
+            return;
+          }
+          const el = fadeBlocks[idx];
+          el.classList.remove("fade-pending");
+          el.classList.add("fade-shown");
+          idx += 1;
+          if (idx < fadeBlocks.length) {
+            this._chraLetterTimer = window.setTimeout(showNext, 340);
+          } else {
+            isFadingIn = false;
+          }
+        };
+
+        this._chraLetterTimer = window.setTimeout(showNext, 140);
+      };
+
+      // Tapping the paper while paragraphs are fading in shows all remaining paragraphs immediately
+      letterCard.addEventListener("click", (e) => {
+        if (!isFadingIn) return;
+        if (e.target.closest("button")) return;
+        revealAllImmediately();
+      });
+
+      let step = alreadyOpened ? "letter" : "sealed";
+      if (alreadyOpened) {
+        envelopeScene.classList.add("hidden");
+        letterCard.classList.remove("hidden");
+        letterCard.classList.add("chra-letter-enter");
+        revealAllImmediately();
+      }
+
+      // Step 1: Natural crack -> seal pops apart -> flap smoothly opens & letter peeks out
+      sealBtn.addEventListener("click", () => {
+        if (step !== "sealed") return;
+        step = "cracking";
+        this.audio.playWaxCrack?.();
+        env.classList.add("seal-cracking");
+        onSealBroken?.();
+        window.setTimeout(() => {
+          env.classList.add("seal-broken");
+        }, 160);
+        window.setTimeout(() => {
+          step = "opened";
+          env.classList.remove("state-sealed");
+          env.classList.add("state-opened");
+          hintEl.textContent = "Tap the paper to pull it out";
+        }, 520);
+      });
+
+      // Step 2: Tap peeking paper -> slides smoothly out of the envelope -> quiet soft paragraph fade-in
+      peekBtn.addEventListener("click", () => {
+        if (step !== "opened") return;
+        step = "pulling";
+        this.audio.playPaperSlide?.();
+        env.classList.add("state-pulled");
+        onLetterPulled?.();
+        window.setTimeout(() => {
+          step = "letter";
+          envelopeScene.classList.add("hidden");
+          letterCard.classList.remove("hidden");
+          letterCard.classList.add("chra-letter-enter");
+          startSoftParagraphFadeIn();
+        }, 480);
+      });
+
+      charmBtn.addEventListener("click", () => {
+        const nowActive = onToggleCharm ? onToggleCharm() : !charmBtn.classList.contains("active");
+        charmBtn.classList.toggle("active", Boolean(nowActive));
+        charmBtn.textContent = nowActive ? "Lucky Charm On" : "Wear Lucky Charm";
+      });
+
+      finaleBtn.addEventListener("click", () => {
+        this._cancelChraLetterWrite();
+        this.closeModal();
+        onFinaleHug?.();
+      });
+
+      this.elModalBackdrop.classList.remove("hidden");
+      this.audio.playOpen?.();
+    }
+
+    /** Cozy Pixel Corkboard Bulletin Modal ("X Days before CHRA EXAM", Pinned Notes & Simple Breathing Break) */
+    openChraStickyNoteModal({ countdownInfo, specialNote, initialNote, onNextNote, onBreathStart } = {}) {
+      if (this.modalOpen) return;
+      this._cancelChraBreath();
+      this.modalOpen = true;
+      this.elModalIcon.textContent = "";
+      this.elModalTitle.textContent = "Bulletin Board";
+      this.elModalBody.innerHTML = "";
+
+      const cd = countdownInfo || { fullText: "2 Days before CHRA EXAM" };
+      const wrap = document.createElement("div");
+      wrap.className = "chra-corkboard";
+
+      const specialHtml = specialNote
+        ? `
+          <div class="chra-special-card">
+            <span class="chra-pin pin-gold" aria-hidden="true"></span>
+            <div class="chra-special-label">${escapeHtml(specialNote.label || "")}</div>
+            <p class="chra-special-text">${escapeHtml(specialNote.text || "")}</p>
+          </div>
+        `
+        : "";
+
+      wrap.innerHTML = `
+        <div class="chra-cork-inner">
+          <div class="chra-countdown-slip">
+            <span class="chra-pin pin-red" aria-hidden="true"></span>
+            <div class="chra-cb-big">${escapeHtml(cd.fullText || "2 Days before CHRA EXAM")}</div>
+          </div>
+          ${specialHtml}
+          <div class="chra-notes-pane">
+            <div class="chra-sticky-note note-yellow">
+              <span class="chra-pin pin-red" aria-hidden="true"></span>
+              <p class="chra-sticky-text">${escapeHtml(initialNote || "You got this, baby.")}</p>
+              <span class="chra-sticky-from">— Sean</span>
+            </div>
+            <div class="chra-sticky-actions">
+              <button type="button" class="pixel-btn primary chra-next-note-btn">Next Note</button>
+              <button type="button" class="pixel-btn chra-breath-open-btn">Breathe</button>
+            </div>
+          </div>
+          <div class="chra-breath-pane hidden">
+            <div class="chra-breath-card">
+              <div class="chra-breath-ring" aria-live="polite">
+                <div class="chra-breath-orb"></div>
+                <div class="chra-breath-center">
+                  <div class="chra-breath-phase">Breathe in</div>
+                  <div class="chra-breath-count">4</div>
+                </div>
+              </div>
+            </div>
+            <div class="chra-sticky-actions">
+              <button type="button" class="pixel-btn chra-breath-back-btn">Back</button>
+            </div>
+          </div>
+        </div>
+      `;
+      this.elModalBody.appendChild(wrap);
+
+      const notesPane = wrap.querySelector(".chra-notes-pane");
+      const breathPane = wrap.querySelector(".chra-breath-pane");
+      const noteEl = wrap.querySelector(".chra-sticky-note");
+      const textEl = wrap.querySelector(".chra-sticky-text");
+      const nextBtn = wrap.querySelector(".chra-next-note-btn");
+      const breathOpenBtn = wrap.querySelector(".chra-breath-open-btn");
+      const breathBackBtn = wrap.querySelector(".chra-breath-back-btn");
+      const breathOrb = wrap.querySelector(".chra-breath-orb");
+      const breathPhaseEl = wrap.querySelector(".chra-breath-phase");
+      const breathCountEl = wrap.querySelector(".chra-breath-count");
+
+      const noteColors = ["note-yellow", "note-pink", "note-mint"];
+      let colorIdx = 0;
+
+      nextBtn.addEventListener("click", () => {
+        this.audio.playPaperSlide?.();
+        const nextText = onNextNote ? onNextNote() : initialNote;
+        colorIdx = (colorIdx + 1) % noteColors.length;
+        noteEl.classList.remove("pop", "note-yellow", "note-pink", "note-mint");
+        void noteEl.offsetWidth;
+        noteEl.classList.add(noteColors[colorIdx], "pop");
+        textEl.textContent = nextText;
+      });
+
+      const startBreathing = () => {
+        this._cancelChraBreath();
+        const phases = [
+          { label: "Breathe in", cls: "phase-inhale", sec: 4 },
+          { label: "Hold", cls: "phase-hold", sec: 4 },
+          { label: "Breathe out", cls: "phase-exhale", sec: 4 },
+        ];
+        let pIdx = 0;
+        let secLeft = phases[0].sec;
+
+        const applyPhase = () => {
+          const ph = phases[pIdx];
+          if (breathPhaseEl) breathPhaseEl.textContent = ph.label;
+          if (breathCountEl) breathCountEl.textContent = String(secLeft);
+          if (breathOrb) {
+            breathOrb.classList.remove("phase-inhale", "phase-hold", "phase-exhale");
+            void breathOrb.offsetWidth;
+            breathOrb.classList.add(ph.cls);
+          }
+        };
+
+        applyPhase();
+        this.audio.playParachuteChime?.();
+        this._chraBreathTimer = window.setInterval(() => {
+          if (!this.modalOpen) {
+            this._cancelChraBreath();
+            return;
+          }
+          secLeft -= 1;
+          if (secLeft <= 0) {
+            pIdx = (pIdx + 1) % phases.length;
+            secLeft = phases[pIdx].sec;
+            applyPhase();
+            if (pIdx === 0) this.audio.playParachuteChime?.();
+          } else if (breathCountEl) {
+            breathCountEl.textContent = String(secLeft);
+          }
+        }, 1000);
+      };
+
+      breathOpenBtn.addEventListener("click", () => {
+        notesPane.classList.add("hidden");
+        breathPane.classList.remove("hidden");
+        onBreathStart?.();
+        startBreathing();
+      });
+
+      breathBackBtn.addEventListener("click", () => {
+        this._cancelChraBreath();
+        breathPane.classList.add("hidden");
+        notesPane.classList.remove("hidden");
+        this.audio.playOpen?.();
+      });
+
+      this.elModalBackdrop.classList.remove("hidden");
+      this.audio.playOpen?.();
     }
   }
 

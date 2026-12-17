@@ -13,13 +13,13 @@ window.PixelWorld = window.PixelWorld || {};
   // 8 Hidden Pixel Tulips scattered across the trail (ONLY visible & collectible by Iza!)
   const TULIP_SPOTS = [
     { x: 455, yOff: 22, color: "#ff7597", hi: "#ffd6e5" },
-    { x: 1065, yOff: 132, color: "#c77dff", hi: "#f3d5ff" },
-    { x: 1455, yOff: 22, color: "#ffd166", hi: "#fff8d6" },
-    { x: 1905, yOff: 24, color: "#ff4d7d", hi: "#ffb3c6" },
-    { x: 2265, yOff: 136, color: "#ffd166", hi: "#fff8d6" },
-    { x: 2945, yOff: 22, color: "#ff8fab", hi: "#ffe5ec" },
-    { x: 3440, yOff: 134, color: "#c77dff", hi: "#f3d5ff" },
-    { x: 4135, yOff: 24, color: "#ff4d7d", hi: "#ffd6e5" },
+    { x: 1369, yOff: 132, color: "#c77dff", hi: "#f3d5ff" },
+    { x: 1759, yOff: 22, color: "#ffd166", hi: "#fff8d6" },
+    { x: 2209, yOff: 24, color: "#ff4d7d", hi: "#ffb3c6" },
+    { x: 2569, yOff: 136, color: "#ffd166", hi: "#fff8d6" },
+    { x: 3249, yOff: 22, color: "#ff8fab", hi: "#ffe5ec" },
+    { x: 3744, yOff: 134, color: "#c77dff", hi: "#f3d5ff" },
+    { x: 4439, yOff: 24, color: "#ff4d7d", hi: "#ffd6e5" },
   ];
 
   class WorldActivities {

@@ -198,7 +198,7 @@ window.SITE_CONTENT = {
       signSubtitle: "Pick One ♥",
       accentColor: "#ff8fab",
       promptText: "Open Little Notes Jar",
-      worldX: 880,
+      worldX: 1184,
       theme: "quotes",
       intro: "Pick one ♥",
       jarHint: "Click any folded paper in the jar to open a little note!",
@@ -267,7 +267,7 @@ window.SITE_CONTENT = {
       signSubtitle: "Favorite Moments",
       accentColor: "#ffb703",
       promptText: "View Photo Wall",
-      worldX: 1620,
+      worldX: 1924,
       theme: "gallery",
       intro: "Some of my favorite moments with you, Bebe ♥ Tap any pixel photo to reveal the real memory.",
       photos: [
@@ -351,7 +351,7 @@ window.SITE_CONTENT = {
       signSubtitle: "Open an Envelope",
       accentColor: "#f28482",
       promptText: "Open Letters",
-      worldX: 2380,
+      worldX: 2684,
       theme: "letters",
       intro: "",
       letters: [
@@ -492,7 +492,7 @@ window.SITE_CONTENT = {
       signSubtitle: "Songs That Feel Like Us",
       accentColor: "#a2d2ff",
       promptText: "Listen to Our Playlist",
-      worldX: 3140,
+      worldX: 3444,
       theme: "playlist",
       intro: "Songs that remind me of you, Bebe ♥",
       embedUrl: null,
@@ -570,8 +570,53 @@ window.SITE_CONTENT = {
       signSubtitle: "A Special Gift ♥",
       accentColor: "#c77dff",
       promptText: "Open Magic Box",
-      worldX: 3900,
+      worldX: 4204,
       theme: "surprise",
     },
   ],
+
+  // --------------------------------------------------------------------------
+  // CHRA EXAM SURPRISE (Stork Delivery, Live Countdown & Interactive Letter)
+  // Edit `letter` below anytime to replace the default with your personal note!
+  // --------------------------------------------------------------------------
+  chraExam: {
+    examDate: "2026-12-20",
+    letterTitle: "A Letter for You",
+    letterSalutation: "To Baby,",
+    letterBody: [
+      "Hi baby, kung nababasa mo ‘to, ngayon pa lang gusto ko nang sabihin na sobrang proud ako sa’yo dahil nakikita ko yung pagsusumikap at pagod mo para matupad yung mga pangarap mo.",
+      "Malayo man ako ngayon, gusto ko na malaman mo na hindi ka nag-iisa. Nandito lang ako palagi, tahimik at lubos na sumusuporta sa’yo.",
+      "Napakaswerte ko dahil makikita kitang ma-achieve yung mga goals mo sa buhay. Naniniwala ako na makakapasa ka at simula pa lang ito ng mga susunod pang goals na maa-achieve mo. Sana masubaybayan ko pa lahat ng mga mahahalagang pangyayaring ’yon sa buhay mo.",
+      "Kung sakaling dumating ang panahon na panghinaan ka ng loob o pagdudahan ang sarili mo, huwag mong kakalimutang magdasal at humingi ng gabay kay God. Lagi mong tatandaan kung bakit ka nagsusumikap na maipasa itong exam. Lahat ng ginagawa mo ay para sa future mo at ng family mo. Pero sana, sa kabila ng mga pangarap na gusto mong abutin, huwag mo ring kalimutang alagaan ang sarili mo. Hindi mo kailangang madaliin ang lahat. One step at a time, baby.",
+      "I am always rooting for you, baby. Simula pa lang, alam kong kaya mo. I hope one day, when you look back at these moments, you’ll realize how far you’ve come and how much you’ve accomplished.",
+      "Good luck, babyy! I believe in you, and I will always be proud of you, bebi. I love you always, and I miss you so much. 😘"
+    ],
+    letterSignOff: "From,\nSean",
+    finaleButtonLabel: "I got this ♥",
+    stickyNotes: [
+      "Don't forget to drink water, baby.",
+      "Take a rest when you're tired — you don't have to rush everything.",
+      "You can do it, baby. One step at a time.",
+      "Even from afar, you're never alone. I'm always quietly cheering for you.",
+      "Whenever doubt creeps in, pause and say a little prayer.",
+      "Don't forget to eat properly and take care of yourself while reviewing.",
+      "Remember why you started — everything you're working for is worth it.",
+      "I see all your hard work, and I'm already so proud of you.",
+      "You've had it in you from the very start. I believe in you always."
+    ],
+    specialNotes: {
+      tomorrow: {
+        label: "Dec 19 — Night Before",
+        text: "Rest early tonight, baby. Say a prayer, get some good sleep, and trust all the work you put in."
+      },
+      examday: {
+        label: "Dec 20 — Exam Day",
+        text: "Deep breath, baby. You're not alone in there — I'm praying and rooting for you every second. You can do it."
+      },
+      after: {
+        label: "After the Exam",
+        text: "You made it through, baby. Get plenty of rest now — I will always be proud of you."
+      }
+    },
+  },
 };

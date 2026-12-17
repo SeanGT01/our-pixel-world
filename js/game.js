@@ -20,6 +20,7 @@ window.PixelWorld = window.PixelWorld || {};
     ParkBench,
     FairySwing,
     TakoyakiStall,
+    ChraDeliverySystem,
     SkyMagicSystem,
     WorldActivities,
     WorldRenderer,
@@ -88,6 +89,7 @@ window.PixelWorld = window.PixelWorld || {};
       this.bench = new ParkBench(CONFIG.BENCH_X);
       this.swing = FairySwing ? new FairySwing(CONFIG.SWING_X) : null;
       this.takoyaki = new TakoyakiStall(CONFIG.TAKOYAKI_X, this.audio, this.particles, this.content);
+      this.chraDelivery = ChraDeliverySystem ? new ChraDeliverySystem(this.content, this.audio, this.particles) : null;
       this.couple = new CoupleController(this.groundY, this.audio, this.particles, this.content);
       this.cat = new CompanionCat(this.groundY, this.audio, this.particles, this.content);
       this.dogs = RoamingDog
@@ -96,9 +98,9 @@ window.PixelWorld = window.PixelWorld || {};
               id: "chope",
               name: "Chope",
               prefix: "chope",
-              startX: 740,
+              startX: 760,
               minX: CONFIG.WORLD_PADDING_LEFT + 60,
-              maxX: 2550,
+              maxX: 2854,
               groundY: this.groundY,
               audio: this.audio,
               particles: this.particles,
@@ -110,8 +112,8 @@ window.PixelWorld = window.PixelWorld || {};
               id: "panda",
               name: "Panda",
               prefix: "panda",
-              startX: 1460,
-              minX: 980,
+              startX: 1764,
+              minX: 1284,
               maxX: CONFIG.WORLD_WIDTH - CONFIG.WORLD_PADDING_RIGHT - 80,
               groundY: this.groundY,
               audio: this.audio,
@@ -660,6 +662,165 @@ window.PixelWorld = window.PixelWorld || {};
       this.notifier?.notify("interaction", `${this.content.herName || "Iza"} snapped a Polaroid photo at ${zoneName} 📸`, { key: "polaroid", cooldownMs: 45000 });
     }
 
+    _startChraDeliveryCutscene() {
+      if (!this.chraDelivery) return;
+      this.input.resetAll();
+      if (this.chraDelivery.startCutscene(this.groundY, this.couple, this.cat, this.dogs, {
+        onBeat: (beat) => this._handleChraCutsceneBeat(beat),
+      })) {
+        document.body.classList.add("chra-cutscene-active");
+        this.ui.showChraCutscene({
+          onSkip: () => this._finishChraDeliveryCutscene(true),
+          onContinue: () => this._finishChraDeliveryCutscene(false),
+        });
+        this.notifier?.notify(
+          "milestone",
+          `A delivery stork dropped a CHRA Care Package via parachute for ${this.content.herName || "Iza"}! 🦢📦`,
+          { key: "chra-delivery", once: true, color: 0xffd166 }
+        );
+      }
+    }
+
+    _handleChraCutsceneBeat(beat) {
+      const his = this.content.hisName || "Sean";
+      const her = this.content.herName || "Iza";
+      const girl = this.couple.girl;
+      const boy = this.couple.boy;
+
+      if (beat === 0) {
+        this.ui.setChraCutsceneLine(his, "Wait... baby, look up at the sky.", "sean");
+      } else if (beat === 1) {
+        if (!this.couple.isCarrying() && girl.onGround) {
+          girl.vy = -215;
+          girl.onGround = false;
+        }
+        girl.catReactTimer = 2.8;
+        this.ui.setChraCutsceneLine(her, "Wait, is that a stork carrying a box?", "iza");
+      } else if (beat === 2) {
+        boy.catReactTimer = 3.2;
+        this.ui.setChraCutsceneLine(his, "Looks like a special delivery just arrived for my future CHRA.", "sean");
+      } else if (beat === 3) {
+        boy.catReactTimer = 3.5;
+        girl.catReactTimer = 3.5;
+        this.ui.setChraCutsceneLine(
+          his,
+          "Go open it, baby — I made something special for you ♥",
+          "sean"
+        );
+      } else if (beat === 4) {
+        this.ui.showChraContinueButton();
+      }
+    }
+
+    _finishChraDeliveryCutscene(skipped = false) {
+      if (!this.chraDelivery || !this.chraDelivery.isCutsceneActive()) return;
+      this.chraDelivery.finishCutscene(this.groundY);
+      document.body.classList.remove("chra-cutscene-active");
+      this.ui.hideChraCutscene();
+      this.input.resetAll();
+      this.audio.playOpen?.();
+      const cd = this.chraDelivery.getCountdownInfo();
+      this.ui.showBanner(cd.banner, 5000);
+    }
+
+    _openChraCareBox() {
+      if (!this.chraDelivery || !this.chraDelivery.isReady()) return;
+      this.audio.unlock();
+      this.chraDelivery.markBoxOpened();
+      const herName = this.content.herName || "Iza";
+      this.notifier?.notify("interaction", `${herName} opened the CHRA Care Package! 📦💌`, { key: "chra-box-open" });
+
+      this.ui.openChraMailModal({
+        countdownInfo: this.chraDelivery.getCountdownInfo(),
+        alreadyOpened: this.chraDelivery.letterOpened,
+        luckyCharmActive: this.chraDelivery.luckyCharmActive,
+        onSealBroken: () => {
+          this.notifier?.notify("interaction", `${herName} broke the heart wax seal on the CHRA letter! 💌✨`, { key: "chra-seal" });
+        },
+        onLetterPulled: () => {
+          this.chraDelivery.letterOpened = true;
+          this.notifier?.notify("interaction", `${herName} pulled out and read the CHRA encouragement letter! 📜♥`, { key: "chra-letter-read" });
+        },
+        onToggleCharm: () => {
+          const active = this.chraDelivery.toggleLuckyCharm();
+          if (active) {
+            this.particles.spawnSparkles(this.couple.girl.x, this.couple.girl.y - 70, 12, "#ffd166");
+            this.ui.showBanner("Lucky Charm equipped ♥", 2800);
+            this.notifier?.notify("interaction", `${herName} equipped the Golden 4-Leaf Clover Lucky Charm! 🍀✨`, { key: "chra-charm" });
+          }
+          return active;
+        },
+        onFinaleHug: () => this._triggerChraFinaleHug(),
+      });
+    }
+
+    _triggerChraFinaleHug() {
+      const herName = this.content.herName || "Iza";
+      if (this.couple.isCarrying()) {
+        this.couple.dismountCarry();
+      }
+      // Position Sean right beside Iza on the ground so the Good Luck Hug triggers 100% cleanly!
+      const girl = this.couple.girl;
+      const boy = this.couple.boy;
+      boy.x = girl.x - 42;
+      boy.y = this.groundY;
+      boy.vx = 0;
+      boy.vy = 0;
+      boy.onGround = true;
+      boy.state = PW.STATES.IDLE;
+      boy.facing = 1;
+
+      girl.y = this.groundY;
+      girl.vx = 0;
+      girl.vy = 0;
+      girl.onGround = true;
+      girl.state = PW.STATES.IDLE;
+      girl.facing = -1;
+
+      this.couple.startCoupleInteraction("hug");
+      this.audio.playSurprise?.();
+      this.particles.spawnHearts(girl.x - 20, this.groundY - 120, 14, false);
+      this.particles.spawnSparkles(girl.x - 20, this.groundY - 95, 18, "#ffd166");
+
+      // Cloud, Chope & Panda cheer bubbles!
+      if (this.cat) {
+        this.particles.spawnFloatingText(this.cat.x, this.groundY - 62, "You got this, Mommy! 🐾", "#ffd6e5");
+      }
+      if (Array.isArray(this.dogs)) {
+        const cheers = ["Future CHRA! 🍀", "We love you! ♥"];
+        this.dogs.forEach((d, idx) => {
+          this.particles.spawnFloatingText(d.x, this.groundY - 68, cheers[idx % cheers.length], "#ffd166");
+        });
+      }
+
+      this.ui.showBanner("You've got this, baby — we're all cheering for you ♥", 4800);
+      this.notifier?.notify(
+        "milestone",
+        `${herName} tapped "I'm gonna ace this!" and got a Good Luck Hug + pet cheers! 💪🍀♥`,
+        { key: "chra-finale-hug", color: 0x52b788 }
+      );
+    }
+
+    _openChraBulletinNote() {
+      if (!this.chraDelivery || !this.chraDelivery.isReady()) return;
+      this.audio.unlock();
+      const herName = this.content.herName || "Iza";
+      const note = this.chraDelivery.getNextStickyNote();
+      this.notifier?.notify("interaction", `${herName} pulled a CHRA pep-talk sticky note from the Countdown Bulletin 📌`, { key: "chra-sticky" });
+      this.ui.openChraStickyNoteModal({
+        countdownInfo: this.chraDelivery.getCountdownInfo(),
+        specialNote: this.chraDelivery.getSpecialNoteForDate(),
+        initialNote: note,
+        onNextNote: () => {
+          this.notifier?.notify("interaction", `${herName} pulled another CHRA pep-talk sticky note 📌`, { key: "chra-sticky-next" });
+          return this.chraDelivery.getNextStickyNote();
+        },
+        onBreathStart: () => {
+          this.notifier?.notify("interaction", `${herName} took a calm breathing break on the CHRA Bulletin Board 🌿`, { key: "chra-breath" });
+        },
+      });
+    }
+
     _handleToggleZoom() {
       if (this.ui.modalOpen || this.ui.introVisible) return;
       this.audio.unlock();
@@ -978,7 +1139,8 @@ window.PixelWorld = window.PixelWorld || {};
     _finishSurpriseCutscene() {
       document.body.classList.remove("cutscene-active");
 
-      const boxX = 3900;
+      const surpriseSec = (this.content.sections || []).find((s) => s.id === "surprise");
+      const boxX = (surpriseSec && surpriseSec.worldX) || 4204;
       const boy = this.couple.boy;
       const girl = this.couple.girl;
       boy.x = boxX - 58;
@@ -1352,8 +1514,24 @@ window.PixelWorld = window.PixelWorld || {};
         this._handleSnapPhoto();
       }
 
-      const lockedByUI = this.ui.introVisible || this.ui.modalOpen || this.obtainAnimActive;
+      const chraCutsceneActive = Boolean(this.chraDelivery?.isCutsceneActive());
+      if (chraCutsceneActive && this.input.escapePressed) {
+        this._finishChraDeliveryCutscene(true);
+        this.input.endFrame();
+        return;
+      }
+      const lockedByUI = this.ui.introVisible || this.ui.modalOpen || this.obtainAnimActive || chraCutsceneActive;
       const activeBefore = this.couple.getActiveCharacter();
+
+      // Trigger the CHRA Stork Delivery Cutscene once Iza walks past the bench after the intro!
+      if (
+        !lockedByUI &&
+        !this.introCutscene &&
+        !this.introCutsceneStaging &&
+        this.chraDelivery?.shouldTrigger(activeBefore.x)
+      ) {
+        this._startChraDeliveryCutscene();
+      }
       const busyAction =
         this.couple.isInteracting() ||
         this.couple.isActiveEating() ||
@@ -1388,6 +1566,14 @@ window.PixelWorld = window.PixelWorld || {};
         !lockedByUI && !busyAction && !this.couple.isCarrying() &&
         notSeatedOrSwinging && this.swing?.isNear(activeBefore.x)
       );
+      const nearChraBox = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        notSeatedOrSwinging && this.chraDelivery?.isNearBox(activeBefore.x)
+      );
+      const nearChraBulletin = Boolean(
+        !lockedByUI && !busyAction && !this.couple.isCarrying() &&
+        notSeatedOrSwinging && this.chraDelivery?.isNearBulletin(activeBefore.x)
+      );
 
       // Handle Action key (E / Enter / Mobile ♥ button)
       if (!lockedByUI && this.input.actionPressed) {
@@ -1410,6 +1596,14 @@ window.PixelWorld = window.PixelWorld || {};
         } else if (this.couple.isActiveSitting()) {
           this.couple.standUpFromBench(activeBefore, true);
           this.notifier?.notify("interaction", `${this.content.herName || "Iza"} stood up from the bench 🪑`, { key: "bench-stand" });
+          this.input.endFrame();
+          return;
+        } else if (nearChraBox && (!nearChraBulletin || Math.abs(activeBefore.x - this.chraDelivery.boxX) <= Math.abs(activeBefore.x - this.chraDelivery.bulletinX))) {
+          this._openChraCareBox();
+          this.input.endFrame();
+          return;
+        } else if (nearChraBulletin) {
+          this._openChraBulletinNote();
           this.input.endFrame();
           return;
         } else if (nearSection) {
@@ -1485,6 +1679,13 @@ window.PixelWorld = window.PixelWorld || {};
       this._wasCarrying = nowCarrying;
 
       this.takoyaki.update(dt, this.groundY);
+      this.chraDelivery?.update(
+        dt,
+        this.groundY,
+        this.time,
+        { onBeat: (beat) => this._handleChraCutsceneBeat(beat) },
+        this.couple
+      );
       this.skyMagic?.update(dt, this.viewW, this.groundY, this.world.timeOfDay);
       this.activities?.update(dt, this.groundY, this.couple, this.dogs, {
         onTulipUpdate: (prog) => {
@@ -1540,7 +1741,10 @@ window.PixelWorld = window.PixelWorld || {};
       // Smoothly follow active character with camera; auto-center Bench or Fairy-Light Swing when seated/swinging!
       const active = this.couple.getActiveCharacter();
       let targetCam;
-      if (this.couple.isActiveSwinging() && this.swing) {
+      if (this.chraDelivery?.isCutsceneActive()) {
+        const chraMidX = (this.chraDelivery.boxX + this.chraDelivery.bulletinX) * 0.5;
+        targetCam = chraMidX - this.viewW * 0.5;
+      } else if (this.couple.isActiveSwinging() && this.swing) {
         targetCam = this.swing.worldX - this.viewW * 0.5;
       } else if (this.couple.isActiveSitting() && this.bench) {
         targetCam = this.bench.worldX - this.viewW * 0.5;
@@ -1597,7 +1801,7 @@ window.PixelWorld = window.PixelWorld || {};
       const ctx = this.ctx;
       ctx.imageSmoothingEnabled = false;
 
-      const cleanMode = photoMode || Boolean(this.boxOpenAnim) || Boolean(this.introCutscene) || this.introCutsceneStaging;
+      const cleanMode = photoMode || Boolean(this.boxOpenAnim) || Boolean(this.introCutscene) || this.introCutsceneStaging || Boolean(this.chraDelivery?.isCutsceneActive());
       const shaking = Boolean(this.boxOpenAnim);
       let boxP = 0;
 
@@ -1636,8 +1840,14 @@ window.PixelWorld = window.PixelWorld || {};
         active.state !== PW.STATES.SITTING &&
         active.state !== PW.STATES.SWINGING;
 
+      const chraNearBox = Boolean(canInteractProps && this.chraDelivery?.isNearBox(active.x));
+      const chraNearBulletin = Boolean(canInteractProps && this.chraDelivery?.isNearBulletin(active.x));
+      const chraShowBox = chraNearBox && (!chraNearBulletin || Math.abs(active.x - this.chraDelivery.boxX) <= Math.abs(active.x - this.chraDelivery.bulletinX));
+      const chraShowBulletin = chraNearBulletin && !chraShowBox;
       const nearSection =
         !cleanMode &&
+        !chraShowBox &&
+        !chraShowBulletin &&
         !this.ui.introVisible && !this.ui.modalOpen && !this.obtainAnimActive && !this.couple.isInteracting() &&
         active.state !== PW.STATES.SWINGING
           ? this.sections.getNearestSection(active.x)
@@ -1646,6 +1856,18 @@ window.PixelWorld = window.PixelWorld || {};
 
       this.activities?.drawMilestoneSign(ctx, this.cameraX, this.viewW, this.groundY, this.time);
       this.bench.drawBack(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.bench.isNear(active.x));
+      this.chraDelivery?.draw(
+        ctx,
+        this.cameraX,
+        this.viewW,
+        this.groundY,
+        this.time,
+        this.couple,
+        chraShowBox,
+        chraShowBulletin,
+        cleanMode,
+        this.world.timeOfDay
+      );
       this.takoyaki.draw(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.takoyaki.isNear(active.x), cleanMode);
       this.activities?.drawTreatStand(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearTreatStand(active.x));
       this.activities?.drawArcadeCabinet(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.activities.isNearArcade(active.x));
@@ -1655,6 +1877,7 @@ window.PixelWorld = window.PixelWorld || {};
 
       // 5. Pixel characters, companion kitty, roaming dogs & collectibles/ball (tulips visible to Iza only!)
       this.couple.draw(ctx, this.sprites, this.cameraX, this.time);
+      this.chraDelivery?.drawLuckyCharmAura(ctx, this.couple.girl, this.cameraX, this.time);
       this.swing?.drawFront(ctx, this.cameraX, this.viewW, this.groundY, this.time, canInteractProps && this.swing.isNear(active.x));
       this.cat.draw(ctx, this.sprites, this.cameraX);
       for (let i = 0; i < this.dogs.length; i++) {

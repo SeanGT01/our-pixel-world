@@ -566,6 +566,104 @@ window.PixelWorld = window.PixelWorld || {};
       });
     }
 
+    playBirdChirp() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const chirp = (offset, fStart, fEnd, dur) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(fStart, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(fEnd, now + offset + dur);
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.linearRampToValueAtTime(0.11, now + offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      };
+      chirp(0, 1420, 2180, 0.085);
+      chirp(0.11, 1650, 2450, 0.095);
+    }
+
+    playParachuteChime() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      [783.99, 987.77, 1174.66, 1567.98].forEach((f, idx) => {
+        this._playTone(f, 0.36, "sine", 0.08, 0.01, idx * 0.065);
+      });
+    }
+
+    playWaxCrack() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.09);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 2.2);
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1600, now);
+      filter.Q.setValueAtTime(1.4, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(now);
+      this._playTone(620, 0.14, "triangle", 0.09, 0.004, 0.03);
+      this._playTone(930, 0.18, "sine", 0.07, 0.004, 0.06);
+    }
+
+    playPaperSlide() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.24);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        const env = Math.sin((i / bufSize) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(2400, now);
+      filter.frequency.exponentialRampToValueAtTime(3400, now + 0.22);
+      filter.Q.setValueAtTime(1.1, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      noise.start(now);
+      this._playTone(659.25, 0.24, "sine", 0.07, 0.01, 0.05);
+      this._playTone(880.0, 0.28, "sine", 0.07, 0.01, 0.12);
+    }
+
+    playCharmEquip() {
+      if (this.muted) return;
+      if (!this.unlocked) this.unlock();
+      [659.25, 880.0, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+        this._playTone(f, 0.26, "triangle", 0.1, 0.006, idx * 0.05);
+      });
+    }
+
     /** Play or stop a track inside the "Our Playlist" modal */
     togglePlaylistTrack(index, trackObj, onStateChange) {
       if (!this.unlocked) this.unlock();
