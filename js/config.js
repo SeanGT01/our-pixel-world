@@ -90,6 +90,10 @@ window.PixelWorld.CONFIG = Object.freeze({
   SWING_X: 3824,                // Romantic Fairy-Light Couple Swing under twinkling lights
   SWING_INTERACT_RANGE: 104,    // Distance to hop onto the Fairy-Light Swing
 
+  // ---- Temporary Inactivity Shutdown Gate (set enabled to false to remove anytime) ----
+  SHUTDOWN_GATE_ENABLED: true,
+  SHUTDOWN_GATE_KEY: "6594",
+
   // ---- Camera & Loop ----
   CAMERA_LERP: 6.5,             // Smooth horizontal camera follow speed
   CAMERA_LOOKAHEAD: 45,         // Slight look-ahead in facing direction

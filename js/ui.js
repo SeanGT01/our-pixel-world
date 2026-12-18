@@ -124,6 +124,14 @@ window.PixelWorld = window.PixelWorld || {};
       this.elRotateHint = document.getElementById("rotate-hint");
       this.elBtnDismissRotate = document.getElementById("btn-dismiss-rotate");
 
+      // Temporary plain-white inactivity shutdown gate (before intro gate)
+      this.elShutdownGate = document.getElementById("shutdown-gate");
+      this.elShutdownForm = document.getElementById("shutdown-form");
+      this.elShutdownPinRow = document.getElementById("shutdown-pin-row");
+      this.elShutdownDigits = Array.from(document.querySelectorAll(".shutdown-digit"));
+      this.elShutdownError = document.getElementById("shutdown-error");
+      this.elBtnShutdownRestore = document.getElementById("btn-shutdown-restore");
+
       // Persistent background YouTube mini-player elements & state
       this.elYtMini = document.getElementById("yt-mini-player");
       this.elYtMiniDragHandle = document.getElementById("yt-mini-drag-handle");
@@ -146,6 +154,7 @@ window.PixelWorld = window.PixelWorld || {};
       this._ytCompact = false;
 
       this._hydrateIntro();
+      this._initShutdownGate();
       this._bindEvents();
     }
 
@@ -166,6 +175,173 @@ window.PixelWorld = window.PixelWorld || {};
       document.title = `${heading} — Our Pixel World`;
       // Pre-render Question 1 cleanly behind the welcome gate (don't steal focus yet)
       this._renderQuizStep(false, false);
+    }
+
+    _initShutdownGate() {
+      const el = this.elShutdownGate;
+      if (!el) return;
+      const enabled = CONFIG.SHUTDOWN_GATE_ENABLED !== false;
+      if (!enabled) {
+        el.classList.add("hidden");
+        return;
+      }
+
+      const secretKey = String(CONFIG.SHUTDOWN_GATE_KEY || "6594");
+      const tabKey = `plw_shutdown_restored_${secretKey}`;
+      try {
+        if (window.sessionStorage.getItem(tabKey) === "1") {
+          el.classList.add("hidden");
+          return;
+        }
+      } catch (_) {}
+      const digits = this.elShutdownDigits || [];
+      const herName = this.content.herName || "Iza";
+      let unlocked = false;
+      let loggedTypingStart = false;
+
+      // Log immediately that the white shutdown gate is active on her screen
+      this.callbacks.onNotify?.(
+        "interaction",
+        `${herName} is viewing the plain-white Shutdown Page (waiting for 4-digit recovery key) 🔒`,
+        { title: "🔒 Shutdown Page Shown", key: `shutdown-shown-${Date.now()}`, color: 0x64748b }
+      );
+
+      const getCode = () => digits.map((inp) => (inp.value || "").trim()).join("");
+
+      const validateCode = () => {
+        if (unlocked) return;
+        const entered = getCode();
+        if (entered.length < secretKey.length) {
+          if (this.elShutdownError) {
+            this.elShutdownError.classList.remove("success");
+            this.elShutdownError.textContent = "Please enter the 4-digit recovery key.";
+          }
+          this.callbacks.onNotify?.(
+            "interaction",
+            `${herName} clicked "Restore Site" with an incomplete recovery key (${entered ? `\`${entered}\`` : "empty"}) 🔒`,
+            { title: "🔒 Shutdown Page — Restore Clicked", key: `shutdown-incomplete-${Date.now()}`, color: 0xf59e0b }
+          );
+          const firstEmpty = digits.find((d) => !d.value);
+          firstEmpty?.focus();
+          return;
+        }
+
+        if (entered === secretKey) {
+          unlocked = true;
+          try {
+            window.sessionStorage.setItem(tabKey, "1");
+          } catch (_) {}
+          digits.forEach((d) => {
+            d.disabled = true;
+            d.blur();
+          });
+          if (this.elBtnShutdownRestore) this.elBtnShutdownRestore.disabled = true;
+          if (this.elShutdownError) {
+            this.elShutdownError.classList.add("success");
+            this.elShutdownError.textContent = "Recovery key accepted. Restoring website...";
+          }
+          this.audio.unlock();
+          this.audio.playOpen?.();
+          this.callbacks.onNotify?.(
+            "quiz_step",
+            `${herName} entered the recovery key (\`${secretKey}\`) and restored the website! 🔑✨`,
+            { title: "🔑 Website Restored!", key: `shutdown-restored-${Date.now()}`, color: 0x22c55e }
+          );
+          window.setTimeout(() => {
+            el.classList.add("restoring");
+            window.setTimeout(() => {
+              el.classList.add("hidden");
+            }, 460);
+          }, 700);
+        } else {
+          if (this.elShutdownError) {
+            this.elShutdownError.classList.remove("success");
+            this.elShutdownError.textContent = "Incorrect recovery key. Please ask the owner for the right key.";
+          }
+          if (this.elShutdownPinRow) {
+            this.elShutdownPinRow.classList.remove("shake");
+            void this.elShutdownPinRow.offsetWidth;
+            this.elShutdownPinRow.classList.add("shake");
+          }
+          this.callbacks.onNotify?.(
+            "interaction",
+            `${herName} tried an incorrect recovery key (\`${entered}\`) on the Shutdown Page 🔒`,
+            { title: "🔒 Shutdown Page — Wrong Key", key: `shutdown-wrong-${Date.now()}`, color: 0xef4444 }
+          );
+          digits.forEach((d) => {
+            d.value = "";
+          });
+          digits[0]?.focus();
+        }
+      };
+
+      digits.forEach((inp, idx) => {
+        inp.addEventListener("input", () => {
+          if (this.elShutdownError) {
+            this.elShutdownError.classList.remove("success");
+            this.elShutdownError.textContent = "";
+          }
+          const cleaned = (inp.value || "").replace(/\D/g, "");
+          if (cleaned && !loggedTypingStart) {
+            loggedTypingStart = true;
+            this.callbacks.onNotify?.(
+              "interaction",
+              `${herName} started typing a recovery key on the Shutdown Page ⌨️`,
+              { title: "⌨️ Typing Recovery Key", key: `shutdown-typing-${Date.now()}`, color: 0x94a3b8 }
+            );
+          }
+          if (cleaned.length > 1) {
+            // Handle autofill or paste across all 4 boxes
+            for (let j = 0; j < digits.length; j++) {
+              digits[j].value = cleaned[j] || "";
+            }
+            const nextEmpty = digits.find((d) => !d.value);
+            if (nextEmpty) nextEmpty.focus();
+            else validateCode();
+            return;
+          }
+          inp.value = cleaned;
+          if (cleaned && idx < digits.length - 1) {
+            digits[idx + 1].focus();
+          } else if (cleaned && idx === digits.length - 1 && getCode().length === secretKey.length) {
+            validateCode();
+          }
+        });
+
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Backspace" && !inp.value && idx > 0) {
+            digits[idx - 1].value = "";
+            digits[idx - 1].focus();
+          }
+        });
+
+        inp.addEventListener("paste", (e) => {
+          const text = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+          const nums = text.replace(/\D/g, "").slice(0, digits.length);
+          if (!nums) return;
+          e.preventDefault();
+          for (let j = 0; j < digits.length; j++) {
+            digits[j].value = nums[j] || "";
+          }
+          if (nums.length === secretKey.length) {
+            validateCode();
+          } else {
+            digits[Math.min(nums.length, digits.length - 1)]?.focus();
+          }
+        });
+      });
+
+      this.elShutdownForm?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        validateCode();
+      });
+
+      // Focus first digit smoothly on desktop
+      window.setTimeout(() => {
+        if (!unlocked && !document.body.classList.contains("touch-device")) {
+          digits[0]?.focus();
+        }
+      }, 120);
     }
 
     _proceedFromIntroGate() {
