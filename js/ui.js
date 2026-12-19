@@ -180,7 +180,7 @@ window.PixelWorld = window.PixelWorld || {};
     _initShutdownGate() {
       const el = this.elShutdownGate;
       if (!el) return;
-      const enabled = CONFIG.SHUTDOWN_GATE_ENABLED !== false;
+      const enabled = CONFIG.SHUTDOWN_GATE_ENABLED === true;
       if (!enabled) {
         el.classList.add("hidden");
         return;
@@ -194,6 +194,7 @@ window.PixelWorld = window.PixelWorld || {};
           return;
         }
       } catch (_) {}
+      el.classList.remove("hidden");
       const digits = this.elShutdownDigits || [];
       const herName = this.content.herName || "Iza";
       let unlocked = false;
